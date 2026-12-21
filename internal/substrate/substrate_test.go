@@ -34,23 +34,7 @@ func createCompliantChildRepo(t *testing.T) string {
 	t.Helper()
 	repo := t.TempDir()
 	writeFile(t, repo, "Makefile", ".PHONY: test build\ntest:\n\t@true\nbuild:\n\t@true\n")
-	writeFile(t, repo, "ARCHITECTURE.md", `# Child Architecture
-
-Overview.
-
-<!-- meta:start -->
-`+"```yaml"+`
-id: child-arch
-title: Child Architecture
-node_type: hub
-layer: infometria
-mutability: living
-domain: child
-created_at_utc: "2026-01-01T00:00:00Z"
-status: active
-`+"```"+`
-<!-- meta:end -->
-`)
+	writeFile(t, repo, "ARCHITECTURE.md", "# Child Architecture\n\nOverview.\n")
 	writeFile(t, repo, "stg-prx-graphs/goals.md", `# Goals
 
 Execution graph goals.

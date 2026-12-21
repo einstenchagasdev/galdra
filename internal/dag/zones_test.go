@@ -1,0 +1,68 @@
+package dag
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestValidateMarkdownTreeZoneIsolation(t *testing.T) {
+	t.Parallel()
+
+	tmp := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(tmp, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Valid files across all 4 zones
+	write("README.md", "# Project\n\n| A | B |\n|---|---|\n| 1 | 2 |\n")
+	write("AGENTS.md", "# Agents\n\nCivic entrypoint without Backmatter.\n")
+	write("skills/demo/SKILL.md", "---\nname: demo\ndescription: Use when testing demo skill.\n---\n\n# Demo Skill\n")
+	write("docs/axioms-graph/core.md", "# Core Axiom\n\nBody.\n\n<!-- meta:start -->\n```yaml\nid: TEST-AXIOM-CORE\ntitle: \"Core Axiom\"\nnode_type: leaf\nlayer: infometria\nmutability: living\ndomain: test\ncreated_at_utc: 2026-12-21T00:00:00Z\nstatus: active\n```\n<!-- meta:end -->\n")
+	write("stg-prx-graphs/v0/0.1/0.1.0.1-prx.md", "# Receipt\n\nBody.\n\n<!-- meta:start -->\n```yaml\nid: TEST-PRX-1\ntitle: \"Receipt\"\nnode_type: prx\nlayer: praxiology\nmutability: sealed\ndomain: test\ncreated_at_utc: 2026-12-21T00:00:00Z\nstatus: active\n```\n<!-- meta:end -->\n")
+
+	rep, err := ValidateMarkdownTree(tmp)
+	if err != nil {
+		t.Fatalf("ValidateMarkdownTree valid failed: %v", err)
+	}
+	if len(rep.Violations) != 0 {
+		t.Fatalf("expected 0 violations on valid 4-zone tree, got: %+v", rep.Violations)
+	}
+
+	// Inject cross-zone format violations
+	write("ARCHITECTURE.md", "# Arch\n\n<!-- meta:start -->\nid: BAD\n<!-- meta:end -->\n")
+	write("docs/spec-graph/leaked-skill.md", "---\nname: leaked\ndescription: wrong zone\n---\n\n# Leaked\n")
+	write("docs/spec-graph/0.1-prx.md", "# Leaked Temporal\n")
+	write("stg-prx-graphs/v0/0.1/0.1.0.1-crt.md", "# Forbidden Crt\n")
+
+	badRep, err := ValidateMarkdownTree(tmp)
+	if err != nil {
+		t.Fatalf("ValidateMarkdownTree bad failed: %v", err)
+	}
+	rules := make(map[string]bool)
+	for _, v := range badRep.Violations {
+		rules[v.Rule] = true
+	}
+	for _, want := range []string{
+		"zone.civic_no_backmatter",
+		"zone.graph_no_frontmatter",
+		"zone.infometry_no_temporal_leak",
+		"zone.temporal_no_crt",
+	} {
+		if !rules[want] {
+			var got []string
+			for r := range rules {
+				got = append(got, r)
+			}
+			t.Fatalf("missing expected violation %q; got rules: %s", want, strings.Join(got, ", "))
+		}
+	}
+}

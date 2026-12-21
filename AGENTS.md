@@ -30,23 +30,3 @@ make verify
 ```
 
 Do not claim remote CI workflows, attestations, or external host checks as passed until empirically observed; record unexecuted remote checks verbatim as `UNCERTIFIED: <reason>`.
-
-<!-- meta:start -->
-```yaml
-id: GALDRA-AGENTS-ENTRYPOINT
-title: "Galdra — Agent Entrypoint"
-node_type: leaf
-layer: infometria
-mutability: living
-domain: galdra
-created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-19T03:05:00Z
-governed_by:
-  - "constitution/axioms/separation-of-powers.md"
-  - "constitution/axioms/document-substrate.md"
-depends_on:
-  - "ARCHITECTURE.md"
-  - "docs/execution-graph/goals.md"
-status: active
-```
-<!-- meta:end -->

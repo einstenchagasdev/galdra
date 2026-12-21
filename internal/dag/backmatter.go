@@ -50,9 +50,10 @@ var validMetaEnums = map[string]map[string]bool{
 }
 
 var (
-	rootDocs           = []string{"README.md", "ARCHITECTURE.md", "AGENTS.md", "SECURITY.md", "CHANGELOG.md"}
-	rootBackmatterDocs = map[string]bool{"ARCHITECTURE.md": true, "AGENTS.md": true}
-	governedDirs       = []string{"docs", "skills", "stg-prx-graphs"}
+	rootDocs      = []string{"README.md", "ARCHITECTURE.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md"}
+	governedDirs  = []string{"docs", "skills", "stg-prx-graphs"}
+	skillNameRe   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	frontmatterRe = regexp.MustCompile(`(?s)^---\r?\n(.*?)\r?\n---\r?\n`)
 )
 
 // Backmatter holds parsed flat-YAML metadata from a <!-- meta:start/end --> block.
@@ -134,33 +135,17 @@ func Mutability(content string) string {
 	return strings.ToLower(strings.TrimSpace(bm.Fields["mutability"]))
 }
 
-// ValidateMarkdownTree audits root and governed Markdown files under repoDir.
+// ValidateMarkdownTree audits root and governed Markdown files under repoDir
+// enforcing four mutually-exclusive container zones so formats never mix:
+//  1. Civic Root (README/ARCHITECTURE/AGENTS/CONTRIBUTING/SECURITY/CHANGELOG): 0 Backmatter, 0 YAML frontmatter, tables allowed.
+//  2. Infometry Graphs (docs/**): Line-1 # H1, 0 frontmatter, 0 tables, footer Backmatter, 0 temporal (-stg/-prx/-crt) leakage.
+//  3. Temporal Graphs (stg-prx-graphs/**): Line-1 # H1, 0 frontmatter, 0 tables, footer Backmatter, goals.md or odometer stg/prx, 0 -crt.md.
+//  4. Behavioral Skills (skills/**): Antigravity-native YAML frontmatter (name + description) OR legacy # H1 + Backmatter, 0 tables, 0 temporal leakage.
 func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 	report := &SubstrateReport{}
 	seenIDs := make(map[string]string)
 
-	checkFile := func(absPath, rel string, requireBackmatter, checkKebab bool) error {
-		raw, err := os.ReadFile(absPath)
-		if err != nil {
-			return err
-		}
-		report.CheckedFiles++
-		text := string(raw)
-		lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-
-		// 1. Line 1 opens with "# <Title>"
-		var h1Title string
-		if len(lines) == 0 || !strings.HasPrefix(lines[0], "# ") || strings.TrimSpace(lines[0][2:]) == "" {
-			report.Violations = append(report.Violations, Violation{
-				Rule:    "backmatter.h1",
-				Path:    rel,
-				Message: "line 1 must open with '# <Title>' heading",
-			})
-		} else {
-			h1Title = strings.TrimSpace(lines[0][2:])
-		}
-
-		// 2. Zero Markdown tables outside fenced code blocks
+	checkNoTables := func(rel string, lines []string) {
 		inFence := false
 		for i, line := range lines {
 			trimmed := strings.TrimSpace(line)
@@ -176,76 +161,215 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 				})
 			}
 		}
+	}
 
-		// 3. Strict kebab-case filenames under docs/, skills/, stg-prx-graphs/
-		if checkKebab {
-			base := filepath.Base(rel)
-			stem := strings.TrimSuffix(base, filepath.Ext(base))
-			parts := strings.Split(filepath.ToSlash(rel), "/")
-			isADRPath := len(parts) >= 2 && parts[0] == "docs" && parts[1] == "adr-graph"
-			isStgPrxPath := len(parts) >= 2 && parts[0] == "stg-prx-graphs"
-			validName := base == "SKILL.md" ||
-				(isADRPath && adrFilenameRe.MatchString(base) && !versionSuffixRe.MatchString(stem)) ||
-				(isStgPrxPath && stgPrxFilenameRe.MatchString(base)) ||
-				(kebabStemRe.MatchString(stem) && !versionSuffixRe.MatchString(stem))
-			if !validName {
+	checkFooterBackmatter := func(rel, text, h1Title string) {
+		report.GovernedCount++
+		bm, ok := ParseFooterBackmatter(text)
+		if !ok {
+			report.Violations = append(report.Violations, Violation{
+				Rule:    "backmatter.missing",
+				Path:    rel,
+				Message: "missing valid footer Backmatter (<!-- meta:start --> ... <!-- meta:end -->)",
+			})
+			return
+		}
+		for _, key := range requiredMetaKeys {
+			if strings.TrimSpace(bm.Fields[key]) == "" {
 				report.Violations = append(report.Violations, Violation{
-					Rule:    "backmatter.kebab_case",
+					Rule:    "backmatter.required_key",
 					Path:    rel,
-					Message: "filename must be strict kebab-case without numeric prefix or -vN suffix (exceptions: SKILL.md, docs/adr-graph/NNNN-*.md)",
+					Message: fmt.Sprintf("missing required Backmatter key %q", key),
 				})
 			}
 		}
+		for key, allowed := range validMetaEnums {
+			val := strings.TrimSpace(bm.Fields[key])
+			if val != "" && !allowed[val] {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "backmatter.enum",
+					Path:    rel,
+					Message: fmt.Sprintf("invalid Backmatter %s=%q", key, val),
+				})
+			}
+		}
+		if h1Title != "" && bm.Fields["title"] != "" && bm.Fields["title"] != h1Title {
+			report.Violations = append(report.Violations, Violation{
+				Rule:    "backmatter.title_parity",
+				Path:    rel,
+				Message: fmt.Sprintf("Backmatter title (%q) does not match Line-1 H1 (%q)", bm.Fields["title"], h1Title),
+			})
+		}
+		if docID := bm.Fields["id"]; docID != "" {
+			if prev, dup := seenIDs[docID]; dup {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "backmatter.unique_id",
+					Path:    rel,
+					Message: fmt.Sprintf("duplicate Backmatter id %q (already declared in %s)", docID, prev),
+				})
+			} else {
+				seenIDs[docID] = rel
+			}
+		}
+	}
 
-		// 4. Backmatter validation
-		if requireBackmatter {
-			report.GovernedCount++
-			bm, ok := ParseFooterBackmatter(text)
-			if !ok {
+	checkFile := func(absPath, rel, zone string) error {
+		raw, err := os.ReadFile(absPath)
+		if err != nil {
+			return err
+		}
+		report.CheckedFiles++
+		text := string(raw)
+		norm := strings.ReplaceAll(text, "\r\n", "\n")
+		lines := strings.Split(norm, "\n")
+		hasFrontmatter := frontmatterRe.MatchString(norm)
+		hasBackmatter := metaAnyBlockRe.MatchString(norm)
+		base := filepath.Base(rel)
+		stem := strings.TrimSuffix(base, filepath.Ext(base))
+		parts := strings.Split(filepath.ToSlash(rel), "/")
+
+		switch zone {
+		case "civic":
+			if hasFrontmatter {
 				report.Violations = append(report.Violations, Violation{
-					Rule:    "backmatter.missing",
+					Rule:    "zone.civic_no_frontmatter",
 					Path:    rel,
-					Message: "missing valid footer Backmatter (<!-- meta:start --> ... <!-- meta:end -->)",
-				})
-				return nil
-			}
-			for _, req := range requiredMetaKeys {
-				if strings.TrimSpace(bm.Fields[req]) == "" {
-					report.Violations = append(report.Violations, Violation{
-						Rule:    "backmatter.required_key",
-						Path:    rel,
-						Message: fmt.Sprintf("footer Backmatter missing required non-empty key '%s:'", req),
-					})
-				}
-			}
-			for enumKey, allowed := range validMetaEnums {
-				val := bm.Fields[enumKey]
-				if val != "" && !allowed[val] {
-					report.Violations = append(report.Violations, Violation{
-						Rule:    "backmatter.enum",
-						Path:    rel,
-						Message: fmt.Sprintf("invalid %s %q", enumKey, val),
-					})
-				}
-			}
-			if h1Title != "" && bm.Fields["title"] != "" && bm.Fields["title"] != h1Title {
-				report.Violations = append(report.Violations, Violation{
-					Rule:    "backmatter.title_parity",
-					Path:    rel,
-					Message: fmt.Sprintf("Backmatter title (%q) does not match Line-1 H1 (%q)", bm.Fields["title"], h1Title),
+					Message: "Civic root file must not contain YAML frontmatter (reserved for skills)",
 				})
 			}
-			if docID := bm.Fields["id"]; docID != "" {
-				if prev, dup := seenIDs[docID]; dup {
+			if hasBackmatter {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "zone.civic_no_backmatter",
+					Path:    rel,
+					Message: "Civic root file must not contain internal YAML Backmatter (reserved for *-graph(s)/)",
+				})
+			}
+			if len(lines) == 0 || !strings.HasPrefix(lines[0], "# ") || strings.TrimSpace(lines[0][2:]) == "" {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "backmatter.h1",
+					Path:    rel,
+					Message: "line 1 must open with '# <Title>' heading",
+				})
+			}
+			return nil
+
+		case "skills":
+			if strings.HasSuffix(stem, "-stg") || strings.HasSuffix(stem, "-prx") || strings.HasSuffix(stem, "-crt") {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "zone.skill_no_temporal_leak",
+					Path:    rel,
+					Message: "temporal stg/prx/crt artifacts are forbidden inside skills/",
+				})
+			}
+			checkNoTables(rel, lines)
+			if base == "SKILL.md" && hasFrontmatter {
+				report.GovernedCount++
+				m := frontmatterRe.FindStringSubmatch(norm)
+				fm := parseBackmatterBody(m[1])
+				name := strings.TrimSpace(fm.Fields["name"])
+				desc := strings.TrimSpace(fm.Fields["description"])
+				if name == "" || !skillNameRe.MatchString(name) {
 					report.Violations = append(report.Violations, Violation{
-						Rule:    "backmatter.unique_id",
+						Rule:    "skill.frontmatter_name",
 						Path:    rel,
-						Message: fmt.Sprintf("duplicate Backmatter id %q (already declared in %s)", docID, prev),
+						Message: fmt.Sprintf("SKILL.md frontmatter requires lowercase hyphenated name, got %q", name),
+					})
+				} else if prev, dup := seenIDs["SKILL:"+name]; dup {
+					report.Violations = append(report.Violations, Violation{
+						Rule:    "skill.unique_name",
+						Path:    rel,
+						Message: fmt.Sprintf("duplicate skill name %q (already declared in %s)", name, prev),
 					})
 				} else {
-					seenIDs[docID] = rel
+					seenIDs["SKILL:"+name] = rel
+				}
+				if desc == "" {
+					report.Violations = append(report.Violations, Violation{
+						Rule:    "skill.frontmatter_description",
+						Path:    rel,
+						Message: "SKILL.md frontmatter requires non-empty description for Progressive Disclosure",
+					})
+				}
+				return nil
+			}
+			// Legacy Galdra SKILL.md format (Line-1 # H1 + footer Backmatter) remains valid during migration
+			var h1Title string
+			if len(lines) == 0 || !strings.HasPrefix(lines[0], "# ") || strings.TrimSpace(lines[0][2:]) == "" {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "backmatter.h1",
+					Path:    rel,
+					Message: "line 1 must open with '# <Title>' heading or valid YAML frontmatter",
+				})
+			} else {
+				h1Title = strings.TrimSpace(lines[0][2:])
+			}
+			if base != "SKILL.md" && (!kebabStemRe.MatchString(stem) || versionSuffixRe.MatchString(stem)) {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "backmatter.kebab_case",
+					Path:    rel,
+					Message: "skill support file must use strict kebab-case without -vN suffix",
+				})
+			}
+			if base == "SKILL.md" {
+				checkFooterBackmatter(rel, text, h1Title)
+			}
+			return nil
+
+		case "docs", "stg-prx-graphs":
+			if hasFrontmatter {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "zone.graph_no_frontmatter",
+					Path:    rel,
+					Message: "graph Markdown must start with Line-1 '# <Title>' and must not use YAML frontmatter (reserved for skills)",
+				})
+			}
+			var h1Title string
+			if len(lines) == 0 || !strings.HasPrefix(lines[0], "# ") || strings.TrimSpace(lines[0][2:]) == "" {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "backmatter.h1",
+					Path:    rel,
+					Message: "line 1 must open with '# <Title>' heading",
+				})
+			} else {
+				h1Title = strings.TrimSpace(lines[0][2:])
+			}
+			checkNoTables(rel, lines)
+
+			if zone == "docs" {
+				if strings.HasSuffix(stem, "-stg") || strings.HasSuffix(stem, "-prx") || strings.HasSuffix(stem, "-crt") {
+					report.Violations = append(report.Violations, Violation{
+						Rule:    "zone.infometry_no_temporal_leak",
+						Path:    rel,
+						Message: "temporal stg/prx/crt artifacts are forbidden inside timeless docs/ infometry",
+					})
+				}
+				isADRPath := len(parts) >= 2 && parts[0] == "docs" && parts[1] == "adr-graph"
+				validName := (isADRPath && adrFilenameRe.MatchString(base) && !versionSuffixRe.MatchString(stem)) ||
+					(kebabStemRe.MatchString(stem) && !versionSuffixRe.MatchString(stem))
+				if !validName {
+					report.Violations = append(report.Violations, Violation{
+						Rule:    "backmatter.kebab_case",
+						Path:    rel,
+						Message: "filename must be strict kebab-case without numeric prefix or -vN suffix (exception: docs/adr-graph/NNNN-*.md)",
+					})
+				}
+			} else {
+				if strings.HasSuffix(stem, "-crt") {
+					report.Violations = append(report.Violations, Violation{
+						Rule:    "zone.temporal_no_crt",
+						Path:    rel,
+						Message: "standalone -crt.md files are forbidden; append verdicts under ## Critic Verdict Log inside *-prx.md",
+					})
+				} else if base != "goals.md" && !stgPrxFilenameRe.MatchString(base) && (!kebabStemRe.MatchString(stem) || versionSuffixRe.MatchString(stem)) {
+					report.Violations = append(report.Violations, Violation{
+						Rule:    "backmatter.kebab_case",
+						Path:    rel,
+						Message: "temporal graph file must be goals.md or odometer-versioned a[.b[.c[.d]]]-(stg|prx).md",
+					})
 				}
 			}
+			checkFooterBackmatter(rel, text, h1Title)
+			return nil
 		}
 		return nil
 	}
@@ -256,7 +380,7 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 		if err != nil || info.IsDir() {
 			continue
 		}
-		if err := checkFile(p, name, rootBackmatterDocs[name], false); err != nil {
+		if err := checkFile(p, name, "civic"); err != nil {
 			return nil, err
 		}
 	}
@@ -286,7 +410,7 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 			if err != nil {
 				return nil, err
 			}
-			if err := checkFile(absPath, filepath.ToSlash(rel), true, true); err != nil {
+			if err := checkFile(absPath, filepath.ToSlash(rel), dirName); err != nil {
 				return nil, err
 			}
 		}
