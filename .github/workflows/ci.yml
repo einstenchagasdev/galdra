@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Install CI linters (actionlint & zizmor)
+        run: |
+          set -euo pipefail
+          BIN_DIR="${RUNNER_TEMP}/bin"
+          WORK_DIR="${RUNNER_TEMP}/linters"
+          mkdir -p "${BIN_DIR}" "${WORK_DIR}"
+
+          curl -fsSL -o "${WORK_DIR}/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  ${WORK_DIR}/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "${WORK_DIR}/actionlint.tar.gz" -C "${BIN_DIR}" actionlint
+
+          curl -fsSL -o "${WORK_DIR}/zizmor.tar.gz" \
+            "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43  ${WORK_DIR}/zizmor.tar.gz" | sha256sum -c -
+          tar -xzf "${WORK_DIR}/zizmor.tar.gz" -C "${BIN_DIR}" zizmor
+
+          chmod +x "${BIN_DIR}/actionlint" "${BIN_DIR}/zizmor"
+          echo "${BIN_DIR}" >> "$GITHUB_PATH"
+
+      - name: Run Galdra CI microkernel
+        run: go run ./cmd/galdra ci --base "origin/${GITHUB_BASE_REF:-main}" --head HEAD
+
+      - name: Emit PR preview summary
+        if: github.event_name == 'pull_request'
+        run: go run ./cmd/galdra pr preview --base "origin/${GITHUB_BASE_REF}" --head HEAD --format github-summary >> "$GITHUB_STEP_SUMMARY"
+
+  security-gate:
+    name: Security Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install CI linters (actionlint & zizmor)
+        run: |
+          set -euo pipefail
+          BIN_DIR="${RUNNER_TEMP}/bin"
+          WORK_DIR="${RUNNER_TEMP}/linters"
+          mkdir -p "${BIN_DIR}" "${WORK_DIR}"
+
+          curl -fsSL -o "${WORK_DIR}/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  ${WORK_DIR}/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "${WORK_DIR}/actionlint.tar.gz" -C "${BIN_DIR}" actionlint
+
+          curl -fsSL -o "${WORK_DIR}/zizmor.tar.gz" \
+            "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43  ${WORK_DIR}/zizmor.tar.gz" | sha256sum -c -
+          tar -xzf "${WORK_DIR}/zizmor.tar.gz" -C "${BIN_DIR}" zizmor
+
+          chmod +x "${BIN_DIR}/actionlint" "${BIN_DIR}/zizmor"
+          echo "${BIN_DIR}" >> "$GITHUB_PATH"
+
+      - name: Detect sensitive surface deltas (DeltaSigma)
+        run: |
+          set -euo pipefail
+          if [[ -n "${GITHUB_BASE_REF:-}" ]] && git rev-parse --verify "origin/${GITHUB_BASE_REF}" >/dev/null 2>&1; then
+            CHANGED_FILES="$(git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD")"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            CHANGED_FILES="$(git diff --name-only HEAD~1 HEAD)"
+          else
+            CHANGED_FILES="$(git ls-files)"
+          fi
+
+          SENSITIVE_RE='^(\.github/workflows/|\.githooks/|scripts/|SECURITY\.md$|skills/engagement/sec/|docs/sec-graph/|docs/adr-graph/|cmd/|internal/diag/)'
+          SENSITIVE_FILES="$(printf '%s\n' "${CHANGED_FILES}" | grep -E "${SENSITIVE_RE}" || true)"
+
+          {
+            echo "### Security Gate (DeltaSigma Surface Audit)"
+            if [[ -n "${SENSITIVE_FILES}" ]]; then
+              echo "- **Sensitive Surface Delta Detected:** yes"
+              while IFS= read -r path; do
+                [[ -n "${path}" ]] && echo "  - \`${path}\`"
+              done <<< "${SENSITIVE_FILES}"
+            else
+              echo "- **Sensitive Surface Delta Detected:** none"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ -n "${SENSITIVE_FILES}" ]]; then
+            printf 'Sensitive surface delta detected:\n%s\n' "${SENSITIVE_FILES}"
+          else
+            printf 'No sensitive surface delta detected; running mandatory baseline workflow audit.\n'
+          fi
+
+      - name: Run pedantic workflow security audit
+        run: |
+          set -euo pipefail
+          actionlint
+          zizmor --offline --persona=pedantic --no-ignores .github/workflows

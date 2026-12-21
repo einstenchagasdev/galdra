@@ -1,0 +1,7 @@
+# Security and governance critical surfaces (DeltaSigma)
+/.github/workflows/ @einstenchagasdev
+/.githooks/ @einstenchagasdev
+/scripts/ @einstenchagasdev
+/SECURITY.md @einstenchagasdev
+/skills/engagement/sec/ @einstenchagasdev
+/docs/sec-graph/ @einstenchagasdev

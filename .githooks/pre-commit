@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export PATH="${HOME}/.local/bin:${HOME}/.local/share/mise/shims:${PATH}"
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "${REPO_ROOT}"
+
+TMPBIN="$(mktemp /tmp/galdra-precommit.XXXXXX)"
+trap 'rm -f "${TMPBIN}"' EXIT
+
+CGO_ENABLED=0 go build -trimpath -o "${TMPBIN}" ./cmd/galdra
+
+echo "[pre-commit] Running galdra ci..."
+if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
+  "${TMPBIN}" ci --base origin/main --head HEAD
+else
+  "${TMPBIN}" ci --base HEAD --head HEAD
+fi
+
+echo "[pre-commit] Running galdra dag check --staged..."
+"${TMPBIN}" dag check --staged
+
+echo "[pre-commit] Running galdra pr preview --staged..."
+"${TMPBIN}" pr preview --staged

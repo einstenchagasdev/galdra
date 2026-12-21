@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Mechanical 5-Dimension Evidence + DCO Signed-off-by commit message guard.
+# Exits 2 on non-merge/non-revert commits missing required dimensions.
+
+MSG_FILE="${1:-}"
+if [[ -z "${MSG_FILE}" || ! -r "${MSG_FILE}" ]]; then
+  printf 'commit-msg: error: commit message file missing or unreadable\n' >&2
+  exit 2
+fi
+
+# Allow Git merge and revert commits cleanly.
+if command -v git >/dev/null 2>&1; then
+  if git rev-parse --verify -q MERGE_HEAD >/dev/null 2>&1 || \
+     git rev-parse --verify -q REVERT_HEAD >/dev/null 2>&1; then
+    exit 0
+  fi
+fi
+
+# Strip git scissors block and comment lines so comments cannot spoof fields.
+CLEAN_MSG=""
+while IFS= read -r line || [[ -n "${line}" ]]; do
+  line="${line%$'\r'}"
+  if [[ "${line}" == "# ------------------------ >8 ------------------------" ]]; then
+    break
+  fi
+  if [[ "${line}" == \#* ]]; then
+    continue
+  fi
+  CLEAN_MSG+="${line}"$'\n'
+done < "${MSG_FILE}"
+
+SUBJECT="$(printf '%s' "${CLEAN_MSG}" | awk 'NF { print; exit }')"
+if [[ "${SUBJECT}" =~ ^Merge[[:space:]] || "${SUBJECT}" =~ ^Revert[[:space:]] ]]; then
+  exit 0
+fi
+
+missing=()
+
+if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Problem:([[:space:]]|$)'; then
+  missing+=("Problem:")
+fi
+if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Applied Solution:([[:space:]]|$)'; then
+  missing+=("Applied Solution:")
+fi
+if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Methodology Used:([[:space:]]|$)'; then
+  missing+=("Methodology Used:")
+fi
+if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Empirical Proof:([[:space:]]|$)'; then
+  missing+=("Empirical Proof:")
+fi
+if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Artifact Delta Inventory:([[:space:]]|$)'; then
+  missing+=("Artifact Delta Inventory:")
+fi
+if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Signed-off-by:[[:space:]]+[^[:space:]]'; then
+  missing+=("Signed-off-by:")
+fi
+
+if [[ ${#missing[@]} -gt 0 ]]; then
+  printf 'commit-msg: rejected (exit 2) — missing required 5-dimension evidence / DCO fields:\n' >&2
+  for field in "${missing[@]}"; do
+    printf '  - %s\n' "${field}" >&2
+  done
+  printf 'Required format: Problem:, Applied Solution:, Methodology Used:, Empirical Proof:, Artifact Delta Inventory:, Signed-off-by: Name <email>\n' >&2
+  exit 2
+fi
