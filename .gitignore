@@ -1,0 +1,29 @@
+# Build outputs & compiled binaries
+/dist/
+/bin/
+*.exe
+*.out
+*.test
+*.prof
+
+# Non-v1.0 experimental algorithms & local scratch (excluded from public v1.0)
+/experiments/
+/scratch/
+/internal/core/dsl/
+/internal/workspace/
+
+# Secrets & keystores (Class 0 quarantine)
+.env
+.env.*
+*.jks
+*.keystore
+*.pem
+*.key
+
+# OS, editor & sync metadata
+.DS_Store
+*.swp
+*.tmp
+*.part
+.stfolder/
+.stignore

@@ -1,0 +1,52 @@
+# Galdra — Agent Entrypoint
+
+> Scope: Mandatory operational entrypoint directing AI coding agents to Galdra's living architecture, decoupled normative constitution, execution radar, and mechanical invariants.
+
+## 1. Mandatory Reading Order
+
+Before planning, editing, or auditing any artifact in this repository, read the canonical anchors in order:
+
+1. **System Map & Boundaries:** `ARCHITECTURE.md` — authoritative Revision 8 directory layout, binary-vs-constitution decoupling, and hard dependency boundaries.
+2. **Foundational Axioms:** `constitution/axioms/` — system topologies (`system-topologies.md`), meta-engineering principles (`meta-engineering.md`), epistemic layers and immutability (`epistemic-layers.md`), separation of powers (`separation-of-powers.md`), and document substrate laws (`document-substrate.md`).
+3. **Active Priorities:** `docs/execution-graph/goals.md` — living Plane 1 strategic radar, current epoch baseline, and active work boundaries.
+4. **Domain Skills & Technical Specs:** Load ONLY the specific `SKILL.md` under `constitution/infometria/` or `constitution/engagement/` and the relevant `spec/*.md` contract matching your assigned task.
+
+## 2. Non-Negotiable Repository Invariants
+
+- **Strict English-Only Substrate:** Author 100% of code, identifiers, comments, commits, specifications, and documentation strictly in English regardless of prompt language.
+- **Line-1 `# H1` & Zero-Table Markdown:** Every `.md` file MUST start on Line 1 with `# <Title>` (zero Line-1 `---` YAML frontmatter) and contain zero Markdown tables (GFM pipe tables, borderless pipe grids, HTML table elements, or ASCII box grids) outside fenced code blocks.
+- **Footer Backmatter Contract:** Every `.md` file under `constitution/`, `spec/`, and `docs/` (and `ARCHITECTURE.md` / `AGENTS.md`) MUST terminate with a valid flat-YAML Backmatter block delimited by `meta:start` and `meta:end` HTML comments obeying `constitution/axioms/document-substrate.md` (zero inline `#` comments inside the YAML block, exact title parity with Line-1 `# H1`, and unique `UPPER-KEBAB-CASE` `id`).
+- **Strict `kebab-case` Naming:** Use strict `kebab-case` filenames with zero numeric prefixes and zero version suffixes (only exceptions: `docs/adr/0001-*.md` sequence and uppercase `SKILL.md` inside `kebab-case` skill directories).
+- **Zero External Go Dependencies & Pure Entrypoint:** Never add third-party `require` directives to `go.mod`, never call `os.Exit` outside `cmd/galdra/`, and never embed or parse `constitution/` Markdown files inside Go packages.
+- **Fail-Closed `0 / 1 / 2` Diagnostics:** Return `exit 0` on success, `exit 1` on unexpected runtime/OS failures (`KindRuntime`), and `exit 2` on deterministic contract/policy violations (`KindContract`), keeping `stdout` and `stderr` JSON pure (`spec/cli-and-errors.md`).
+- **DAG Immutability & Separation of Powers:** Never silently edit `mutability: frozen` or `mutability: sealed` documents, never expand your declared `write_scope`, and never self-certify non-trivial changes without running mechanical verification (`make verify` / `scripts/check-invariants.sh`) and independent read-only review (`constitution/axioms/separation-of-powers.md`).
+
+## 3. Verification Before Completion
+
+Every non-trivial change MUST pass local mechanical parity checks before handoff:
+
+```sh
+make verify
+```
+
+Do not claim remote CI workflows, attestations, or external host checks as passed until empirically observed; record unexecuted remote checks verbatim as `UNCERTIFIED: <reason>`.
+
+<!-- meta:start -->
+```yaml
+id: GALDRA-AGENTS-ENTRYPOINT
+title: "Galdra — Agent Entrypoint"
+node_type: leaf
+layer: infometria
+mutability: living
+domain: galdra
+created_at_utc: 2026-12-19T03:05:00Z
+updated_at_utc: 2026-12-19T03:05:00Z
+governed_by:
+  - "constitution/axioms/separation-of-powers.md"
+  - "constitution/axioms/document-substrate.md"
+depends_on:
+  - "ARCHITECTURE.md"
+  - "docs/execution-graph/goals.md"
+status: active
+```
+<!-- meta:end -->
