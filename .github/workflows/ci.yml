@@ -54,6 +54,28 @@ jobs:
           chmod +x "${BIN_DIR}/actionlint" "${BIN_DIR}/zizmor"
           echo "${BIN_DIR}" >> "$GITHUB_PATH"
 
+      - name: Run adversarial commit-msg bypass probes
+        run: |
+          set -euo pipefail
+          BAD1="$(mktemp)"
+          BAD2="$(mktemp)"
+          BAD3="$(mktemp)"
+          trap 'rm -f "$BAD1" "$BAD2" "$BAD3"' EXIT
+          printf 'feat: empty\n\nProblem:\nApplied Solution:\nMethodology Used:\nEmpirical Proof:\nArtifact Delta Inventory:\nSigned-off-by: a <a@b.com>\n' > "$BAD1"
+          printf 'Merge fake bypass without MERGE_HEAD\n' > "$BAD2"
+          printf 'feat: bad dco\n\nProblem:\nReal text.\n\nApplied Solution:\nReal text.\n\nMethodology Used:\nReal text.\n\nEmpirical Proof:\nReal text.\n\nArtifact Delta Inventory:\nReal text.\n\nSigned-off-by: x\n' > "$BAD3"
+          for f in "$BAD1" "$BAD2" "$BAD3"; do
+            set +e
+            ./.githooks/commit-msg "$f" >/dev/null 2>&1
+            rc=$?
+            set -e
+            if [ "$rc" -ne 2 ]; then
+              echo "[FAIL] Adversarial commit-msg probe $f exited $rc (expected 2)" >&2
+              exit 1
+            fi
+          done
+          echo "[OK] All 3 adversarial commit-msg bypass probes blocked with exit 2"
+
       - name: Run Galdra CI microkernel
         run: go run ./cmd/galdra ci --base "origin/${GITHUB_BASE_REF:-main}" --head HEAD
 

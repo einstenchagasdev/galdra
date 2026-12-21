@@ -13,9 +13,9 @@ CGO_ENABLED=0 go build -trimpath -o "${TMPBIN}" ./cmd/galdra
 
 echo "[pre-commit] Running galdra ci..."
 if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
-  "${TMPBIN}" ci --base origin/main --head HEAD
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE "${TMPBIN}" ci --base origin/main --head HEAD
 else
-  "${TMPBIN}" ci --base HEAD --head HEAD
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE "${TMPBIN}" ci --base HEAD --head HEAD
 fi
 
 echo "[pre-commit] Running galdra dag check --staged..."

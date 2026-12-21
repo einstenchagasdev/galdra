@@ -1,67 +1,68 @@
 #!/usr/bin/env bash
+# Nephele / Galdra hardened mechanical commit-msg sensor (5-dimension Staff DAG contract + DCO 1.1).
+# Anti-bypass guarantees:
+#   1. Only exempts Merge/Revert when real .git/MERGE_HEAD or .git/REVERT_HEAD exists.
+#   2. Requires non-empty substantive body content (>=5 non-space chars) under each of the 5 sections.
+#   3. Requires valid DCO trailer format: Signed-off-by: Name <email@domain>.
 set -euo pipefail
 
-# Mechanical 5-Dimension Evidence + DCO Signed-off-by commit message guard.
-# Exits 2 on non-merge/non-revert commits missing required dimensions.
-
 MSG_FILE="${1:-}"
-if [[ -z "${MSG_FILE}" || ! -r "${MSG_FILE}" ]]; then
-  printf 'commit-msg: error: commit message file missing or unreadable\n' >&2
-  exit 2
+[ -f "${MSG_FILE}" ] || { echo "[FAIL] commit-msg hook requires commit message file path" >&2; exit 2; }
+
+GIT_DIR_PATH="$(git rev-parse --git-dir 2>/dev/null || echo .git)"
+FIRST_LINE="$(grep -v "^#" "${MSG_FILE}" | head -n 1 || true)"
+
+# 1. Real merge/revert exemption ONLY when Git actually holds MERGE_HEAD or REVERT_HEAD
+if [[ "${FIRST_LINE}" =~ ^Merge\  ]] && [ -f "${GIT_DIR_PATH}/MERGE_HEAD" ]; then
+  exit 0
 fi
-
-# Allow Git merge and revert commits cleanly.
-if command -v git >/dev/null 2>&1; then
-  if git rev-parse --verify -q MERGE_HEAD >/dev/null 2>&1 || \
-     git rev-parse --verify -q REVERT_HEAD >/dev/null 2>&1; then
-    exit 0
-  fi
-fi
-
-# Strip git scissors block and comment lines so comments cannot spoof fields.
-CLEAN_MSG=""
-while IFS= read -r line || [[ -n "${line}" ]]; do
-  line="${line%$'\r'}"
-  if [[ "${line}" == "# ------------------------ >8 ------------------------" ]]; then
-    break
-  fi
-  if [[ "${line}" == \#* ]]; then
-    continue
-  fi
-  CLEAN_MSG+="${line}"$'\n'
-done < "${MSG_FILE}"
-
-SUBJECT="$(printf '%s' "${CLEAN_MSG}" | awk 'NF { print; exit }')"
-if [[ "${SUBJECT}" =~ ^Merge[[:space:]] || "${SUBJECT}" =~ ^Revert[[:space:]] ]]; then
+if [[ "${FIRST_LINE}" =~ ^Revert\  ]] && [ -f "${GIT_DIR_PATH}/REVERT_HEAD" ]; then
   exit 0
 fi
 
-missing=()
+# Strip comment lines and git scissors
+CLEAN_FILE="$(mktemp)"
+trap 'rm -f "${CLEAN_FILE}"' EXIT
+awk '/^# ------------------------ >8 ------------------------$/ { exit } !/^#/ { print }' "${MSG_FILE}" > "${CLEAN_FILE}"
 
-if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Problem:([[:space:]]|$)'; then
-  missing+=("Problem:")
-fi
-if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Applied Solution:([[:space:]]|$)'; then
-  missing+=("Applied Solution:")
-fi
-if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Methodology Used:([[:space:]]|$)'; then
-  missing+=("Methodology Used:")
-fi
-if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Empirical Proof:([[:space:]]|$)'; then
-  missing+=("Empirical Proof:")
-fi
-if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Artifact Delta Inventory:([[:space:]]|$)'; then
-  missing+=("Artifact Delta Inventory:")
-fi
-if ! printf '%s' "${CLEAN_MSG}" | grep -qE '^Signed-off-by:[[:space:]]+[^[:space:]]'; then
-  missing+=("Signed-off-by:")
+# 2. Verify all 5 required sections exist AND each has substantive non-empty body content
+FAIL=0
+check_section() {
+  local header="$1"
+  local body_chars
+  body_chars="$(awk -v hdr="${header}" '
+    BEGIN { in_sec = 0; chars = 0 }
+    $0 == hdr { in_sec = 1; next }
+    in_sec && /^(Problem:|Applied Solution:|Methodology Used:|Empirical Proof:|Artifact Delta Inventory:|Signed-off-by:)/ { in_sec = 0 }
+    in_sec {
+      line = $0
+      gsub(/[[:space:]]/, "", line)
+      chars += length(line)
+    }
+    END { print chars }
+  ' "${CLEAN_FILE}")"
+  if ! grep -Fqx "${header}" "${CLEAN_FILE}"; then
+    echo "[FAIL] commit-msg missing required section header: ${header}" >&2
+    FAIL=1
+  elif [ "${body_chars}" -lt 5 ]; then
+    echo "[FAIL] commit-msg section ${header} has empty or trivial body (${body_chars} chars; >=5 required)" >&2
+    FAIL=1
+  fi
+}
+
+check_section "Problem:"
+check_section "Applied Solution:"
+check_section "Methodology Used:"
+check_section "Empirical Proof:"
+check_section "Artifact Delta Inventory:"
+
+# 3. Verify valid DCO Signed-off-by: Name <email@domain>
+if ! grep -Eq '^Signed-off-by:[[:space:]]+[^<>]+[[:space:]]+<[^[:space:]<>@]+@[^[:space:]<>@]+\.[^[:space:]<>@]+>[[:space:]]*$' "${CLEAN_FILE}"; then
+  echo "[FAIL] commit-msg missing valid DCO trailer (Signed-off-by: Name <email@domain>)" >&2
+  FAIL=1
 fi
 
-if [[ ${#missing[@]} -gt 0 ]]; then
-  printf 'commit-msg: rejected (exit 2) — missing required 5-dimension evidence / DCO fields:\n' >&2
-  for field in "${missing[@]}"; do
-    printf '  - %s\n' "${field}" >&2
-  done
-  printf 'Required format: Problem:, Applied Solution:, Methodology Used:, Empirical Proof:, Artifact Delta Inventory:, Signed-off-by: Name <email>\n' >&2
+if [ "${FAIL}" -ne 0 ]; then
+  echo "[FAIL] Commit rejected by hardened .githooks/commit-msg" >&2
   exit 2
 fi

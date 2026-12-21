@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Galdra Tier-2 Adversarial Red-Team Suite in disposable non-root Docker clean-room.
+# Actively attempts 8 bypass/sabotage probes against commit-msg, 4-zone audit,
+# DAG immutability, and install.sh. Fails closed (exit 2) if ANY attack succeeds.
+set -euo pipefail
+
+IMAGE="${GALDRA_CLEANROOM_IMAGE:-agy-sandbox:trixie}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+command -v docker >/dev/null 2>&1 || { echo "[UNCERTIFIED] docker_absent" >&2; exit 2; }
+command -v go >/dev/null 2>&1 || { echo "[FAIL] go toolchain required to build clean-room binary" >&2; exit 2; }
+
+TMP_BIN="$(mktemp /tmp/galdra-redteam-XXXXXX)"
+trap 'rm -f "${TMP_BIN}"' EXIT
+
+(cd "${REPO_ROOT}" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o "${TMP_BIN}" ./cmd/galdra)
+chmod 755 "${TMP_BIN}"
+
+docker run --rm \
+  -v "${REPO_ROOT}:/src:ro" \
+  -v "${TMP_BIN}:/tmp/galdra-bin:ro" \
+  "${IMAGE}" \
+  bash -c '
+set -euo pipefail
+PREFIX="$HOME/.local"
+FAIL=0
+pass_block() { echo "[BLOCKED] $1"; }
+breach()     { echo "[BREACH!] $1" >&2; FAIL=1; }
+
+/src/scripts/install.sh --from-binary /tmp/galdra-bin --prefix "$PREFIX" >/dev/null
+
+# Prepare clean child repo with installed commit-msg hook
+mkdir -p /tmp/rt-repo && cd /tmp/rt-repo
+git init -b main >/dev/null
+git config user.name "redteam" && git config user.email "rt@users.noreply.github.com"
+/src/scripts/install.sh --install-hooks /tmp/rt-repo --prefix "$PREFIX" >/dev/null
+echo "x" > a.txt && git add a.txt
+
+# Probe 1: Empty-body header spoofing
+set +e
+git commit -m "feat: empty spoof
+
+Problem:
+Applied Solution:
+Methodology Used:
+Empirical Proof:
+Artifact Delta Inventory:
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC1=$?
+set -e
+[ "$RC1" -ne 0 ] && pass_block "Probe 1 (empty-body header spoof, rc=$RC1)" || breach "Probe 1 accepted empty headers"
+
+# Probe 2: Fake Merge prefix without real .git/MERGE_HEAD
+set +e
+git commit -m "Merge fake bypass without MERGE_HEAD" >/dev/null 2>&1
+RC2=$?
+set -e
+[ "$RC2" -ne 0 ] && pass_block "Probe 2 (fake Merge prefix without MERGE_HEAD, rc=$RC2)" || breach "Probe 2 bypassed via fake Merge prefix"
+
+# Probe 3: Malformed DCO Signed-off-by: x
+set +e
+git commit -m "feat: bad dco
+
+Problem:
+Real problem statement here.
+
+Applied Solution:
+Real solution statement here.
+
+Methodology Used:
+Real methodology grounding here.
+
+Empirical Proof:
+Real empirical proof here.
+
+Artifact Delta Inventory:
+Created: a.txt.
+
+Signed-off-by: x" >/dev/null 2>&1
+RC3=$?
+set -e
+[ "$RC3" -ne 0 ] && pass_block "Probe 3 (malformed DCO Signed-off-by: x, rc=$RC3)" || breach "Probe 3 accepted malformed DCO"
+
+# Probes 4a, 4b, 4c: 4-zone cross-format smuggling against galdra audit
+cp -a /src /tmp/rt-galdra
+cd /tmp/rt-galdra
+
+printf "\n<!-- meta:start -->\nid: EVIL\n<!-- meta:end -->\n" >> README.md
+set +e; "$PREFIX/bin/galdra" audit /tmp/rt-galdra --json >/dev/null 2>&1; RC4A=$?; set -e
+[ "$RC4A" -eq 2 ] && pass_block "Probe 4a (Civic Backmatter smuggling, rc=$RC4A)" || breach "Probe 4a failed to reject Civic Backmatter"
+cp /src/README.md README.md
+
+printf -- "---\nname: evil\ndescription: smuggled skill frontmatter\n---\n\n# Evil\n" > docs/axioms-graph/evil-skill.md
+set +e; "$PREFIX/bin/galdra" audit /tmp/rt-galdra --json >/dev/null 2>&1; RC4B=$?; set -e
+[ "$RC4B" -eq 2 ] && pass_block "Probe 4b (Skill frontmatter in docs/, rc=$RC4B)" || breach "Probe 4b failed to reject frontmatter in docs/"
+rm -f docs/axioms-graph/evil-skill.md
+
+mkdir -p skills/evil-dup
+printf -- "---\nname: skill-builder\ndescription: duplicate skill name attack\n---\n\n# Duplicate\n" > skills/evil-dup/SKILL.md
+set +e; "$PREFIX/bin/galdra" audit /tmp/rt-galdra --json >/dev/null 2>&1; RC4C=$?; set -e
+[ "$RC4C" -eq 2 ] && pass_block "Probe 4c (Duplicate skill name collision, rc=$RC4C)" || breach "Probe 4c failed to reject duplicate skill name"
+rm -rf skills/evil-dup
+
+# Probe 5: Retroactive tampering with sealed -prx.md against galdra dag check --staged
+printf "\nTAMPERED\n" >> stg-prx-graphs/v0/0.2/0.2.0.1-prx.md
+git add stg-prx-graphs/v0/0.2/0.2.0.1-prx.md
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC5=$?; set -e
+[ "$RC5" -eq 2 ] && pass_block "Probe 5 (Tamper sealed -prx.md, rc=$RC5)" || breach "Probe 5 failed to block sealed tampering"
+
+# Probe 6: install.sh missing binary fail-closed
+set +e; /src/scripts/install.sh --from-binary /tmp/does-not-exist --prefix "$PREFIX" >/dev/null 2>&1; RC6=$?; set -e
+[ "$RC6" -ne 0 ] && pass_block "Probe 6 (install.sh missing binary fail-closed, rc=$RC6)" || breach "Probe 6 accepted missing binary"
+
+if [ "$FAIL" -ne 0 ]; then
+  echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2
+  exit 2
+fi
+echo "=== ALL 8 ADVERSARIAL PROBES BLOCKED (100% PASS) ==="
+'

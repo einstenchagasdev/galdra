@@ -26,7 +26,7 @@ Every atomic commit, Pull Request, and agent handoff summary MUST explicitly rep
 ## 2. Paired Guide + Sensor Enforcement
 
 - **Guide Layer:** `AGENTS.md` (Civic root, zero Backmatter) embeds the 5-Dimension Reporting Contract directly so every fresh agent session inherits it on Turn 1; `.github/PULL_REQUEST_TEMPLATE.md` pre-populates all five headings plus the `Critic != Sec` $\Delta\Sigma$ checklist.
-- **Mechanical Sensor Layer:** `.githooks/commit-msg` rejects (`exit 2`) any non-merge/non-revert commit missing `Problem:`, `Applied Solution:`, `Methodology Used:`, `Empirical Proof:`, `Artifact Delta Inventory:`, or `Signed-off-by:`, verified by an automated negative test before activation.
+- **Mechanical Sensor Layer (Anti-Bypass Hardened):** `.githooks/commit-msg` rejects (`exit 2`) any commit missing substantive non-empty body content (`>= 5` non-space chars) under each of the 5 sections, rejects fake `Merge `/`Revert ` subject prefixes unless real `.git/MERGE_HEAD` or `.git/REVERT_HEAD` exists, and requires valid `Signed-off-by: Name <email@domain>` DCO syntax — continuously red-teamed in CI and `scripts/test-adversarial-docker.sh`.
 - **Signed Identity & OPSEC:** Enforce `einstenchagasdev` + `noreply` GitHub email + `gpg.format=ssh` + `commit.gpgsign=true` + `tag.gpgsign=true` + DCO 1.1 `Signed-off-by:`.
 
 ## 3. Negative Operational Limits
@@ -42,7 +42,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-21T18:39:00Z
-updated_at_utc: 2026-12-21T18:39:00Z
+updated_at_utc: 2026-12-21T21:33:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/spec-graph/distribution-and-ci.md"

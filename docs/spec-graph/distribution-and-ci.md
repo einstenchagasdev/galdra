@@ -29,6 +29,7 @@ Galdra enforces identical mechanical checks locally (`Makefile`, `.githooks/pre-
 - **Tier 2 — Clean-Room Integrated Closure (Pre-Release & Minor/Patch Seal):**
   - Executes inside a clean container (`debian:trixie-slim` or equivalent minimal Linux image) with zero pre-installed repo state.
   - Verifies double-build SHA-256 identity (`sha256sum` match across two independent `-trimpath` builds).
+  - Executes adversarial red-team bypass probes (`scripts/test-adversarial-docker.sh`) proving fail-closed rejection of empty-header commit spoofing, fake `Merge ` prefix bypass without `.git/MERGE_HEAD`, malformed DCO trailers, 4-zone cross-format smuggling, sealed DAG tampering, and missing-binary installer failure.
   - Verifies idempotent 2x installation via `scripts/install.sh` (`T(T(x)) == T(x)`), `SHA256SUMS` validation, binary + decoupled `constitution/` materialization under `~/.local/`, and `--uninstall` leaving strictly zero residual files.
 - **Tier 3 — Field / Real-World Proof (Post-Closure Only):**
   - Comparative field fire-tests executed post-seal and archived under `case-studies/<YYYY-MM-DD>-v<semver>/` (strictly excluded from compiled binaries and published release tarballs).
@@ -70,7 +71,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-19T03:05:00Z
+updated_at_utc: 2026-12-21T21:33:00Z
 governed_by:
   - "constitution/engagement/sec/supply-chain-and-ci/SKILL.md"
   - "constitution/engagement/prx/verification-tiers/SKILL.md"
