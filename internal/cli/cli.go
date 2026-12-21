@@ -1,0 +1,807 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/brontesiastudio/galdra/internal/dag"
+	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/pr"
+	"github.com/brontesiastudio/galdra/internal/substrate"
+)
+
+const (
+	// AppName is the canonical CLI binary name.
+	AppName = "galdra"
+)
+
+// Build metadata variables injectable via -ldflags.
+var (
+	Version   = "0.0.0"
+	Commit    = "dev"
+	BuildDate = "unknown"
+)
+
+// FlagSpec describes a single flag supported by a registered command.
+type FlagSpec struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// Command defines a single declarative entry in the CLI registry.
+// Both dispatch and help rendering read exclusively from this structure.
+type Command struct {
+	Name         string     `json:"name"`
+	Summary      string     `json:"summary"`
+	Usage        string     `json:"usage"`
+	RequiresArgs bool       `json:"requires_args,omitempty"`
+	Flags        []FlagSpec `json:"flags,omitempty"`
+	Subcommands  []Command  `json:"subcommands,omitempty"`
+	run          func(args []string, jsonOutput bool, stdout io.Writer) error
+}
+
+type versionPayload struct {
+	OK        bool   `json:"ok"`
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	Commit    string `json:"commit"`
+	BuildDate string `json:"build_date"`
+}
+
+type helpListPayload struct {
+	OK       bool      `json:"ok"`
+	Name     string    `json:"name"`
+	Version  string    `json:"version"`
+	Commands []Command `json:"commands"`
+}
+
+type helpTopicPayload struct {
+	OK      bool    `json:"ok"`
+	Name    string  `json:"name"`
+	Version string  `json:"version"`
+	Command Command `json:"command"`
+}
+
+type dagGraphPayload struct {
+	OK     bool           `json:"ok"`
+	Format string         `json:"format"`
+	Output string         `json:"output,omitempty"`
+	Graph  string         `json:"graph,omitempty"`
+	Data   *dag.GraphData `json:"data"`
+}
+
+// Commands returns the single declarative command registry driving both help and dispatch.
+func Commands() []Command {
+	return []Command{
+		{
+			Name:    "help",
+			Summary: "Render usage documentation derived directly from the live command registry.",
+			Usage:   "galdra help [command] [--json]",
+			Flags: []FlagSpec{
+				{
+					Name:        "--json",
+					Description: "Emit machine-readable single-object JSON output.",
+				},
+			},
+			run: runHelp,
+		},
+		{
+			Name:    "version",
+			Summary: "Emit semantic version and build metadata.",
+			Usage:   "galdra version [--json]",
+			Flags: []FlagSpec{
+				{
+					Name:        "--json",
+					Description: "Emit machine-readable single-object JSON output.",
+				},
+			},
+			run: runVersion,
+		},
+		{
+			Name:    "doctor",
+			Summary: "Inspect local Git identity, signing readiness, and leaf substrate availability.",
+			Usage:   "galdra doctor [--json]",
+			Flags: []FlagSpec{
+				{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+			},
+			run: runDoctor,
+		},
+		{
+			Name:         "audit",
+			Summary:      "Run read-only structural, document-substrate, and topology conformance checks.",
+			Usage:        "galdra audit <dir> [--mode auto|normative] [--json]",
+			RequiresArgs: true,
+			Flags: []FlagSpec{
+				{Name: "--mode", Description: "Audit mode: auto (default) or normative."},
+				{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+			},
+			run: runAudit,
+		},
+		{
+			Name:    "ci",
+			Summary: "Orchestrate local/CI verification across leaf make, audit, dag check, actionlint, and zizmor.",
+			Usage:   "galdra ci [--base <ref>] [--head <ref>] [--skip <stage,...>] [--proceed-anyway] [--json]",
+			Flags: []FlagSpec{
+				{Name: "--base", Description: "Base Git revision for DAG check (default origin/main)."},
+				{Name: "--head", Description: "Head Git revision for DAG check (default HEAD)."},
+				{Name: "--skip", Description: "Comma-separated stages to bypass (marks run UNCERTIFIED)."},
+				{Name: "--proceed-anyway", Description: "Bypass missing optional substrates in interactive TTY (marks run UNCERTIFIED)."},
+				{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+			},
+			run: runCI,
+		},
+		{
+			Name:    "cd",
+			Summary: "Run strict pre-release verification with zero skip overrides permitted.",
+			Usage:   "galdra cd [--json]",
+			Flags: []FlagSpec{
+				{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+			},
+			run: runCD,
+		},
+		{
+			Name:         "dag",
+			Summary:      "Run Forest Ranger DAG immutability checks and graph projections.",
+			Usage:        "galdra dag <check|graph> [flags]",
+			RequiresArgs: true,
+			Subcommands: []Command{
+				{
+					Name:    "check",
+					Summary: "Verify retroactive immutability, Critic Verdict Log append-only, release ancestry, and manifest hygiene.",
+					Usage:   "galdra dag check [--staged | --base <ref> --head <ref>] [--json]",
+					Flags: []FlagSpec{
+						{Name: "--staged", Description: "Inspect only staged index changes against HEAD."},
+						{Name: "--base", Description: "Base Git revision for range inspection."},
+						{Name: "--head", Description: "Head Git revision for range inspection."},
+						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+					},
+					run: runDAGCheck,
+				},
+				{
+					Name:    "graph",
+					Summary: "Project Git Merkle commits and governed ADR/doc nodes in deterministic topological order.",
+					Usage:   "galdra dag graph [--format ansi|mermaid|d2] [--range <rev>] [-o <path>] [--json]",
+					Flags: []FlagSpec{
+						{Name: "--format", Description: "Output format: ansi (default), mermaid, or d2."},
+						{Name: "--range", Description: "Git revision range to project."},
+						{Name: "-o", Description: "Write rendered graph to the specified file path."},
+						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+					},
+					run: runDAGGraph,
+				},
+			},
+			run: runDAG,
+		},
+		{
+			Name:         "pr",
+			Summary:      "Run pre-commit and pull-request preview audits.",
+			Usage:        "galdra pr <preview> [flags]",
+			RequiresArgs: true,
+			Subcommands: []Command{
+				{
+					Name:    "preview",
+					Summary: "Audit staged changes or a commit range for diff hygiene, DCO/signing, sensitive surfaces, and Mermaid DAG slice.",
+					Usage:   "galdra pr preview [--staged | --base <ref> --head <ref>] [--format terminal|github-summary] [--json]",
+					Flags: []FlagSpec{
+						{Name: "--staged", Description: "Inspect staged index changes and local signing readiness."},
+						{Name: "--base", Description: "Base Git revision for range preview."},
+						{Name: "--head", Description: "Head Git revision for range preview."},
+						{Name: "--format", Description: "Output format: terminal (default) or github-summary."},
+						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+					},
+					run: runPRPreview,
+				},
+			},
+			run: runPR,
+		},
+	}
+}
+
+func findCommand(name string) (Command, bool) {
+	for _, cmd := range Commands() {
+		if cmd.Name == name {
+			return cmd, true
+		}
+	}
+	return Command{}, false
+}
+
+func findSubcommand(cmd Command, name string) (Command, bool) {
+	for _, sub := range cmd.Subcommands {
+		if sub.Name == name {
+			return sub, true
+		}
+	}
+	return Command{}, false
+}
+
+// Run dispatches args against the single declarative command registry and writes output to stdout.
+// On any contract error (exit 2), zero bytes are written to stdout.
+func Run(args []string, stdout io.Writer) error {
+	jsonOutput := false
+	idx := 0
+	for idx < len(args) && strings.HasPrefix(args[idx], "-") {
+		if args[idx] == "--json" {
+			jsonOutput = true
+			idx++
+			continue
+		}
+		return diag.Contract("", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx]))
+	}
+
+	if idx >= len(args) {
+		return diag.Contract("", diag.ReasonMissingRequiredArg, "missing command; run 'galdra help' for available commands")
+	}
+
+	cmdName := args[idx]
+	cmd, ok := findCommand(cmdName)
+	if !ok {
+		return diag.Contract(cmdName, diag.ReasonUnknownCommand, fmt.Sprintf("unknown command: %s", cmdName))
+	}
+
+	return cmd.run(args[idx+1:], jsonOutput, stdout)
+}
+
+func parseCommonFlags(command string, args []string, initialJSON bool) (positional []string, jsonOutput bool, err error) {
+	jsonOutput = initialJSON
+	for _, arg := range args {
+		if arg == "--json" {
+			jsonOutput = true
+			continue
+		}
+		if strings.HasPrefix(arg, "-") {
+			return nil, false, diag.Contract(command, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg))
+		}
+		positional = append(positional, arg)
+	}
+	return positional, jsonOutput, nil
+}
+
+func runVersion(args []string, initialJSON bool, stdout io.Writer) error {
+	pos, jsonOutput, err := parseCommonFlags("version", args, initialJSON)
+	if err != nil {
+		return err
+	}
+	if len(pos) > 0 {
+		return diag.Contract("version", diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", pos[0]))
+	}
+
+	if jsonOutput {
+		return writeJSONLine("version", stdout, versionPayload{
+			OK:        true,
+			Name:      AppName,
+			Version:   Version,
+			Commit:    Commit,
+			BuildDate: BuildDate,
+		})
+	}
+
+	line := fmt.Sprintf("%s %s (commit %s, build_date %s)\n", AppName, Version, Commit, BuildDate)
+	return writeBytes("version", stdout, []byte(line))
+}
+
+func runHelp(args []string, initialJSON bool, stdout io.Writer) error {
+	pos, jsonOutput, err := parseCommonFlags("help", args, initialJSON)
+	if err != nil {
+		return err
+	}
+	if len(pos) > 1 {
+		return diag.Contract("help", diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", pos[1]))
+	}
+
+	if len(pos) == 1 {
+		topic := pos[0]
+		cmd, ok := findCommand(topic)
+		if !ok {
+			return diag.Contract("help", diag.ReasonUnknownCommand, fmt.Sprintf("unknown command: %s", topic))
+		}
+		if jsonOutput {
+			return writeJSONLine("help", stdout, helpTopicPayload{
+				OK:      true,
+				Name:    AppName,
+				Version: Version,
+				Command: cmd,
+			})
+		}
+		return writeBytes("help", stdout, []byte(renderCommandHelp(cmd)))
+	}
+
+	cmds := Commands()
+	if jsonOutput {
+		return writeJSONLine("help", stdout, helpListPayload{
+			OK:       true,
+			Name:     AppName,
+			Version:  Version,
+			Commands: cmds,
+		})
+	}
+	return writeBytes("help", stdout, []byte(renderAllHelp(cmds)))
+}
+
+func runDAG(args []string, initialJSON bool, stdout io.Writer) error {
+	jsonOutput := initialJSON
+	idx := 0
+	for idx < len(args) && strings.HasPrefix(args[idx], "-") {
+		if args[idx] == "--json" {
+			jsonOutput = true
+			idx++
+			continue
+		}
+		return diag.Contract("dag", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx]))
+	}
+	if idx >= len(args) {
+		return diag.Contract("dag", diag.ReasonMissingRequiredArg, "missing dag subcommand (expected 'check' or 'graph')")
+	}
+	dagCmd, _ := findCommand("dag")
+	subName := args[idx]
+	sub, ok := findSubcommand(dagCmd, subName)
+	if !ok {
+		return diag.Contract("dag "+subName, diag.ReasonUnknownCommand, fmt.Sprintf("unknown dag subcommand: %s", subName))
+	}
+	return sub.run(args[idx+1:], jsonOutput, stdout)
+}
+
+func runDAGCheck(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "dag check"
+	jsonOutput := initialJSON
+	var opts dag.CheckOptions
+
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--staged":
+			opts.Staged = true
+		case arg == "--base":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --base requires a revision value")
+			}
+			i++
+			opts.Base = args[i]
+		case strings.HasPrefix(arg, "--base="):
+			opts.Base = strings.TrimPrefix(arg, "--base=")
+		case arg == "--head":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --head requires a revision value")
+			}
+			i++
+			opts.Head = args[i]
+		case strings.HasPrefix(arg, "--head="):
+			opts.Head = strings.TrimPrefix(arg, "--head=")
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg))
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg))
+		}
+	}
+
+	if opts.Staged && (opts.Base != "" || opts.Head != "") {
+		return diag.Contract(cmdName, diag.ReasonInvalidFlag, "--staged cannot be combined with --base or --head")
+	}
+
+	report, err := dag.Check(context.Background(), opts)
+	if err != nil {
+		return err
+	}
+
+	if !report.OK {
+		reason := diag.ReasonDAGImmutability
+		msgs := make([]string, 0, len(report.Violations))
+		for idx, v := range report.Violations {
+			if idx == 0 && v.Reason != "" {
+				reason = v.Reason
+			}
+			msgs = append(msgs, v.Message)
+		}
+		return diag.Contract(cmdName, reason, strings.Join(msgs, "; "))
+	}
+
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, report)
+	}
+	return writeBytes(cmdName, stdout, []byte(fmt.Sprintf("dag check (%s): PASS (0 violations)\n", report.Mode)))
+}
+
+func runDAGGraph(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "dag graph"
+	jsonOutput := initialJSON
+	opts := dag.GraphOptions{
+		Format: "ansi",
+	}
+	var outPath string
+
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--format":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --format requires a value (ansi, mermaid, or d2)")
+			}
+			i++
+			opts.Format = args[i]
+		case strings.HasPrefix(arg, "--format="):
+			opts.Format = strings.TrimPrefix(arg, "--format=")
+		case arg == "--range":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --range requires a revision range")
+			}
+			i++
+			opts.Range = args[i]
+		case strings.HasPrefix(arg, "--range="):
+			opts.Range = strings.TrimPrefix(arg, "--range=")
+		case arg == "-o" || arg == "--output":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag -o requires an output file path")
+			}
+			i++
+			outPath = args[i]
+		case strings.HasPrefix(arg, "-o="):
+			outPath = strings.TrimPrefix(arg, "-o=")
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg))
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg))
+		}
+	}
+
+	// Validate format before running git/filesystem work.
+	if _, err := dag.RenderGraph(&dag.GraphData{}, opts.Format); err != nil {
+		return err
+	}
+
+	data, err := dag.BuildGraph(context.Background(), opts)
+	if err != nil {
+		return err
+	}
+	rendered, err := dag.RenderGraph(data, opts.Format)
+	if err != nil {
+		return err
+	}
+
+	if outPath != "" {
+		if err := os.WriteFile(outPath, []byte(rendered), 0o644); err != nil {
+			return diag.Runtime(cmdName, diag.ReasonIO, fmt.Sprintf("write graph output %q: %v", outPath, err))
+		}
+		if jsonOutput {
+			return writeJSONLine(cmdName, stdout, dagGraphPayload{
+				OK:     true,
+				Format: opts.Format,
+				Output: outPath,
+				Data:   data,
+			})
+		}
+		return writeBytes(cmdName, stdout, []byte(fmt.Sprintf("wrote %s graph to %s\n", opts.Format, outPath)))
+	}
+
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, dagGraphPayload{
+			OK:     true,
+			Format: opts.Format,
+			Graph:  rendered,
+			Data:   data,
+		})
+	}
+	return writeBytes(cmdName, stdout, []byte(rendered))
+}
+
+func runPR(args []string, initialJSON bool, stdout io.Writer) error {
+	jsonOutput := initialJSON
+	idx := 0
+	for idx < len(args) && strings.HasPrefix(args[idx], "-") {
+		if args[idx] == "--json" {
+			jsonOutput = true
+			idx++
+			continue
+		}
+		return diag.Contract("pr", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx]))
+	}
+	if idx >= len(args) {
+		return diag.Contract("pr", diag.ReasonMissingRequiredArg, "missing pr subcommand (expected 'preview')")
+	}
+	prCmd, _ := findCommand("pr")
+	subName := args[idx]
+	sub, ok := findSubcommand(prCmd, subName)
+	if !ok {
+		return diag.Contract("pr "+subName, diag.ReasonUnknownCommand, fmt.Sprintf("unknown pr subcommand: %s", subName))
+	}
+	return sub.run(args[idx+1:], jsonOutput, stdout)
+}
+
+func runPRPreview(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "pr preview"
+	jsonOutput := initialJSON
+	opts := pr.PreviewOptions{
+		Format: "terminal",
+	}
+
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--staged":
+			opts.Staged = true
+		case arg == "--base":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --base requires a revision value")
+			}
+			i++
+			opts.Base = args[i]
+		case strings.HasPrefix(arg, "--base="):
+			opts.Base = strings.TrimPrefix(arg, "--base=")
+		case arg == "--head":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --head requires a revision value")
+			}
+			i++
+			opts.Head = args[i]
+		case strings.HasPrefix(arg, "--head="):
+			opts.Head = strings.TrimPrefix(arg, "--head=")
+		case arg == "--format":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --format requires a value (terminal or github-summary)")
+			}
+			i++
+			opts.Format = args[i]
+		case strings.HasPrefix(arg, "--format="):
+			opts.Format = strings.TrimPrefix(arg, "--format=")
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg))
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg))
+		}
+	}
+
+	if opts.Staged && (opts.Base != "" || opts.Head != "") {
+		return diag.Contract(cmdName, diag.ReasonInvalidFlag, "--staged cannot be combined with --base or --head")
+	}
+
+	if _, err := pr.ValidateFormat(opts.Format); err != nil {
+		return err
+	}
+
+	report, err := pr.Preview(context.Background(), opts)
+	if err != nil {
+		return err
+	}
+
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, report)
+	}
+	rendered, err := pr.Render(report)
+	if err != nil {
+		return err
+	}
+	return writeBytes(cmdName, stdout, []byte(rendered))
+}
+
+func runDoctor(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "doctor"
+	pos, jsonOutput, err := parseCommonFlags(cmdName, args, initialJSON)
+	if err != nil {
+		return err
+	}
+	if len(pos) > 0 {
+		return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", pos[0]))
+	}
+	report, err := substrate.Doctor(context.Background(), "", nil)
+	if err != nil {
+		return err
+	}
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, report)
+	}
+	var b strings.Builder
+	b.WriteString("Galdra Doctor\n")
+	fmt.Fprintf(&b, "  hooks_path: %q\n", report.HooksPath)
+	fmt.Fprintf(&b, "  identity: %s <%s>\n", report.UserName, report.UserEmail)
+	fmt.Fprintf(&b, "  signing: gpg.format=%q commit.gpgsign=%q key_configured=%t\n",
+		report.GPGFormat, report.CommitGPGSign, report.SigningKeyConfigured)
+	b.WriteString("  substrates:\n")
+	for _, t := range report.Tools {
+		status := "MISSING"
+		if t.Available {
+			status = t.Path
+		}
+		fmt.Fprintf(&b, "    - %-12s %s\n", t.Name, status)
+	}
+	return writeBytes(cmdName, stdout, []byte(b.String()))
+}
+
+func runAudit(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "audit"
+	jsonOutput := initialJSON
+	mode := "auto"
+	var pos []string
+
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--mode":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --mode requires a value (auto or normative)")
+			}
+			i++
+			mode = args[i]
+		case strings.HasPrefix(arg, "--mode="):
+			mode = strings.TrimPrefix(arg, "--mode=")
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg))
+		default:
+			pos = append(pos, arg)
+		}
+	}
+
+	if len(pos) == 0 {
+		return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "missing required target directory argument")
+	}
+	if len(pos) > 1 {
+		return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", pos[1]))
+	}
+
+	report, err := substrate.Audit(context.Background(), pos[0], mode)
+	if err != nil {
+		return err
+	}
+	if !report.OK {
+		reason := diag.ReasonTopologyMismatch
+		msgs := make([]string, 0, len(report.Violations))
+		for idx, v := range report.Violations {
+			if idx == 0 && v.Reason != "" {
+				reason = v.Reason
+			}
+			msgs = append(msgs, v.Message)
+		}
+		return diag.Contract(cmdName, reason, strings.Join(msgs, "; "))
+	}
+
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, report)
+	}
+	line := fmt.Sprintf("audit (%s): PASS (%d file(s) checked, 0 violations)\n", report.Topology, report.FilesChecked)
+	return writeBytes(cmdName, stdout, []byte(line))
+}
+
+func runCI(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "ci"
+	opts := substrate.CIOptions{
+		Base:       "origin/main",
+		Head:       "HEAD",
+		JSONOutput: initialJSON,
+		PromptOut:  os.Stderr,
+	}
+
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--json":
+			opts.JSONOutput = true
+		case arg == "--proceed-anyway":
+			opts.ProceedAnyway = true
+		case arg == "--base":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --base requires a revision value")
+			}
+			i++
+			opts.Base = args[i]
+		case strings.HasPrefix(arg, "--base="):
+			opts.Base = strings.TrimPrefix(arg, "--base=")
+		case arg == "--head":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --head requires a revision value")
+			}
+			i++
+			opts.Head = args[i]
+		case strings.HasPrefix(arg, "--head="):
+			opts.Head = strings.TrimPrefix(arg, "--head=")
+		case arg == "--skip":
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
+				return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "flag --skip requires a comma-separated stage list")
+			}
+			i++
+			opts.Skip = append(opts.Skip, args[i])
+		case strings.HasPrefix(arg, "--skip="):
+			opts.Skip = append(opts.Skip, strings.TrimPrefix(arg, "--skip="))
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg))
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg))
+		}
+	}
+
+	report, err := substrate.RunCI(context.Background(), opts)
+	if err != nil {
+		return err
+	}
+	if opts.JSONOutput {
+		return writeJSONLine(cmdName, stdout, report)
+	}
+
+	var b strings.Builder
+	if !report.Certified {
+		b.WriteString("UNCERTIFIED: one or more CI stages were skipped\n")
+	}
+	for _, st := range report.Stages {
+		fmt.Fprintf(&b, "  [%s] %s (%dms)\n", strings.ToUpper(st.Status), st.Name, st.DurationMs)
+	}
+	return writeBytes(cmdName, stdout, []byte(b.String()))
+}
+
+func runCD(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "cd"
+	pos, jsonOutput, err := parseCommonFlags(cmdName, args, initialJSON)
+	if err != nil {
+		return err
+	}
+	if len(pos) > 0 {
+		return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", pos[0]))
+	}
+	report, err := substrate.RunCD(context.Background(), substrate.CDOptions{})
+	if err != nil {
+		return err
+	}
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, report)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "cd: PASS (certified=true, build_sha256=%s)\n", report.BuildSHA)
+	for _, st := range report.Stages {
+		fmt.Fprintf(&b, "  [%s] %s (%dms)\n", strings.ToUpper(st.Status), st.Name, st.DurationMs)
+	}
+	return writeBytes(cmdName, stdout, []byte(b.String()))
+}
+
+func renderAllHelp(cmds []Command) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s %s\n\nUsage:\n  %s <command> [--json]\n\nCommands:\n", AppName, Version, AppName)
+	for _, cmd := range cmds {
+		fmt.Fprintf(&b, "  %-10s %s\n", cmd.Name, cmd.Summary)
+	}
+	return b.String()
+}
+
+func renderCommandHelp(cmd Command) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s — %s\n\nUsage:\n  %s\n", cmd.Name, cmd.Summary, cmd.Usage)
+	if len(cmd.Subcommands) > 0 {
+		b.WriteString("\nSubcommands:\n")
+		for _, sub := range cmd.Subcommands {
+			fmt.Fprintf(&b, "  %-10s %s\n", sub.Name, sub.Summary)
+		}
+	}
+	if len(cmd.Flags) > 0 {
+		b.WriteString("\nFlags:\n")
+		for _, fl := range cmd.Flags {
+			fmt.Fprintf(&b, "  %-10s %s\n", fl.Name, fl.Description)
+		}
+	}
+	return b.String()
+}
+
+func writeJSONLine(command string, w io.Writer, payload any) error {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return diag.Runtime(command, diag.ReasonInternal, fmt.Sprintf("failed to encode JSON output: %v", err))
+	}
+	raw = append(raw, '\n')
+	return writeBytes(command, w, raw)
+}
+
+func writeBytes(command string, w io.Writer, data []byte) error {
+	if w == nil {
+		return diag.Runtime(command, diag.ReasonIO, "output writer is nil")
+	}
+	if _, err := w.Write(data); err != nil {
+		return diag.Runtime(command, diag.ReasonIO, fmt.Sprintf("failed to write output: %v", err))
+	}
+	return nil
+}
