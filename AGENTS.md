@@ -30,3 +30,7 @@ make verify
 ```
 
 Do not claim remote CI workflows, attestations, or external host checks as passed until empirically observed; record unexecuted remote checks verbatim as `UNCERTIFIED: <reason>`.
+
+## 4. Strict Methodology Lock
+
+- **Strict Methodology Lock & Behavior-First Reporting:** Never deviate from explicitly declared methodologies unless authorized verbatim by the human operator. Frame commits, PRs, approvals, and test proofs around observable behavior, risk reduction, efficiency gains, and pragmatic formal invariants (e.g., finite state machines) rather than raw code jargon.
