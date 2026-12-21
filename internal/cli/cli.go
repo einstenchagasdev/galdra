@@ -12,6 +12,7 @@ import (
 	"github.com/brontesiastudio/galdra/internal/diag"
 	"github.com/brontesiastudio/galdra/internal/pr"
 	"github.com/brontesiastudio/galdra/internal/substrate"
+	"github.com/brontesiastudio/galdra/internal/updater"
 )
 
 const (
@@ -197,6 +198,21 @@ func Commands() []Command {
 				},
 			},
 			run: runPR,
+		},
+		{
+			Name:    "update",
+			Summary: "Check for newer Galdra releases (24h TTL) and apply SHA-256 verified upgrades.",
+			Usage:   "galdra update [--check|--prompt|--apply] [--force-check] [--api-url <url>] [--prefix <dir>] [--json]",
+			Flags: []FlagSpec{
+				{Name: "--check", Description: "Check release freshness without mutating disk (default)."},
+				{Name: "--prompt", Description: "Prompt interactively [y/N] on TTY when an update is available (silent in CI/--json)."},
+				{Name: "--apply", Description: "Download, verify SHA-256 against SHA256SUMS, and atomically upgrade."},
+				{Name: "--force-check", Description: "Bypass the 24h local TTL cache."},
+				{Name: "--api-url", Description: "Override GitHub Releases latest API endpoint (testing/mirrors)."},
+				{Name: "--prefix", Description: "Target installation prefix (default: ~/.local)."},
+				{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+			},
+			run: runUpdate,
 		},
 	}
 }
@@ -804,4 +820,109 @@ func writeBytes(command string, w io.Writer, data []byte) error {
 		return diag.Runtime(command, diag.ReasonIO, fmt.Sprintf("failed to write output: %v", err))
 	}
 	return nil
+}
+
+func runUpdate(args []string, jsonOutput bool, stdout io.Writer) error {
+	mode := "check"
+	forceCheck := false
+	apiURL := os.Getenv("GALDRA_UPDATE_API_URL")
+	prefix := ""
+
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--check":
+			mode = "check"
+		case "--prompt":
+			mode = "prompt"
+		case "--apply":
+			mode = "apply"
+		case "--json":
+			jsonOutput = true
+		case "--force-check":
+			forceCheck = true
+		case "--api-url":
+			if i+1 >= len(args) {
+				return diag.New(diag.KindContract, "update", diag.ReasonMissingRequiredArg, "--api-url requires a URL value")
+			}
+			i++
+			apiURL = args[i]
+		case "--prefix":
+			if i+1 >= len(args) {
+				return diag.New(diag.KindContract, "update", diag.ReasonMissingRequiredArg, "--prefix requires a directory path")
+			}
+			i++
+			prefix = args[i]
+		default:
+			return diag.New(diag.KindContract, "update", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[i]))
+		}
+	}
+
+	ciEnv := strings.EqualFold(os.Getenv("CI"), "true") || os.Getenv("CI") == "1"
+	isTTY := isTerminal(os.Stdin) && isTerminal(os.Stdout)
+	if os.Getenv("GALDRA_FORCE_TTY") == "1" {
+		isTTY = true
+	}
+
+	opts := updater.Options{
+		CurrentVersion: Version,
+		APIURL:         apiURL,
+		PrefixDir:      prefix,
+		ForceCheck:     forceCheck,
+		CIEnv:          ciEnv,
+		Interactive:    isTTY,
+		JSONOutput:     jsonOutput,
+	}
+
+	if mode == "prompt" && updater.ShouldSkipInteractive(ciEnv, jsonOutput, isTTY) {
+		res := updater.Result{
+			OK:             true,
+			State:          updater.StateSkipNonInteractive,
+			CurrentVersion: Version,
+			Message:        "skipped interactive update prompt (CI, --json, or non-TTY)",
+		}
+		return emitUpdateResult(res, jsonOutput, stdout)
+	}
+
+	ctx := context.Background()
+	if mode == "apply" {
+		res, err := updater.Apply(ctx, opts)
+		if err != nil {
+			return err
+		}
+		return emitUpdateResult(res, jsonOutput, stdout)
+	}
+
+	res, _ := updater.Check(ctx, opts)
+	if mode == "prompt" && res.State == updater.StateUpdateAvailable {
+		if updater.PromptYesNo(os.Stdin, stdout, res.CurrentVersion, res.LatestVersion) {
+			applied, err := updater.Apply(ctx, opts)
+			if err != nil {
+				return err
+			}
+			return emitUpdateResult(applied, jsonOutput, stdout)
+		}
+		res.Message = fmt.Sprintf("update %s -> %s deferred by operator", res.CurrentVersion, res.LatestVersion)
+	}
+	return emitUpdateResult(res, jsonOutput, stdout)
+}
+
+func emitUpdateResult(res updater.Result, jsonOutput bool, stdout io.Writer) error {
+	if jsonOutput {
+		enc := json.NewEncoder(stdout)
+		enc.SetEscapeHTML(false)
+		return enc.Encode(res)
+	}
+	fmt.Fprintf(stdout, "[%s] %s\n", res.State, res.Message)
+	return nil
+}
+
+func isTerminal(f *os.File) bool {
+	if f == nil {
+		return false
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	return (fi.Mode() & os.ModeCharDevice) != 0
 }

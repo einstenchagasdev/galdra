@@ -1,0 +1,209 @@
+package updater
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/brontesiastudio/galdra/internal/diag"
+)
+
+func TestParseAndCompareSemVer(t *testing.T) {
+	t.Parallel()
+
+	v100, err := ParseSemVer("v1.0.0")
+	if err != nil {
+		t.Fatalf("ParseSemVer(v1.0.0) error: %v", err)
+	}
+	v110, err := ParseSemVer("1.1.0")
+	if err != nil {
+		t.Fatalf("ParseSemVer(1.1.0) error: %v", err)
+	}
+	v090, err := ParseSemVer("0.9.0")
+	if err != nil {
+		t.Fatalf("ParseSemVer(0.9.0) error: %v", err)
+	}
+
+	if v110.Compare(v100) <= 0 {
+		t.Fatalf("expected 1.1.0 > 1.0.0")
+	}
+	if v090.Compare(v100) >= 0 {
+		t.Fatalf("expected 0.9.0 < 1.0.0 (anti-downgrade)")
+	}
+	if _, err := ParseSemVer("1.0.0.1"); exitCode(err) != diag.ExitContract {
+		t.Fatalf("4-part SemVer must fail closed with exit 2, got %v", err)
+	}
+}
+
+func TestShouldSkipInteractive(t *testing.T) {
+	t.Parallel()
+
+	if !ShouldSkipInteractive(true, false, true) {
+		t.Fatal("CI=true must skip interactive prompt")
+	}
+	if !ShouldSkipInteractive(false, true, true) {
+		t.Fatal("--json must skip interactive prompt")
+	}
+	if !ShouldSkipInteractive(false, false, false) {
+		t.Fatal("non-TTY must skip interactive prompt")
+	}
+	if ShouldSkipInteractive(false, false, true) {
+		t.Fatal("interactive TTY without CI/JSON should allow prompt")
+	}
+}
+
+func TestUpdaterHappyPathCacheTamperDowngradeAndOffline(t *testing.T) {
+	t.Parallel()
+
+	assetName := fmt.Sprintf("galdra-%s-%s", runtime.GOOS, runtime.GOARCH)
+	goodBin := []byte("#!/bin/sh\necho upgraded-1.1.0\n")
+	goodSum := sha256.Sum256(goodBin)
+	goodHex := hex.EncodeToString(goodSum[:])
+
+	mode := "good"
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/latest":
+			tag := "v1.1.0"
+			if mode == "downgrade" {
+				tag = "v0.9.0"
+			}
+			_ = json.NewEncoder(w).Encode(ReleasePayload{
+				TagName: tag,
+				Assets: []ReleaseAsset{
+					{Name: assetName, BrowserDownloadURL: srv.URL + "/bin"},
+					{Name: "SHA256SUMS", BrowserDownloadURL: srv.URL + "/sums"},
+				},
+			})
+		case "/bin":
+			if mode == "tamper" {
+				_, _ = w.Write([]byte("EVIL TAMPERED BINARY"))
+				return
+			}
+			_, _ = w.Write(goodBin)
+		case "/sums":
+			fmt.Fprintf(w, "%s  %s\n", goodHex, assetName)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	tmp := t.TempDir()
+	cachePath := filepath.Join(tmp, "cache.json")
+	prefixDir := filepath.Join(tmp, "prefix")
+	origBinPath := filepath.Join(prefixDir, "bin", "galdra")
+	if err := os.MkdirAll(filepath.Dir(origBinPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(origBinPath, []byte("original-1.0.0"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Date(2026, 12, 21, 23, 0, 0, 0, time.UTC)
+
+	// 1. Adversarial: Tampered SHA-256 MUST fail closed (exit 2) and preserve original binary
+	mode = "tamper"
+	res, err := Apply(context.Background(), Options{
+		CurrentVersion: "1.0.0",
+		APIURL:         srv.URL + "/latest",
+		CacheFile:      cachePath,
+		PrefixDir:      prefixDir,
+		Now:            func() time.Time { return now },
+	})
+	if exitCode(err) != diag.ExitContract || res.State != StateVerifyFailed {
+		t.Fatalf("tamper expected exit 2 / VERIFY_FAILED, got err=%v state=%s", err, res.State)
+	}
+	gotOrig, _ := os.ReadFile(origBinPath)
+	if string(gotOrig) != "original-1.0.0" {
+		t.Fatalf("tamper mutated original binary: %q", string(gotOrig))
+	}
+
+	// 2. Adversarial: Downgrade v0.9.0 MUST be refused (UP_TO_DATE)
+	mode = "downgrade"
+	res, err = Apply(context.Background(), Options{
+		CurrentVersion: "1.0.0",
+		APIURL:         srv.URL + "/latest",
+		CacheFile:      cachePath,
+		PrefixDir:      prefixDir,
+		Now:            func() time.Time { return now },
+	})
+	if err != nil || res.State != StateUpToDate {
+		t.Fatalf("downgrade expected UP_TO_DATE, got err=%v state=%s", err, res.State)
+	}
+
+	// 3. Happy path: verified SHA-256 atomic upgrade 1.0.0 -> v1.1.0
+	mode = "good"
+	res, err = Apply(context.Background(), Options{
+		CurrentVersion: "1.0.0",
+		APIURL:         srv.URL + "/latest",
+		CacheFile:      cachePath,
+		PrefixDir:      prefixDir,
+		Now:            func() time.Time { return now },
+	})
+	if err != nil || res.State != StateUpgraded || res.SHA256 != goodHex {
+		t.Fatalf("happy-path Apply failed: err=%v res=%+v", err, res)
+	}
+	gotNew, _ := os.ReadFile(origBinPath)
+	if !bytes.Equal(gotNew, goodBin) {
+		t.Fatalf("upgraded binary bytes mismatch")
+	}
+
+	// 4. TTL Cache Freshness: immediate check on v1.1.0 returns CACHE_FRESH without network
+	res, _ = Check(context.Background(), Options{
+		CurrentVersion: "1.1.0",
+		APIURL:         "http://127.0.0.1:1/unreachable",
+		CacheFile:      cachePath,
+		Now:            func() time.Time { return now.Add(5 * time.Minute) },
+	})
+	if res.State != StateCacheFresh {
+		t.Fatalf("expected CACHE_FRESH, got %s", res.State)
+	}
+
+	// 5. Adversarial: Corrupt cache + unreachable network degrades cleanly (OFFLINE_DEGRADED)
+	if err := os.WriteFile(cachePath, []byte("{corrupt-json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, _ = Check(context.Background(), Options{
+		CurrentVersion: "1.0.0",
+		APIURL:         "http://127.0.0.1:1/unreachable",
+		CacheFile:      cachePath,
+		Now:            func() time.Time { return now.Add(48 * time.Hour) },
+	})
+	if res.State != StateOfflineDegraded || !res.OK {
+		t.Fatalf("expected graceful OFFLINE_DEGRADED, got %+v", res)
+	}
+
+	// 6. Interactive prompt parser
+	var promptOut bytes.Buffer
+	if !PromptYesNo(strings.NewReader("y\n"), &promptOut, "1.0.0", "v1.1.0") {
+		t.Fatal("PromptYesNo('y') expected true")
+	}
+	if PromptYesNo(strings.NewReader("n\n"), &promptOut, "1.0.0", "v1.1.0") {
+		t.Fatal("PromptYesNo('n') expected false")
+	}
+}
+
+func exitCode(err error) int {
+	if err == nil {
+		return diag.ExitOK
+	}
+	var de *diag.Error
+	if errors.As(err, &de) {
+		return de.Kind.ExitCode()
+	}
+	return diag.ExitRuntime
+}
