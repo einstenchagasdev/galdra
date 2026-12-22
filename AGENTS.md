@@ -34,3 +34,4 @@ Do not claim remote CI workflows, attestations, or external host checks as passe
 ## 4. Strict Methodology Lock
 
 - **Strict Methodology Lock & Behavior-First Reporting:** Never deviate from explicitly declared methodologies unless authorized verbatim by the human operator. Frame commits, PRs, approvals, and test proofs around observable behavior, risk reduction, efficiency gains, and pragmatic formal invariants (e.g., finite state machines) rather than raw code jargon.
+- **Canonical Next Planned Action:** Always conclude every response and agent handoff with at least **1 concrete, planned immediate next action** (naming exact target, scope/budget, or decision gate) so execution continuity never stalls.

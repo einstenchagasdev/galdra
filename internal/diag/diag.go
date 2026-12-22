@@ -55,6 +55,7 @@ const (
 	ReasonConstitutionDup     = "err_constitution_duplication"
 	ReasonBackmatterInvalid   = "err_backmatter_invalid"
 	ReasonBlastRadiusExceeded = "err_blast_radius_exceeded"
+	ReasonOPSECLeak           = "err_opsec_leak"
 )
 
 var reasonPattern = regexp.MustCompile(`^err_[a-z][a-z0-9_]*$`)
