@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -220,7 +221,7 @@ func Check(ctx context.Context, opts Options) (Result, *ReleasePayload) {
 	// 2. Query remote release endpoint with short timeout (graceful offline degradation)
 	client := opts.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: 2 * time.Second}
+		client = newHTTPClient(2 * time.Second)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
 	if err != nil {
@@ -305,7 +306,7 @@ func Check(ctx context.Context, opts Options) (Result, *ReleasePayload) {
 func Apply(ctx context.Context, opts Options) (Result, error) {
 	opts.ForceCheck = true
 	if opts.HTTPClient == nil {
-		opts.HTTPClient = &http.Client{Timeout: 15 * time.Second}
+		opts.HTTPClient = newHTTPClient(15 * time.Second)
 	}
 	res, rel := Check(ctx, opts)
 	if res.State == StateOfflineDegraded {
@@ -495,4 +496,78 @@ func writeCache(path string, e CacheEntry) error {
 	}
 	_ = tmp.Close()
 	return os.Rename(tmpName, path)
+}
+
+func newHTTPClient(timeout time.Duration) *http.Client {
+	var fallbacks []string
+	if prefix := strings.TrimSpace(os.Getenv("PREFIX")); prefix != "" {
+		fallbacks = append(fallbacks, filepath.Join(prefix, "etc", "resolv.conf"))
+	}
+	fallbacks = append(fallbacks, "/data/data/com.termux/files/usr/etc/resolv.conf")
+	return newHTTPClientWithNameservers(timeout, resolvConfNameservers("/etc/resolv.conf", fallbacks...))
+}
+
+func newHTTPClientWithNameservers(timeout time.Duration, nameservers []string) *http.Client {
+	if len(nameservers) == 0 {
+		return &http.Client{Timeout: timeout}
+	}
+	baseDialer := &net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}
+	resolver := &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			var lastErr error
+			for _, ns := range nameservers {
+				addr := net.JoinHostPort(ns, "53")
+				conn, err := baseDialer.DialContext(ctx, network, addr)
+				if err == nil {
+					return conn, nil
+				}
+				lastErr = err
+			}
+			return nil, lastErr
+		},
+	}
+	dialer := &net.Dialer{
+		Timeout:   timeout,
+		KeepAlive: 30 * time.Second,
+		Resolver:  resolver,
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.DialContext = dialer.DialContext
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: tr,
+	}
+}
+
+func resolvConfNameservers(primary string, fallbacks ...string) []string {
+	if _, err := os.Stat(primary); err == nil {
+		return nil
+	}
+	seen := make(map[string]struct{})
+	var out []string
+	for _, path := range fallbacks {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(raw), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 && fields[0] == "nameserver" {
+				ip := net.ParseIP(fields[1])
+				if ip == nil {
+					continue
+				}
+				canon := ip.String()
+				if _, ok := seen[canon]; !ok {
+					seen[canon] = struct{}{}
+					out = append(out, canon)
+				}
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	return nil
 }

@@ -207,3 +207,36 @@ func exitCode(err error) int {
 	}
 	return diag.ExitRuntime
 }
+
+func TestResolvConfNameserversAndFallbackClient(t *testing.T) {
+	dir := t.TempDir()
+	missingPrimary := filepath.Join(dir, "no-etc-resolv.conf")
+	termuxResolv := filepath.Join(dir, "termux-resolv.conf")
+	if err := os.WriteFile(termuxResolv, []byte("# Termux DNS\nnameserver 8.8.8.8\nnameserver 2001:4860:4860::8888\nnameserver invalid-ip\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// When primary is missing, fallback nameservers MUST be extracted.
+	ns := resolvConfNameservers(missingPrimary, termuxResolv)
+	if len(ns) != 2 || ns[0] != "8.8.8.8" || ns[1] != "2001:4860:4860::8888" {
+		t.Fatalf("resolvConfNameservers fallback = %v, want [8.8.8.8 2001:4860:4860::8888]", ns)
+	}
+
+	// When primary exists, no fallback override is needed (returns nil).
+	existingPrimary := filepath.Join(dir, "etc-resolv.conf")
+	if err := os.WriteFile(existingPrimary, []byte("nameserver 1.1.1.1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if ns := resolvConfNameservers(existingPrimary, termuxResolv); len(ns) != 0 {
+		t.Fatalf("expected nil when primary resolv.conf exists, got %v", ns)
+	}
+
+	// Fallback HTTP client MUST preserve timeout and install custom transport when nameservers are provided.
+	client := newHTTPClientWithNameservers(3*time.Second, []string{"8.8.8.8"})
+	if client.Timeout != 3*time.Second {
+		t.Fatalf("timeout = %v, want 3s", client.Timeout)
+	}
+	if client.Transport == nil {
+		t.Fatalf("expected custom http.Transport when fallback nameservers are configured")
+	}
+}
