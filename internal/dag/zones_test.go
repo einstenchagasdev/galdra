@@ -66,3 +66,37 @@ func TestValidateMarkdownTreeZoneIsolation(t *testing.T) {
 		}
 	}
 }
+
+func TestSkillDuplicateFrontmatterAndRedundantPrefixRejected(t *testing.T) {
+	dir := t.TempDir()
+	writeSkill := func(sub, content string) {
+		t.Helper()
+		d := filepath.Join(dir, "skills", sub)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, "SKILL.md"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	writeSkill("dup-fm", "---\nname: dup-fm\ndescription: first\n---\n\n---\nname: dup-fm\ndescription: second\n---\n\n# Dup\n")
+	writeSkill("prefixed", "---\nname: galdra-prefixed\ndescription: redundant prefix\n---\n\n# Prefixed\n")
+
+	rep, err := ValidateMarkdownTree(dir)
+	if err != nil {
+		t.Fatalf("ValidateMarkdownTree error = %v", err)
+	}
+	var gotDup, gotPrefix bool
+	for _, v := range rep.Violations {
+		if v.Rule == "skill.duplicate_frontmatter" {
+			gotDup = true
+		}
+		if v.Rule == "skill.redundant_namespace_prefix" {
+			gotPrefix = true
+		}
+	}
+	if !gotDup || !gotPrefix {
+		t.Fatalf("expected both duplicate_frontmatter and redundant_namespace_prefix violations, got %+v", rep.Violations)
+	}
+}

@@ -265,6 +265,14 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 			if base == "SKILL.md" && hasFrontmatter {
 				report.GovernedCount++
 				m := frontmatterRe.FindStringSubmatch(norm)
+				afterFM := strings.TrimLeft(norm[len(m[0]):], "\n")
+				if frontmatterRe.MatchString(afterFM) {
+					report.Violations = append(report.Violations, Violation{
+						Rule:    "skill.duplicate_frontmatter",
+						Path:    rel,
+						Message: "SKILL.md contains duplicate YAML frontmatter block",
+					})
+				}
 				fm := parseBackmatterBody(m[1])
 				name := strings.TrimSpace(fm.Fields["name"])
 				desc := strings.TrimSpace(fm.Fields["description"])
@@ -282,6 +290,13 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 					})
 				} else {
 					seenIDs["SKILL:"+name] = rel
+					if strings.HasPrefix(name, "galdra-") {
+						report.Violations = append(report.Violations, Violation{
+							Rule:    "skill.redundant_namespace_prefix",
+							Path:    rel,
+							Message: fmt.Sprintf("SKILL.md name %q redundantly repeats the galdra- plugin namespace prefix", name),
+						})
+					}
 				}
 				if desc == "" {
 					report.Violations = append(report.Violations, Violation{

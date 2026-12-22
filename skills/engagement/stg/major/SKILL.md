@@ -1,5 +1,5 @@
 ---
-name: galdra-engagement-stg-major
+name: engagement-stg-major
 description: "Major Protocol Skill (`a.`) — Epoch Constitutions & Breaking Transitions. Activate when: Graduating 0.x -> 1.0.0 or proposing a backward-incompatible epoch transition (a -> a+1) in S(v) or L(v)"
 ---
 

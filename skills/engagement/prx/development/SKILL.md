@@ -1,11 +1,6 @@
 ---
-name: galdra-engagement-prx-development
+name: engagement-prx-development
 description: "Development Protocol Skill (`.d`) — Strategic Refraction Execution & Receipt Sealing. Activate when: Refracting a frozen parent contract (a-stg.md, a.b-stg.md, or k>=2 a.b.c-stg.md) into write-disjoint .d slices (W(Delta) <= 16) or executing a frozen -stg.md step to sealed -prx.md closure"
----
-
----
-name: galdra-engagement-prx-development
-description: "Development Protocol Skill (`.d`) — Strategic Refraction Execution & Receipt Sealing. Activate when: Refracting a frozen parent contract (a-stg.md, a.b-stg.md, or k>=2 a.b.c-stg.md) into write-disjoint .d slices (<= 12 files hard cap) or executing a frozen -stg.md step to sealed -prx.md closure"
 ---
 
 # Development Protocol Skill (`.d`) — Atomic DAG Execution & Receipt Sealing
