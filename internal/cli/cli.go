@@ -103,6 +103,21 @@ func Commands() []Command {
 			run: runVersion,
 		},
 		{
+			Name:         "pendences",
+			Summary:      "List open technical-debt problems in PENDENCES.md or deterministically remove completed items.",
+			Usage:        "galdra pendences <list|done> [ID] [--file PENDENCES.md] [--json]",
+			RequiresArgs: true,
+			Flags: []FlagSpec{
+				{Name: "--file", Description: "Path to the pendences ledger (default PENDENCES.md)."},
+				{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+			},
+			Subcommands: []Command{
+				{Name: "list", Summary: "List all open problem IDs in PENDENCES.md.", Usage: "galdra pendences list [--file PENDENCES.md] [--json]"},
+				{Name: "done", Summary: "Remove a completed problem ID from PENDENCES.md atomically.", Usage: "galdra pendences done <ID> [--file PENDENCES.md] [--json]", RequiresArgs: true},
+			},
+			run: runPendences,
+		},
+		{
 			Name:    "doctor",
 			Summary: "Inspect local Git identity, signing readiness, and leaf substrate availability.",
 			Usage:   "galdra doctor [--json]",

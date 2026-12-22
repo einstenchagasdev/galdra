@@ -40,12 +40,13 @@ Every error emitted by Galdra maps to a registered `snake_case` identifier in `i
 
 - **CLI & Dispatch (`KindContract`, `exit 2`):** `err_unknown_command`, `err_invalid_flag`, `err_missing_required_arg`, `err_unexpected_arg`.
 - **Compiler & Syntax (`KindContract`, `exit 2` — additive `internal/interpreter`):** `err_syntax_invalid`, `err_cycle_detected`, `err_undefined_symbol`, `err_invalid_template_arg`, `err_unknown_phase`.
-- **Runtime & Policy (`KindContract`, `exit 2` — additive `internal/engine`):** `err_phase_already_exists`, `err_not_initialized`, `err_path_escape`, `err_policy_violation`.
+- **Runtime & Policy (`KindContract`, `exit 2` — additive `internal/engine` & `internal/cli`):** `err_phase_already_exists`, `err_not_initialized`, `err_path_escape`, `err_policy_violation`, `err_not_found`.
+- **Self-Updater & Integrity (`KindContract`, `exit 2` — `internal/updater`):** `err_invalid_semver`, `err_asset_missing`, `err_sha256_mismatch`.
 - **Infrastructure & Environment (`KindRuntime`, `exit 1`):** `err_io`, `err_network`, `err_rate_limit`, `err_internal`.
 
 ## 5. Single-Registry `Help == Dispatch` Contract (`internal/cli`)
 
-- **Single Source of Truth:** All CLI verbs, short descriptions, usage templates, accepted local flags, and handler bindings MUST be declared once in a programmatic registry inside `internal/cli`. Static hand-written `help.go` text detached from the command dispatcher is strictly prohibited.
+- **Single Source of Truth (`Help == Dispatch` Zero-Drift Guarantee):** All CLI verbs, short descriptions, usage templates, accepted local flags, subcommands, and handler bindings MUST be declared once inside `Commands()` in `internal/cli/cli.go`. Both `galdra help` (human overview) and `galdra help --json` (machine-readable introspection schema) iterate exclusively over `Commands()`, and `TestHelpDispatchParityAndTopic` in `internal/cli/cli_test.go` enforces at test time that every registered command and subcommand is live-dispatched and documented with zero static drift. Static hand-written `help.go` text detached from the command dispatcher is strictly prohibited.
 - **Genesis Surface (`v0.0.0` Core):**
   - `galdra help [command] [--json]` — Renders usage documentation derived directly from the live command registry (`exit 0`; unknown topic returns `exit 2` with `err_unknown_command`).
   - `galdra version [--json]` — Emits strict 3-part SemVer metadata (`version`, `commit`, `build_date`) injected via `-ldflags` (`exit 0`, zero 4-part strings).

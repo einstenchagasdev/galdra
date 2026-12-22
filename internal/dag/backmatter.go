@@ -50,7 +50,7 @@ var validMetaEnums = map[string]map[string]bool{
 }
 
 var (
-	rootDocs      = []string{"README.md", "ARCHITECTURE.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md"}
+	rootDocs      = []string{"README.md", "ARCHITECTURE.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "PENDENCES.md"}
 	governedDirs  = []string{"docs", "skills", "stg-prx-graphs"}
 	skillNameRe   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	frontmatterRe = regexp.MustCompile(`(?s)^---\r?\n(.*?)\r?\n---\r?\n`)
