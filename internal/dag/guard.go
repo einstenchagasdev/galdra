@@ -151,6 +151,14 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 			}
 		}
 		for _, entry := range entries {
+			if label != "working-tree" && !strings.HasPrefix(entry.Status, "D") && isOPSECPrivatePath(entry.NewPath) {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "dag.opsec_private_file",
+					Reason:  diag.ReasonOPSECLeak,
+					Path:    entry.NewPath,
+					Message: fmt.Sprintf("%s: private OPSEC file %q is forbidden in Git history", label, entry.NewPath),
+				})
+			}
 			if strings.HasPrefix(entry.Status, "A") {
 				continue
 			}
@@ -432,4 +440,9 @@ func blastRadiusScore(entries []diffEntry) (score, added, other int) {
 		}
 	}
 	return score, added, other
+}
+
+func isOPSECPrivatePath(relPath string) bool {
+	base := strings.ToLower(filepath.Base(relPath))
+	return base == "pendences.md" || strings.HasSuffix(base, ".local.md") || strings.HasSuffix(base, ".private.md")
 }

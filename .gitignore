@@ -13,6 +13,9 @@
 /internal/workspace/
 
 # Secrets & keystores (Class 0 quarantine)
+PENDENCES.md
+*.local.md
+*.private.md
 .env
 .env.*
 *.jks

@@ -588,3 +588,53 @@ func TestCheckBlastRadiusHardCap(t *testing.T) {
 		t.Fatalf("expected 9 [A] range (score 18 > 16) to fail closed")
 	}
 }
+
+func TestCheckOPSECPrivateFileBlocked(t *testing.T) {
+	dir := t.TempDir()
+	mustGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Tester",
+			"GIT_AUTHOR_EMAIL=tester@example.com",
+			"GIT_COMMITTER_NAME=Tester",
+			"GIT_COMMITTER_EMAIL=tester@example.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+		}
+	}
+
+	mustGit("init", "-b", "main")
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Base\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustGit("add", "README.md")
+	mustGit("commit", "-m", "base")
+
+	for _, name := range []string{"PENDENCES.md", "notes.local.md", "roadmap.private.md"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("# Private\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		mustGit("add", "-f", name)
+		rep, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+		if err != nil {
+			t.Fatalf("Check(%s) error = %v", name, err)
+		}
+		if rep.OK {
+			t.Fatalf("expected private OPSEC file %q to fail closed, got OK=true", name)
+		}
+		found := false
+		for _, v := range rep.Violations {
+			if v.Rule == "dag.opsec_private_file" && v.Reason == diag.ReasonOPSECLeak {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("missing dag.opsec_private_file violation for %q: %+v", name, rep.Violations)
+		}
+		mustGit("reset", "--hard", "HEAD")
+	}
+}
