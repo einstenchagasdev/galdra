@@ -105,9 +105,10 @@ func Commands() []Command {
 		{
 			Name:         "init",
 			Summary:      "Scaffold deterministic recognition, hierarchy, and engagement workspace phases.",
-			Usage:        "galdra init <rec|hrc|eng|full> <enterprise>/<project> [--json]",
+			Usage:        "galdra init <rec|hrc|eng|full> <enterprise>/<project> [--dry-run] [--json]",
 			RequiresArgs: true,
 			Flags: []FlagSpec{
+				{Name: "--dry-run", Description: "Compute read-only workspace delta without touching disk."},
 				{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
 			},
 			run: runInit,

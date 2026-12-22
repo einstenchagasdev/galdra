@@ -9,6 +9,8 @@ const (
 	ErrUndefinedSymbol    ErrorReason = "err_undefined_symbol"
 	ErrInvalidTemplateArg ErrorReason = "err_invalid_template_arg"
 	ErrMissingRequiredArg ErrorReason = "err_missing_required_arg"
+	ErrBudgetExceeded     ErrorReason = "err_budget_exceeded"
+	ErrPathCollision      ErrorReason = "err_path_collision"
 )
 
 // CompileError represents a structured diagnostic with source coordinates.

@@ -1,4 +1,4 @@
-// Implements the `galdra init` command for deterministic phase workspace scaffolding.
+// Implements the `galdra init` command with kernel-confined scaffolding and pure read-only `--dry-run`.
 package cli
 
 import (
@@ -17,12 +17,24 @@ import (
 
 func runInit(args []string, initialJSON bool, stdout io.Writer) error {
 	const cmdName = "init"
-	pos, jsonOutput, err := parseCommonFlags(cmdName, args, initialJSON)
-	if err != nil {
-		return err
+	jsonOutput := initialJSON
+	dryRun := false
+	var pos []string
+	for _, arg := range args {
+		switch arg {
+		case "--json":
+			jsonOutput = true
+		case "--dry-run":
+			dryRun = true
+		default:
+			if strings.HasPrefix(arg, "-") {
+				return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg))
+			}
+			pos = append(pos, arg)
+		}
 	}
 	if len(pos) != 2 {
-		return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "usage: galdra init <phase[,phase]|full> <enterprise>/<project> [--json]")
+		return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "usage: galdra init <phase[,phase]|full> <enterprise>/<project> [--dry-run] [--json]")
 	}
 	tipo, project := pos[0], pos[1]
 	if strings.TrimSpace(project) == "" {
@@ -43,12 +55,37 @@ func runInit(args []string, initialJSON bool, stdout io.Writer) error {
 	}
 	plan, berr := buildInitPhasePlan(phases, tipo)
 	if berr != nil {
+		var ce *interpreter.CompileError
+		if errors.As(berr, &ce) {
+			return diag.Contract(cmdName, string(ce.Reason), ce.Message)
+		}
 		return diag.Runtime(cmdName, diag.ReasonInternal, berr.Error())
 	}
+
+	if dryRun {
+		diff, derr := engine.Diff(target, plan)
+		if derr != nil {
+			if errors.Is(derr, engine.ErrSymlinkEscape) {
+				return diag.Contract(cmdName, "err_path_escape", derr.Error())
+			}
+			return diag.Runtime(cmdName, diag.ReasonIO, derr.Error())
+		}
+		if jsonOutput {
+			return writeJSONLine(cmdName, stdout, diff)
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "Galdra Init Dry-Run (%s -> %s)\n", tipo, target)
+		fmt.Fprintf(&b, "  missing: %d, existing: %d\n", len(diff.Missing), len(diff.Existing))
+		return writeBytes(cmdName, stdout, []byte(b.String()))
+	}
+
 	res, ierr := engine.Init(target, plan)
 	if ierr != nil {
 		if errors.Is(ierr, engine.ErrPhaseAlreadyExists) {
 			return diag.Contract(cmdName, "err_phase_already_exists", ierr.Error())
+		}
+		if errors.Is(ierr, engine.ErrSymlinkEscape) {
+			return diag.Contract(cmdName, "err_path_escape", ierr.Error())
 		}
 		return diag.Runtime(cmdName, diag.ReasonIO, ierr.Error())
 	}
