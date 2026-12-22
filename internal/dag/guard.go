@@ -20,6 +20,18 @@ var (
 	inlineCodeRe  = regexp.MustCompile("`[^`]*`")
 )
 
+const (
+	// BlastWeightAdd is the epistemic weight of a newly added file ([A]),
+	// which introduces new surface, lifecycle, and maintenance TCO.
+	BlastWeightAdd = 2
+	// BlastWeightModify is the epistemic weight of a modified, deleted, or
+	// renamed existing file ([M], [D], [R], [C]).
+	BlastWeightModify = 1
+	// MaxBlastRadiusScore is the hard Strategic Refraction weighted ceiling
+	// W(Delta) = 2*|A| + 1*|M/D/R| <= 16 (max 8 all-new files or 16 pure edits).
+	MaxBlastRadiusScore = 16
+)
+
 // CheckOptions configures a Forest Ranger DAG check run.
 type CheckOptions struct {
 	RepoDir string
@@ -127,7 +139,18 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 		if err != nil {
 			return diag.Runtime("dag check", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff (%s): %v", label, err))
 		}
-		for _, entry := range parseNameStatusZ(out) {
+		entries := parseNameStatusZ(out)
+		if label != "working-tree" {
+			score, added, other := blastRadiusScore(entries)
+			if score > MaxBlastRadiusScore {
+				report.Violations = append(report.Violations, Violation{
+					Rule:    "dag.blast_radius_exceeded",
+					Reason:  diag.ReasonBlastRadiusExceeded,
+					Message: fmt.Sprintf("%s: weighted blast-radius score %d (A=%d*%d + M/D/R=%d*%d) exceeds hard Strategic Refraction budget of %d", label, score, added, BlastWeightAdd, other, BlastWeightModify, MaxBlastRadiusScore),
+				})
+			}
+		}
+		for _, entry := range entries {
 			if strings.HasPrefix(entry.Status, "A") {
 				continue
 			}
@@ -396,4 +419,17 @@ func scanFourPartSemVer(repoDir string, report *CheckReport) {
 			}
 		}
 	}
+}
+
+func blastRadiusScore(entries []diffEntry) (score, added, other int) {
+	for _, e := range entries {
+		if strings.HasPrefix(e.Status, "A") {
+			added++
+			score += BlastWeightAdd
+		} else {
+			other++
+			score += BlastWeightModify
+		}
+	}
+	return score, added, other
 }

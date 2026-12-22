@@ -48,12 +48,13 @@ const (
 	ReasonSubstrateFailed  = "err_substrate_failed"
 
 	// DAG, Topology & Document Substrate (KindContract, exit 2)
-	ReasonDAGImmutability   = "err_dag_immutability_violation"
-	ReasonDAGAncestry       = "err_dag_ancestry_violation"
-	ReasonTopologyMismatch  = "err_topology_mismatch"
-	ReasonAirgapViolation   = "err_airgap_violation"
-	ReasonConstitutionDup   = "err_constitution_duplication"
-	ReasonBackmatterInvalid = "err_backmatter_invalid"
+	ReasonDAGImmutability     = "err_dag_immutability_violation"
+	ReasonDAGAncestry         = "err_dag_ancestry_violation"
+	ReasonTopologyMismatch    = "err_topology_mismatch"
+	ReasonAirgapViolation     = "err_airgap_violation"
+	ReasonConstitutionDup     = "err_constitution_duplication"
+	ReasonBackmatterInvalid   = "err_backmatter_invalid"
+	ReasonBlastRadiusExceeded = "err_blast_radius_exceeded"
 )
 
 var reasonPattern = regexp.MustCompile(`^err_[a-z][a-z0-9_]*$`)

@@ -2,6 +2,7 @@ package dag
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -475,5 +476,115 @@ func TestValidateMarkdownTreeAndGraphProjection(t *testing.T) {
 
 	if _, err := RenderGraph(graphData, "bogus"); diag.ExitCodeOf(err) != diag.ExitContract {
 		t.Fatalf("expected ExitContract for invalid format, got %v", err)
+	}
+}
+
+func TestCheckBlastRadiusHardCap(t *testing.T) {
+	dir := t.TempDir()
+	mustGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Tester",
+			"GIT_AUTHOR_EMAIL=tester@example.com",
+			"GIT_COMMITTER_NAME=Tester",
+			"GIT_COMMITTER_EMAIL=tester@example.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+		}
+	}
+
+	mustGit("init", "-b", "main")
+	writeTestFile := func(name, content string) {
+		t.Helper()
+		full := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Seed 17 existing tracked files in base commit so we can test pure [M] edits.
+	for i := 1; i <= 17; i++ {
+		writeTestFile(fmt.Sprintf("existing/e%02d.txt", i), "base\n")
+	}
+	mustGit("add", "existing/")
+	mustGit("commit", "-m", "base")
+
+	// 1. Pure [M] positive boundary: 14 modified files (score 14 <= 16) MUST pass.
+	for i := 1; i <= 14; i++ {
+		writeTestFile(fmt.Sprintf("existing/e%02d.txt", i), "modified\n")
+	}
+	mustGit("add", "existing/")
+	repModOK, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil {
+		t.Fatalf("Check(staged, 14 M) error = %v", err)
+	}
+	if !repModOK.OK {
+		t.Fatalf("expected 14 [M] files (score 14 <= 16) to pass, got: %+v", repModOK.Violations)
+	}
+
+	// 2. Pure [M] negative boundary: 17 modified files (score 17 > 16) MUST fail closed.
+	for i := 15; i <= 17; i++ {
+		writeTestFile(fmt.Sprintf("existing/e%02d.txt", i), "modified\n")
+	}
+	mustGit("add", "existing/")
+	repModFail, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil {
+		t.Fatalf("Check(staged, 17 M) error = %v", err)
+	}
+	if repModFail.OK {
+		t.Fatalf("expected 17 [M] files (score 17 > 16) to fail closed")
+	}
+
+	// Reset index to test pure [A] boundaries.
+	mustGit("reset", "--hard", "HEAD")
+
+	// 3. Pure [A] positive boundary: 8 added files (score 8*2 = 16 <= 16) MUST pass.
+	for i := 1; i <= 8; i++ {
+		writeTestFile(fmt.Sprintf("pkg/a%02d.txt", i), "new\n")
+	}
+	mustGit("add", "pkg/")
+	repAddOK, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil {
+		t.Fatalf("Check(staged, 8 A) error = %v", err)
+	}
+	if !repAddOK.OK {
+		t.Fatalf("expected 8 [A] files (score 16 <= 16) to pass, got: %+v", repAddOK.Violations)
+	}
+
+	// 4. Pure [A] negative boundary: 9 added files (score 9*2 = 18 > 16) MUST fail closed.
+	writeTestFile("pkg/a09.txt", "overflow\n")
+	mustGit("add", "pkg/a09.txt")
+	repAddFail, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil {
+		t.Fatalf("Check(staged, 9 A) error = %v", err)
+	}
+	if repAddFail.OK {
+		t.Fatalf("expected 9 [A] files (score 18 > 16) to fail closed")
+	}
+	found := false
+	for _, v := range repAddFail.Violations {
+		if v.Rule == "dag.blast_radius_exceeded" && v.Reason == diag.ReasonBlastRadiusExceeded {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("missing dag.blast_radius_exceeded violation: %+v", repAddFail.Violations)
+	}
+
+	// 5. Negative range check: committed 9 [A] diff against HEAD~1 MUST fail closed.
+	mustGit("commit", "-m", "overflow")
+	repRange, err := Check(context.Background(), CheckOptions{RepoDir: dir, Base: "HEAD~1", Head: "HEAD"})
+	if err != nil {
+		t.Fatalf("Check(range, 9 A) error = %v", err)
+	}
+	if repRange.OK {
+		t.Fatalf("expected 9 [A] range (score 18 > 16) to fail closed")
 	}
 }

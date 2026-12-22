@@ -1,3 +1,13 @@
+---
+name: galdra-engagement-prx-development
+description: "Development Protocol Skill (`.d`) — Strategic Refraction Execution & Receipt Sealing. Activate when: Refracting a frozen parent contract (a-stg.md, a.b-stg.md, or k>=2 a.b.c-stg.md) into write-disjoint .d slices (W(Delta) <= 16) or executing a frozen -stg.md step to sealed -prx.md closure"
+---
+
+---
+name: galdra-engagement-prx-development
+description: "Development Protocol Skill (`.d`) — Strategic Refraction Execution & Receipt Sealing. Activate when: Refracting a frozen parent contract (a-stg.md, a.b-stg.md, or k>=2 a.b.c-stg.md) into write-disjoint .d slices (<= 12 files hard cap) or executing a frozen -stg.md step to sealed -prx.md closure"
+---
+
 # Development Protocol Skill (`.d`) — Atomic DAG Execution & Receipt Sealing
 
 > Scope: Plane 2 atomic execution skill governing `.d` DAG decomposition (`a.b.c.d-stg.md`), write-disjoint parallel worker dispatch (`<= 4` workers), zero-token mechanical locks (`Git` and `GIT=NO`), `FAIL_SCOPE` containment, closed-loop token economy, Two-Level `Read-Only Critic` verdicts appended in `## Critic Verdict Log` (`0` `-crt.md` files), and receipt sealing (`a.b.c.d-prx.md`).
@@ -5,7 +15,7 @@
 ## Skill Binding
 
 ```yaml
-trigger: "Atomizing a frozen parent contract (a-stg.md, a.b-stg.md, or k>=2 a.b.c-stg.md) into write-disjoint .d waves or executing a frozen -stg.md step to sealed -prx.md closure"
+trigger: "Refracting a frozen parent contract (a-stg.md, a.b-stg.md, or k>=2 a.b.c-stg.md) into write-disjoint .d slices (<= 12 files hard cap) or executing a frozen -stg.md step to sealed -prx.md closure"
 galdra_primitives:
   - "galdra help --json"
   - "galdra version --json"
@@ -17,7 +27,7 @@ exit_gate: "-stg.md sha256sum intact, touched files <= W(s_i) (0 FAIL_SCOPE), Ou
 
 This skill transforms a frozen parent contract (`a-stg.md`, `a.b-stg.md`, or multi-step $k \ge 2$ `a.b.c-stg.md`) into verified code and sealed empirical receipts (`a.b.c.d-prx.md`) with strictly **zero `-crt.md` files**:
 
-- **Artifact Dyad:** Resides inside `docs/execution-graph/v<a>/a.b/` as version-first pairs: `a.b.c.d-stg.md` (`mutability: frozen`) and `a.b.c.d-prx.md` (`mutability: living` during `pending-audit` -> `mutability: sealed` upon Critic `PASS`).
+- **Artifact Dyad:** Resides inside `stg-prx-graphs/v<a>/a.b/` as version-first pairs: `a.b.c.d-stg.md` (`mutability: frozen`) and `a.b.c.d-prx.md` (`mutability: living` during `pending-audit` -> `mutability: sealed` upon Critic `PASS`).
 - **Phase Lock ($d \ge 1$):** While constructing on `release/a.b` (or hotfix branch), `(a, b, c)` is strictly frozen and only `d` increments: $(a, b, c, d) \to (a, b, c, d+1)$.
 - **Seal ($d_{\max} \to 0$):** Once the terminal wave passes Out-of-Band `Verification Tier 2` and **Macro-Critic `PASS`**, `d` resets to `0` upon promotion to `main`.
 
@@ -32,7 +42,7 @@ $$s_i \parallel s_j \iff (s_i \not\prec s_j) \;\land\; (s_j \not\prec s_i) \;\la
 
    - Parallel waves reserve contiguous numbers $\{d+1, \dots, d+m\}$ ($m \le 4$) under the locked $(a, b, c)$.
    - Shared central files (`main.go`, `go.mod`, `Makefile`, `goals.md`) NEVER enter parallel waves; they execute in a dedicated serial wave or under the Coordinator alone.
-   - Keep blast radius bounded (`<= 8` code/test files per `.d` slice ideal; `> 12` triggers split advisory).
+   - **Weighted Blast-Radius Budget ($W(\Delta) = 2|A| + 1|M \cup D \cup R| \le 16$):** Added files (`[A]`, weight `2`) carry double epistemic responsibility over modifications/deletions/renames (`[M/D/R]`, weight `1`). Keep each refracted `.d` slice within `W(Delta) <= 16` (at most `8` all-new files or `16` pure modifications), enforced mechanically by `galdra dag check` (`err_blast_radius_exceeded`) and Read-Only Critic (`FAIL_SCOPE`). Slices exceeding `16` MUST be refracted into orthogonal `.d` steps before commit.
 3. **Build Monotonicity:** Every sealed step leaves the repository green under Tier 1 mechanical gates: $\forall d \in \{1..k\},\ \text{Tier1}(v_d) = \text{PASS}$.
 
 ## 3. Closed-Loop Execution, Role Separation & Three Zero-Token Mechanical Locks
@@ -45,7 +55,7 @@ Use a bounded sequential loop (`bounded_loop`) by default for cohesive slices an
 
 ## 4. Four-Verdict Failure Routing
 
-Governed by `constitution/engagement/critic/verdict-taxonomy/SKILL.md`:
+Governed by `skills/engagement/critic/verdict-taxonomy/SKILL.md`:
 
 - **`FAIL_SCOPE`:** Revert unauthorized paths immediately, append `FAIL_SCOPE` to `## Critic Verdict Log`, and re-run strictly inside $W(s_i)$ (`0` silent scope expansion).
 - **`FAIL_IMPL` (Attempt `#2` Anti-Loop Escalation, Hard Cap `<= 3`):** Keep `-prx.md` `living` (`pending-audit`) and dispatch a targeted Worker fix. If `attempt: 2` repeats the same broken invariant or exhibits zero semantic progress, halt blind retries immediately and escalate to Strategist / human circuit breaker.
@@ -75,12 +85,13 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-19T03:05:00Z
+updated_at_utc: 2026-12-22T05:57:00Z
 governed_by:
-  - "constitution/engagement/stg/goals/SKILL.md"
-  - "constitution/engagement/prx/branching-and-release-gates/SKILL.md"
-  - "constitution/engagement/critic/read-only-audit/SKILL.md"
-  - "constitution/axioms/separation-of-powers.md"
+  - "skills/engagement/stg/goals/SKILL.md"
+  - "skills/engagement/prx/branching-and-release-gates/SKILL.md"
+  - "skills/engagement/critic/read-only-audit/SKILL.md"
+  - "docs/axioms-graph/separation-of-powers.md"
+  - "docs/adr-graph/strategic-refraction-over-minor-atomization.md"
 status: active
 ```
 <!-- meta:end -->

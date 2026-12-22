@@ -1,3 +1,8 @@
+---
+name: galdra-engagement-stg-minor
+description: "Minor Protocol Skill (`.b`) — SOTA Hypothesis & Contract Factory. Activate when: Advancing one candidate .b Minor from stg-prx-graphs/goals.md into a grounded, falsifiable capability contract (v<a>/a.b/a.b-stg.md) for Strategic Refraction"
+---
+
 # Minor Protocol Skill (`.b`) — SOTA Hypothesis & Contract Factory
 
 > Scope: Plane 2 strategic skill governing SOTA hypothesis formation, empirical pain anchoring, $H_0$ defeat and disconfirming-evidence ACH, economic scoring and appetite caps, disposable Spikes, mathematical `.b` validation, and frozen Minor contracts (`v<a>/a.b/a.b-stg.md`).
@@ -5,7 +10,7 @@
 ## Skill Binding
 
 ```yaml
-trigger: "Advancing one candidate .b Minor from docs/execution-graph/goals.md into a grounded, falsifiable capability contract (v<a>/a.b/a.b-stg.md)"
+trigger: "Advancing one candidate .b Minor from stg-prx-graphs/goals.md into a grounded, falsifiable capability contract (v<a>/a.b/a.b-stg.md) for Strategic Refraction"
 galdra_primitives:
   - "galdra help --json"
   - "galdra version --json"
@@ -17,8 +22,8 @@ exit_gate: "Open(Delta) == empty, Closed(Delta) and Irreducible(Delta) proven, O
 
 The Minor Protocol is the **SOTA Hypothesis & Contract Factory** for a single planned `.b` release:
 
-- **Artifact Path:** `docs/execution-graph/v<a>/a.b/a.b-stg.md` (`node_type: stg`, `layer: estratografia`, `mutability: frozen` upon `GO`).
-- **Single-Minor Focus:** Takes strictly **one** `.b` candidate from `goals.md` and outputs **one** frozen contract ready for DAG decomposition under `constitution/engagement/prx/development/SKILL.md`.
+- **Artifact Path:** `stg-prx-graphs/v<a>/a.b/a.b-stg.md` (`node_type: stg`, `layer: estratografia`, `mutability: frozen` upon `GO`).
+- **Single-Minor Focus & Strategic Refraction:** Takes strictly **one** `.b` candidate from `stg-prx-graphs/goals.md` and outputs **one** frozen contract ready for **Strategic Refraction** ($M = \sum c_i e_i$, validated by Conservation of Intent per `docs/adr-graph/strategic-refraction-over-minor-atomization.md`) into orthogonal `.d` slices (`<= 8` code/test files ideal, hard cap `<= 12`) under `skills/engagement/prx/development/SKILL.md`.
 - **Zero Code Mutation:** Authoring `a.b-stg.md` NEVER modifies source code.
 
 ## 2. Layer 1 — SOTA, Conceptual & Economic Gate
@@ -54,7 +59,7 @@ $$(S(v') \neq S(v) \;\lor\; L(v') \neq L(v)) \;\land\; \text{Closed}(\Delta) \;\
 - **Closed ($\text{Closed}(\Delta)$):** Delivers a complete, executable, verifiable cycle in $v'$ without depending on any future version $v'' > v'$, honoring all global laws $L(v')$.
 - **Irreducible ($\text{Irreducible}(\Delta)$):** Cannot be partitioned into $\Delta = \Delta_1 \sqcup \Delta_2$ where both halves are independently $\text{Closed}$. Split orthogonal capabilities into separate `.b` releases.
 - **Deterministic Sizing:** Domain Genesis = minimum closed operational loop; Sealed Domain Expansion = strictly 1 orthogonal verb/wave (or 1 inseparable pair); Transversal Law = strictly 1 global contract change with zero piggybacked features.
-- **Zero Bugfix Smuggling:** Defects in already-sealed behavior ($\tau(\Delta) = .c$) MUST route to `constitution/engagement/prx/patch/SKILL.md`, never bundled into a Minor.
+- **Zero Bugfix Smuggling:** Defects in already-sealed behavior ($\tau(\Delta) = .c$) MUST route to `skills/engagement/prx/patch/SKILL.md`, never bundled into a Minor.
 
 ## 5. Live Grounding, Freeze & Canonical Anatomy (`v<a>/a.b/a.b-stg.md`)
 
@@ -76,11 +81,12 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-19T03:05:00Z
+updated_at_utc: 2026-12-22T05:57:00Z
 governed_by:
-  - "constitution/engagement/stg/goals/SKILL.md"
-  - "constitution/engagement/stg/major/SKILL.md"
-  - "constitution/axioms/epistemic-layers.md"
+  - "skills/engagement/stg/goals/SKILL.md"
+  - "skills/engagement/stg/major/SKILL.md"
+  - "docs/axioms-graph/epistemic-layers.md"
+  - "docs/adr-graph/strategic-refraction-over-minor-atomization.md"
 status: active
 ```
 <!-- meta:end -->
