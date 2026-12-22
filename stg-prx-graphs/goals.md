@@ -5,15 +5,15 @@
 ## 1. Epoch Baseline & Concurrency State
 
 - **Sealed Main Baseline:** `1.1.0` (Published public release `v1.1.0` at `a0dae5e`, GitHub Actions Run `50931112667` PASS, double-build SHA-256 verified)
-- **Active Minor In Flight:** `1.2.0` (`1.2.0.1`..`1.2.0.5` — Annotated PR Blast-Radius Tree, Anti-Code-Vulgarization ADRs, and Incremental `init`/`rec`/`hrc`/`eng`/`full` Restoration)
-- **Versioning & PR Law (ADR 0002):** Every Pull Request represents 1 resolved problem with Minimal Cohesive Dependency Closure and displays its Annotated Blast-Radius Tree (`galdra pr preview`) for Human Sovereign Approval.
-- **Anti-Vulgarization & Math Law (ADR 0003):** Invariant-first reuse, categorical grouping once `internal/` exceeds 12 packages, pragmatic minimum math (Boolean/FSM/order invariants, optional Lean 4 on VPS), and explicit `[EMPIRICAL]` vs `[AUTHORIAL HYPOTHESIS]` separation.
+- **Active Minor In Flight:** `1.2.0` (Merged: PR #4 `1.2.0.1` Annotated PR Blast-Radius Tree & ADRs 0002/0003; PR #5 `1.2.0.2` `galdra init` with Go 1.27 `os.OpenRoot`, atomic preflight, `--dry-run`, and DAG budget caps; PR #7 Strategic Refraction ADR)
+- **Versioning & PR Law (ADR 0002 + Strategic Refraction):** Every Pull Request represents 1 orthogonally refracted problem with Minimal Cohesive Dependency Closure (`<= 8` code/test files ideal, hard cap `<= 12` files) and displays its Annotated Blast-Radius Tree (`galdra pr preview`) for Human Sovereign Approval (`alakazam`).
+- **Anti-Vulgarization & Math Law (ADR 0003):** Invariant-first reuse, categorical grouping once `internal/` exceeds 12 packages (currently `8` flat packages), pragmatic minimum math (Boolean/FSM/order invariants, optional Lean 4 on VPS), and explicit `[EMPIRICAL]` vs `[AUTHORIAL HYPOTHESIS]` separation.
 - **Active WIP Lock:** `WIP = 1` (Nephele child fabrication paused until further notice).
 
 ## 2. Strategic Diagnosis (Rumelt Kernel)
 
-- **Diagnosis:** Unannotated multi-problem PRs erode human review comprehension, and operational commands (`galdra init`, `galdra rec wfull`, `galdra hrc wfull`, `galdra eng wfull`, `galdra full`) need restoration without bloating any single PR with premature unused dependencies.
-- **Guiding Policy:** Enforce `1 PR = 1 resolved problem` across 5 focused Odometer slices (`1.2.0.1` Annotated Blast-Radius Tree + Governance ADRs; `1.2.0.2` `galdra init`; `1.2.0.3` `galdra rec wfull`; `1.2.0.4` `galdra hrc wfull`; `1.2.0.5` `galdra eng wfull` + `galdra full`).
+- **Diagnosis:** Oversized multi-package PRs erode human review comprehension and hide cross-cutting coupling; operational commands (`galdra rec`, `galdra hrc`, `galdra eng`, `galdra full`) must be restored through orthogonally refracted `.d` slices governed by active skills and mechanical blast-radius sensors.
+- **Guiding Policy:** Apply Strategic Refraction ($M = \sum c_i e_i$) to decompose `v1.2.0` into small, verifiable `.d` slices (`<= 8` code/test files ideal, hard cap `<= 12`), pairing governance/sensor hardening with sequential restoration of `rec`, `hrc`, `eng`, and `full`.
 
 ## 3. Active Objectives (`G-01` to `G-03`) — GQM KPIs, Guardrails & Appetite
 
@@ -43,19 +43,29 @@
   d_pulse: v1.1.0 sealed, tagged, published, and installed on host
   path: stg-prx-graphs/v1/1.1/
 
-- G-03: Establish Annotated PR Blast-Radius Governance & Restore Operational Pipeline (v1.2.0)
+- G-03: Establish Strategic Refraction Governance & Restore Operational Pipeline (v1.2.0)
   house: .b -> 1.2.0
-  gqm_question: Does every PR enforce Minimal Cohesive Dependency Closure with an Annotated Blast-Radius Tree, and do init, rec wfull, hrc wfull, eng wfull, and full restore cleanly across sequential human-approved PRs?
-  baseline: 2026-12-22 — v1.1.0 sealed on main; PR #3 closed to eliminate 43-file bloat
-  kpi: 5 human-approved focused PRs (1.2.0.1..1.2.0.5), 100% pass on go test -race and galdra ci, Uranus Gate C 14/14 on ADRs 0002 & 0003, and Read-Only Critic PASS per slice
+  gqm_question: Does every PR enforce Minimal Cohesive Dependency Closure (<= 12 files) with an Annotated Blast-Radius Tree, and do init, rec, hrc, eng, and full restore cleanly across orthogonally refracted human-approved .d slices?
+  baseline: 2026-12-22 — v1.1.0 sealed on main; PR #4 (1.2.0.1), PR #5 (1.2.0.2 init), and PR #7 (Strategic Refraction ADR) merged
+  kpi: 100% pass on go test -race and galdra ci per .d slice, <= 12 files hard cap per PR, Read-Only Critic PASS per slice, and full Conservation of Intent upon v1.2.0 seal
   guardrail: 0 third-party Go deps, <= 12 flat packages in internal/ before categorical grouping, 0 speculative unused dependencies per PR
-  appetite: 5 atomic Dev Odometer PR slices (1.2.0.1 to 1.2.0.5)
-  state: in_progress
+  appetite: Orthogonally refracted Dev Odometer .d slices (1.2.0.1..1.2.0.k)
+  state: in-progress
   depends: 1.1.0
-  open: PR #5 (1.2.0.2 — Restore galdra init with Minimal Cohesive Dependency Closure)
-  d_pulse: 1/5 slices merged (PR #4 1.2.0.1 merged; 1.2.0.2 in progress)
+  open: Governance/skill sensor hardening + refracted galdra rec slices (1.2.0.3+)
+  d_pulse: 2 code slices (1.2.0.1, 1.2.0.2) + Strategic Refraction ADR merged on main
   path: stg-prx-graphs/v1/1.2/
 ```
+
+## 4. Promotion Blockers & House Handoff
+
+- **Blocker for `v1.2.0` Seal:** Complete skill/sensor alignment for the `<= 12` blast-radius hard gate and deliver orthogonally refracted `.d` slices for `rec`, `hrc`, `eng`, and `full` under `skills/engagement/prx/development/SKILL.md` with Read-Only Critic `PASS` (`skills/engagement/critic/read-only-audit/SKILL.md`).
+- **House Handoff:** New Minor planning delegates to `skills/engagement/stg/minor/SKILL.md`; production defects on `main` delegate to `skills/engagement/prx/patch/SKILL.md`; `.d` slices delegate to `skills/engagement/prx/development/SKILL.md`.
+
+## 5. Explicit Non-Goals & Reconsideration Triggers
+
+- **No Nephele Child Fabrication During `v1.2.0`:** Paused until the user explicitly lifts the WIP lock after `galdra` operational commands stabilize.
+- **No Premature Multi-Harness Propagation or Post-`v1.2.0` Mathematical Engines:** Deferred to post-`v1.2.0` Minors once `rec`, `hrc`, `eng`, and `full` are sealed on `main`.
 
 <!-- meta:start -->
 ```yaml
@@ -66,11 +76,12 @@ layer: estratografia
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-22T00:42:00Z
+updated_at_utc: 2026-12-22T05:54:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/adr-graph/0002-pr-minimal-dependency-closure-and-blast-radius.md"
   - "docs/adr-graph/0003-anti-code-vulgarization-and-pragmatic-math.md"
+  - "docs/adr-graph/strategic-refraction-over-minor-atomization.md"
 status: active
 ```
 <!-- meta:end -->

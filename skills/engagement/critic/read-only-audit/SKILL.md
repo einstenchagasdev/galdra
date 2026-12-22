@@ -1,3 +1,13 @@
+---
+name: galdra-engagement-critic-read-only-audit
+description: "Read-Only Audit & Goal-Backward Verification Skill. Activate when: Spawning a clean-context Read-Only Critic after Out-of-Band Tier 1 (.d Micro-Critic) or Out-of-Band Tier 2 (terminal release Macro-Critic)"
+---
+
+---
+name: galdra-engagement-critic-read-only-audit
+description: "Read-Only Audit & Goal-Backward Verification Skill. Activate when: Spawning a clean-context Read-Only Critic after Out-of-Band Tier 1 (.d Micro-Critic) or Out-of-Band Tier 2 (terminal release Macro-Critic)"
+---
+
 # Read-Only Audit & Goal-Backward Verification Skill
 
 > Scope: Judiciary audit skill governing physical `0`-write-tool privilege isolation, clean-context epistemic independence, Two-Level Critic scope (*Micro-Critic* + *Macro-Critic*), the *Blocking-Only* rubric, remote CI/CD `UNCERTIFIED` honesty verification, and three-stage Goal-Backward Audit (`Required Truths -> Existing Artifacts -> Wired Key Links`).
@@ -31,11 +41,11 @@ Independent verification fails whenever an evaluator inherits generator reasonin
    - **Stage 2 — `Existing Artifacts`:** Verify on disk that every modified file lies strictly inside $W(s_i)$, implements complete non-stub logic (`0` `TBD`/`TODO`/`FIXME`/mock bypasses), and pairs positive tests with fail-closed negative tests.
    - **Stage 3 — `Wired Key Links`:** Trace call sites, `internal/cli` command registrations (`Help == Dispatch`), `internal/diag` error codes, Backmatter `governed_by:` / `depends_on:` / `plan_ref:` edges, and document links to confirm zero dead islands or broken references.
 
-Any defect discovered across Stages 1–3 routes deterministically into the closed four-verdict state machine in `constitution/engagement/critic/verdict-taxonomy/SKILL.md`.
+Any defect discovered across Stages 1–3 routes deterministically into the closed four-verdict state machine in `skills/engagement/critic/verdict-taxonomy/SKILL.md`.
 
 ## 3. Negative Operational Limits
 
-- **Diff-Size Ceiling:** Auditing oversized `.d` slices exceeding 12 touched files degrades Critic precision; when blast radius overflows, flag the violation rather than skimming changes.
+- **Hard Weighted Diff Ceiling ($W(\Delta) = 2|A| + 1|M \cup D \cup R| \le 16$ -> Blocking `FAIL_SCOPE`):** Any `.d` slice exceeding weighted score `16` (weight `2` per `[A]` added file, `1` per `[M/D/R]` file; max `8` all-new files or `16` pure modifications) is a **hard blocking `FAIL_SCOPE` violation** (enforced mechanically by `galdra dag check` with `err_blast_radius_exceeded`). The Critic MUST reject and require Strategic Refraction into orthogonal `.d` slices rather than skimming or passing an oversized diff.
 - **No Speculative Fixes:** Because the Critic holds zero write tools, findings MUST name exact `file:line` coordinates and violated contract clauses so the Coordinator can route remediation cleanly without guesswork.
 
 <!-- meta:start -->
@@ -47,11 +57,12 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-19T03:05:00Z
+updated_at_utc: 2026-12-22T05:57:00Z
 governed_by:
-  - "constitution/axioms/separation-of-powers.md"
-  - "constitution/engagement/prx/development/SKILL.md"
-  - "constitution/axioms/document-substrate.md"
+  - "docs/axioms-graph/separation-of-powers.md"
+  - "skills/engagement/prx/development/SKILL.md"
+  - "docs/axioms-graph/document-substrate.md"
+  - "docs/adr-graph/strategic-refraction-over-minor-atomization.md"
 status: active
 ```
 <!-- meta:end -->

@@ -1,11 +1,16 @@
+---
+name: galdra-engagement-stg-goals
+description: "Goals Protocol Skill — Plane 1 Radar & Odometer Compiler. Activate when: Starting a strategic planning session, validating Odometer Compiler rules, auditing active WIP locks, or sequencing (a, b, c, d) priorities in stg-prx-graphs/goals.md"
+---
+
 # Goals Protocol Skill — Plane 1 Radar & Odometer Compiler
 
-> Scope: Plane 1 organizational state radar (`docs/execution-graph/goals.md`) and Odometer Compiler specification ($v = (a, b, c, d) \in \mathbb{N}_0^4$, 2-bit syntax, mathematical $\tau(\Delta)$ delimiters, concurrency laws, Dual-Layer SemVer, and delegation across `stg`, `prx`, and `critic` skills).
+> Scope: Plane 1 organizational state radar (`stg-prx-graphs/goals.md`) and Odometer Compiler specification ($v = (a, b, c, d) \in \mathbb{N}_0^4$, 2-bit syntax, mathematical $\tau(\Delta)$ delimiters, concurrency laws, Dual-Layer SemVer, and delegation across `stg`, `prx`, and `critic` skills).
 
 ## Skill Binding
 
 ```yaml
-trigger: "Starting a strategic planning session, validating Odometer Compiler rules, auditing active WIP locks, or sequencing (a, b, c, d) priorities in docs/execution-graph/goals.md"
+trigger: "Starting a strategic planning session, validating Odometer Compiler rules, auditing active WIP locks, or sequencing (a, b, c, d) priorities in stg-prx-graphs/goals.md"
 galdra_primitives:
   - "galdra help --json"
   - "galdra version --json"
@@ -20,11 +25,11 @@ This skill separates **live state projection** from **generative planning, empir
 - **Plane 1 — Organizational State Radar (`goals.md`):** Projects the live state of $(a, b, c, d)$ anchored on planned `.b` Minors so any human or agent understands *where the system stands, what is blocked, what is in flight, and what comes next* in under 60 seconds.
 - **Space vs. Time Boundary (`Major` vs. `Goals`):** `v<a>/a-stg.md` (**Space**) is the stable constitution of epoch `a` (contracts, global laws, compatibility promises). `goals.md` (**Time**) dynamically sequences priorities across multiple Minors and across Major transitions.
 - **Plane 2 — Delegated Quartet Skills:**
-  - `constitution/engagement/stg/major/SKILL.md` (`a.`) — Epoch constitutions, `0.x -> 1.0.0` graduation, breaking transitions, and EOL regimes.
-  - `constitution/engagement/stg/minor/SKILL.md` (`.b`) — Empirical pain anchor, $H_0$/ACH falsification, economic score/appetite, disposable Spikes, and frozen `a.b-stg.md`.
-  - `constitution/engagement/prx/patch/SKILL.md` (`.c`) — Pre-contract Diagnostic Probe, surgical defect contraction $D(v') \subsetneq D(v)$, and fail-before-fix proofs.
-  - `constitution/engagement/prx/development/SKILL.md` (`.d`) — Atomic DAG decomposition, write-disjoint dispatch, mechanical locks, and `-prx.md` sealing.
-  - `constitution/engagement/critic/read-only-audit/SKILL.md` (`critic`) — Clean-context `0`-write-tool evaluation appended under `## Critic Verdict Log` (`0` `-crt.md` files).
+  - `skills/engagement/stg/major/SKILL.md` (`a.`) — Epoch constitutions, `0.x -> 1.0.0` graduation, breaking transitions, and EOL regimes.
+  - `skills/engagement/stg/minor/SKILL.md` (`.b`) — Empirical pain anchor, $H_0$/ACH falsification, economic score/appetite, disposable Spikes, and frozen `a.b-stg.md`.
+  - `skills/engagement/prx/patch/SKILL.md` (`.c`) — Pre-contract Diagnostic Probe, surgical defect contraction $D(v') \subsetneq D(v)$, and fail-before-fix proofs.
+  - `skills/engagement/prx/development/SKILL.md` (`.d`) — Atomic DAG decomposition, write-disjoint dispatch, mechanical locks, and `-prx.md` sealing.
+  - `skills/engagement/critic/read-only-audit/SKILL.md` (`critic`) — Clean-context `0`-write-tool evaluation appended under `## Critic Verdict Log` (`0` `-crt.md` files).
 - **Golden Coupling Rule:** `goals.md` stores **pointers, KPIs, guardrails, and state verdicts**; house skills hold **full theses and empirical proofs**. Never duplicate internal architecture, wire schemas, or `.d` implementation specs inside `goals.md`.
 
 ## 2. Odometer Compiler Specification ($v = (a, b, c, d) \in \mathbb{N}_0^4$)
@@ -71,7 +76,7 @@ $$S(v') = S(v) \;\land\; L(v') = L(v) \;\land\; D(v') \subsetneq D(v)$$
 - **Concurrency & Dual-Layer SemVer Laws:**
   - **Single Production Frontier (Zero LTS in `0.x`):** Only the active `main` baseline $(a, b, c, 0)$ accepts `.c` patches (unless a post-`1.0` Major constitution declares a Dual Window `N`/`N-1`).
   - **Serial Default ($\text{WIP}_{\max} = 1$) vs. Emergency Hotfix ($\text{WIP}_{\max} = 2$):** Run `.c` and `release/a.(b+1)` serially by default. Under a critical `P0` emergency ($\text{WIP}_{\max} = 2$), `goals.md` MUST flag a hard sync blocker halting new `.d` slices on `release/a.(b+1)` until immediate Git ancestry is restored: $v'_{\text{prod}} \preceq_{\text{git}} v'_{\text{dev}}$.
-  - **Strict 3-Part Public SemVer (`^\d+\.\d+\.\d+(-rc\.\d+)?$`):** Public manifests, tags, and `CHANGELOG.md` MUST NEVER contain 4-part (`a.b.c.d`) version strings; `.d` lives strictly inside `execution-graph/` and private `stage/<a.b.c.d>` tags.
+  - **Strict 3-Part Public SemVer (`^\d+\.\d+\.\d+(-rc\.\d+)?$`):** Public manifests, tags, and `CHANGELOG.md` MUST NEVER contain 4-part (`a.b.c.d`) version strings; `.d` lives strictly inside `stg-prx-graphs/` and private `stage/<a.b.c.d>` tags.
 
 ## 4. Canonical Anatomy of `goals.md`
 
@@ -97,10 +102,10 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-19T03:05:00Z
+updated_at_utc: 2026-12-22T05:54:00Z
 governed_by:
-  - "constitution/axioms/epistemic-layers.md"
-  - "constitution/axioms/document-substrate.md"
+  - "docs/axioms-graph/epistemic-layers.md"
+  - "docs/axioms-graph/document-substrate.md"
 status: active
 ```
 <!-- meta:end -->
