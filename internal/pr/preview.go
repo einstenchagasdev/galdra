@@ -69,6 +69,8 @@ type PreviewReport struct {
 	MissingDCO      []string          `json:"missing_dco,omitempty"`
 	UnsignedCommits []string          `json:"unsigned_commits,omitempty"`
 	SurfaceDelta    SurfaceDelta      `json:"surface_delta"`
+	ChangedFiles    []ChangedFile     `json:"changed_files,omitempty"`
+	BlastRadiusTree string            `json:"blast_radius_tree,omitempty"`
 	MermaidDAG      string            `json:"mermaid_dag,omitempty"`
 }
 
@@ -131,12 +133,18 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			}
 		}
 
-		// 2. Changed files for Surface Delta.
-		namesOut, nameErr := git.Run(ctx, "diff", "--cached", "--name-only", "-z")
+		// 2. Changed files for Surface Delta and Blast-Radius Tree.
+		statusOut, nameErr := git.Run(ctx, "diff", "--cached", "--name-status", "-z")
 		if nameErr != nil {
-			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --cached --name-only: %v", nameErr))
+			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --cached --name-status: %v", nameErr))
 		}
-		report.SurfaceDelta = computeSurfaceDelta(parseNulList(namesOut))
+		report.ChangedFiles = parseNameStatusZ(statusOut)
+		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
+		var stagedPaths []string
+		for _, cf := range report.ChangedFiles {
+			stagedPaths = append(stagedPaths, cf.Path)
+		}
+		report.SurfaceDelta = computeSurfaceDelta(stagedPaths)
 
 		// 3. Local Git identity & signing readiness (never reads private key files).
 		report.Signing = inspectSigningReadiness(ctx, git)
@@ -165,12 +173,18 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			}
 		}
 
-		// 2. Changed files for Surface Delta.
-		namesOut, nameErr := git.Run(ctx, "diff", "--name-only", "-z", rangeSpec)
+		// 2. Changed files for Surface Delta and Blast-Radius Tree.
+		statusOut, nameErr := git.Run(ctx, "diff", "--name-status", "-z", rangeSpec)
 		if nameErr != nil {
-			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --name-only %s: %v", rangeSpec, nameErr))
+			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --name-status %s: %v", rangeSpec, nameErr))
 		}
-		report.SurfaceDelta = computeSurfaceDelta(parseNulList(namesOut))
+		report.ChangedFiles = parseNameStatusZ(statusOut)
+		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
+		var rangePaths []string
+		for _, cf := range report.ChangedFiles {
+			rangePaths = append(rangePaths, cf.Path)
+		}
+		report.SurfaceDelta = computeSurfaceDelta(rangePaths)
 
 		// 3. DCO & commit signature audit over range.
 		logOut, logErr := git.Run(ctx, "log", "--format=%H%x1f%G?%x1f%s%x1f%B%x1e", rangeSpec)
@@ -275,6 +289,12 @@ func renderTerminal(r *PreviewReport) string {
 			fmt.Fprintf(&b, "    - %s (%d)\n", k, r.SurfaceDelta.BySurface[k])
 		}
 	}
+	if r.BlastRadiusTree != "" {
+		b.WriteString("  blast-radius tree:\n")
+		for _, line := range strings.Split(strings.TrimRight(r.BlastRadiusTree, "\n"), "\n") {
+			fmt.Fprintf(&b, "    %s\n", line)
+		}
+	}
 	return b.String()
 }
 
@@ -300,6 +320,14 @@ func renderGitHubSummary(r *PreviewReport) string {
 		for _, f := range r.SurfaceDelta.SensitiveFiles {
 			fmt.Fprintf(&b, "  - `%s`\n", f)
 		}
+	}
+	if r.BlastRadiusTree != "" {
+		b.WriteString("\n#### Blast-Radius Tree\n\n```text\n")
+		b.WriteString(r.BlastRadiusTree)
+		if !strings.HasSuffix(r.BlastRadiusTree, "\n") {
+			b.WriteByte('\n')
+		}
+		b.WriteString("```\n")
 	}
 	if r.MermaidDAG != "" {
 		b.WriteString("\n```mermaid\n")

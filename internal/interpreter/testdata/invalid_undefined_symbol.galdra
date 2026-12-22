@@ -1,0 +1,5 @@
+pure_container intelligence {
+  vault hierarchy {
+    requires: missing_vault == PASS
+  }
+}

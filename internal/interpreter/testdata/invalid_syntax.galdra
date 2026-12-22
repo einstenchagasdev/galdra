@@ -1,0 +1,5 @@
+pure_container intelligence {
+  vault recognition {
+    pipeline: W0 ->
+  }
+}

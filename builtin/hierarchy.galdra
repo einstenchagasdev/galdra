@@ -1,0 +1,10 @@
+script hierarchy() {
+  pure_container hierarchy {
+    vault inf {
+      first_leaf: "01 - ORGANOGRAPHY.md"
+      pipeline: W0 -> W1 -> W2 -> W3 -> W4 -> W5
+    }
+    vault "stg-prx" {
+    }
+  }
+}

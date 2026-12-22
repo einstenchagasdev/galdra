@@ -1,0 +1,4 @@
+script bad_param(count: int) {
+  pure_container intelligence {
+  }
+}
