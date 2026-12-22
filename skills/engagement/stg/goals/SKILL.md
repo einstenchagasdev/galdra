@@ -1,5 +1,5 @@
 ---
-name: galdra-engagement-stg-goals
+name: engagement-stg-goals
 description: "Goals Protocol Skill — Plane 1 Radar & Odometer Compiler. Activate when: Starting a strategic planning session, validating Odometer Compiler rules, auditing active WIP locks, or sequencing (a, b, c, d) priorities in stg-prx-graphs/goals.md"
 ---
 

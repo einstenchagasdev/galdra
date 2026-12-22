@@ -1,10 +1,5 @@
 ---
-name: galdra-engagement-critic-read-only-audit
-description: "Read-Only Audit & Goal-Backward Verification Skill. Activate when: Spawning a clean-context Read-Only Critic after Out-of-Band Tier 1 (.d Micro-Critic) or Out-of-Band Tier 2 (terminal release Macro-Critic)"
----
-
----
-name: galdra-engagement-critic-read-only-audit
+name: engagement-critic-read-only-audit
 description: "Read-Only Audit & Goal-Backward Verification Skill. Activate when: Spawning a clean-context Read-Only Critic after Out-of-Band Tier 1 (.d Micro-Critic) or Out-of-Band Tier 2 (terminal release Macro-Critic)"
 ---
 

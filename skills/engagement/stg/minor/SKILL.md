@@ -1,5 +1,5 @@
 ---
-name: galdra-engagement-stg-minor
+name: engagement-stg-minor
 description: "Minor Protocol Skill (`.b`) — SOTA Hypothesis & Contract Factory. Activate when: Advancing one candidate .b Minor from stg-prx-graphs/goals.md into a grounded, falsifiable capability contract (v<a>/a.b/a.b-stg.md) for Strategic Refraction"
 ---
 
