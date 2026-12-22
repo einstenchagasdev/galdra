@@ -1,0 +1,10 @@
+script engagement() {
+  pure_container engagement {
+    vault inf {
+    }
+    vault "stg-prx" {
+    }
+    dir codebase {
+    }
+  }
+}

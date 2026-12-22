@@ -1,0 +1,6 @@
+script dual_graph(name: string) {
+  pure_container "stg-prx-graphs-${name}" {
+    requires: "inf-graph-${name}" == PASS
+    gate: human_go
+  }
+}

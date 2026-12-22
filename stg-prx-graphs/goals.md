@@ -52,8 +52,8 @@
   appetite: 5 atomic Dev Odometer PR slices (1.2.0.1 to 1.2.0.5)
   state: in_progress
   depends: 1.1.0
-  open: PR #4 (1.2.0.1 — Annotated PR Blast-Radius Tree + ADRs 0002/0003 + Boole-to-FSM Axiom)
-  d_pulse: 0/5 slices merged (1.2.0.1 in progress)
+  open: PR #5 (1.2.0.2 — Restore galdra init with Minimal Cohesive Dependency Closure)
+  d_pulse: 1/5 slices merged (PR #4 1.2.0.1 merged; 1.2.0.2 in progress)
   path: stg-prx-graphs/v1/1.2/
 ```
 
