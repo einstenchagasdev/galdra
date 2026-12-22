@@ -1,0 +1,17 @@
+script oss_intelligence(slug: string) {
+  pure_container intelligence {
+    vault recognition {
+      pipeline: W0 -> W1 -> W2 -> W3 -> W4 -> W5 -> W6
+      skeleton: ["00", "01", "02", "03", "04", "05", "06"]
+    }
+    vault hierarchy {
+      requires: recognition == PASS
+      gate: human_go
+      first_leaf: "01 - ORGANOGRAPHY.md"
+    }
+    vault engagement {
+      requires: hierarchy == PASS
+      gate: human_go
+    }
+  }
+}

@@ -1,0 +1,10 @@
+script recognition() {
+  pure_container recognition {
+    vault inf {
+      pipeline: W0 -> W1 -> W2 -> W3 -> W4 -> W5
+      skeleton: ["00", "01", "02", "03", "04", "05"]
+    }
+    vault "stg-prx" {
+    }
+  }
+}

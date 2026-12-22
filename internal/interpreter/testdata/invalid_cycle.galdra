@@ -1,0 +1,8 @@
+pure_container intelligence {
+  vault recognition {
+    requires: hierarchy == PASS
+  }
+  vault hierarchy {
+    requires: recognition == PASS
+  }
+}
