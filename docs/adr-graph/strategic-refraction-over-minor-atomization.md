@@ -37,14 +37,14 @@ We will adopt **Strategic Refraction** as Galdra's normative standard for decomp
 
 ## Confirmation, Reversal Path & Review Trigger
 
-- **Confirmation:** Enforce structural compliance via `galdra audit .`, disjoint `write_scope` checks in frozen `a.b.c.d-stg.md` contracts under `stg-prx-graphs/`, Read-Only Critic audits verifying conservation of intent in `a.b.c.d-prx.md`, and future alignment with `skills/engagement/stg/minor/SKILL.md`.
+- **Confirmation:** Enforce structural compliance via `galdra audit .`, the weighted blast-radius norm $W(\Delta) = 2|A| + 1|M \cup D \cup R| \le 16$ mechanically enforced in `internal/dag/guard.go` (`err_blast_radius_exceeded`) and surfaced by `galdra pr preview`, disjoint `write_scope` checks in frozen `a.b.c.d-stg.md` contracts, and Read-Only Critic audits in `a.b.c.d-prx.md`.
 - **Reversal Path:** Supersede this ADR with a successor ADR restoring an alternative decomposition model; no runtime Go binary code depends on this terminology.
 - **Review Trigger:** Re-evaluate if two consecutive Minors suffer repeated cross-slice merge conflicts despite declaring disjoint `write_scope` bands.
 
 ## Causal Graph Links
 
 - **Upward Architecture:** `ARCHITECTURE.md`
-- **Governed Skill (reference only, unmodified here):** `skills/engagement/stg/minor/SKILL.md`
+- **Governed Skills & Sensors:** `skills/engagement/stg/minor/SKILL.md`, `skills/engagement/prx/development/SKILL.md`, `internal/dag/guard.go`, `internal/pr/preview.go`
 - **Sibling ADRs (zero silent contradiction verified):** `docs/adr-graph/0001-unified-root-topology.md`, `docs/adr-graph/0002-pr-minimal-dependency-closure-and-blast-radius.md` (complementary Minimal Cohesive Dependency Closure per PR), and `docs/adr-graph/0003-anti-code-vulgarization-and-pragmatic-math.md` (complementary invariant isolation and pragmatic math).
 
 <!-- meta:start -->
@@ -56,7 +56,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-22T04:47:00Z
-updated_at_utc: 2026-12-22T04:47:00Z
+updated_at_utc: 2026-12-22T06:34:00Z
 governed_by:
   - "ARCHITECTURE.md"
   - "skills/engagement/stg/minor/SKILL.md"

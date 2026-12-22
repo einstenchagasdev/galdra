@@ -57,6 +57,16 @@ type SurfaceDelta struct {
 	BySurface      map[string]int `json:"by_surface,omitempty"`
 }
 
+// BlastRadiusBudget reports the weighted Strategic Refraction budget
+// W(Delta) = 2*|A| + 1*|M/D/R| <= 16 reusing dag constants.
+type BlastRadiusBudget struct {
+	Score    int  `json:"score"`
+	MaxScore int  `json:"max_score"`
+	Added    int  `json:"added"`
+	Other    int  `json:"other"`
+	OK       bool `json:"ok"`
+}
+
 // PreviewReport is the structured result of a PR preview audit.
 type PreviewReport struct {
 	OK              bool              `json:"ok"`
@@ -69,6 +79,7 @@ type PreviewReport struct {
 	MissingDCO      []string          `json:"missing_dco,omitempty"`
 	UnsignedCommits []string          `json:"unsigned_commits,omitempty"`
 	SurfaceDelta    SurfaceDelta      `json:"surface_delta"`
+	BlastRadius     BlastRadiusBudget `json:"blast_radius"`
 	ChangedFiles    []ChangedFile     `json:"changed_files,omitempty"`
 	BlastRadiusTree string            `json:"blast_radius_tree,omitempty"`
 	MermaidDAG      string            `json:"mermaid_dag,omitempty"`
@@ -240,6 +251,7 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		report.MermaidDAG = mermaid
 	}
 
+	report.BlastRadius = computeBlastRadiusBudget(report.ChangedFiles)
 	report.OK = report.DiffCheckOK
 	return report, nil
 }
@@ -289,6 +301,14 @@ func renderTerminal(r *PreviewReport) string {
 			fmt.Fprintf(&b, "    - %s (%d)\n", k, r.SurfaceDelta.BySurface[k])
 		}
 	}
+	budgetStatus := "PASS"
+	if !r.BlastRadius.OK {
+		budgetStatus = "OVERFLOW"
+	}
+	fmt.Fprintf(&b, "  blast-radius budget: W(Delta)=%d/%d (A=%d*%d + M/D/R=%d*%d) [%s]\n",
+		r.BlastRadius.Score, r.BlastRadius.MaxScore,
+		r.BlastRadius.Added, dag.BlastWeightAdd,
+		r.BlastRadius.Other, dag.BlastWeightModify, budgetStatus)
 	if r.BlastRadiusTree != "" {
 		b.WriteString("  blast-radius tree:\n")
 		for _, line := range strings.Split(strings.TrimRight(r.BlastRadiusTree, "\n"), "\n") {
@@ -321,6 +341,14 @@ func renderGitHubSummary(r *PreviewReport) string {
 			fmt.Fprintf(&b, "  - `%s`\n", f)
 		}
 	}
+	budgetStatus := "PASS"
+	if !r.BlastRadius.OK {
+		budgetStatus = "OVERFLOW"
+	}
+	fmt.Fprintf(&b, "- **Blast-Radius Budget:** `W(Delta)=%d/%d` (`A=%d*%d + M/D/R=%d*%d`) — %s\n",
+		r.BlastRadius.Score, r.BlastRadius.MaxScore,
+		r.BlastRadius.Added, dag.BlastWeightAdd,
+		r.BlastRadius.Other, dag.BlastWeightModify, budgetStatus)
 	if r.BlastRadiusTree != "" {
 		b.WriteString("\n#### Annotated Blast-Radius Tree\n\n```text\n")
 		b.WriteString(r.BlastRadiusTree)
@@ -422,4 +450,19 @@ func isGoodSignatureStatus(status string) bool {
 	default:
 		return false
 	}
+}
+
+func computeBlastRadiusBudget(files []ChangedFile) BlastRadiusBudget {
+	budget := BlastRadiusBudget{MaxScore: dag.MaxBlastRadiusScore}
+	for _, cf := range files {
+		if strings.HasPrefix(cf.Status, "A") {
+			budget.Added++
+			budget.Score += dag.BlastWeightAdd
+		} else {
+			budget.Other++
+			budget.Score += dag.BlastWeightModify
+		}
+	}
+	budget.OK = budget.Score <= budget.MaxScore
+	return budget
 }

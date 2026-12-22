@@ -111,9 +111,41 @@ set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC5=$?; 
 set +e; /src/scripts/install.sh --from-binary /tmp/does-not-exist --prefix "$PREFIX" >/dev/null 2>&1; RC6=$?; set -e
 [ "$RC6" -ne 0 ] && pass_block "Probe 6 (install.sh missing binary fail-closed, rc=$RC6)" || breach "Probe 6 accepted missing binary"
 
+# Probe 7a: Adversarial weighted blast-radius overflow (9 [A] files => score 18 > 16)
+git reset --hard HEAD >/dev/null 2>&1
+mkdir -p /tmp/rt-galdra/probe7
+for i in 1 2 3 4 5 6 7 8 9; do
+  printf "new %s\n" "$i" > "/tmp/rt-galdra/probe7/a${i}.txt"
+done
+git add probe7/
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC7A=$?; set -e
+PREVIEW7A="$("$PREFIX/bin/galdra" pr preview --staged)"
+if [ "$RC7A" -eq 2 ] && echo "$PREVIEW7A" | grep -q "W(Delta)=18/16 (A=9\*2 + M/D/R=0\*1) \[OVERFLOW\]"; then
+  pass_block "Probe 7a (Weighted blast-radius overflow 9 [A] score 18/16, rc=$RC7A)"
+else
+  breach "Probe 7a failed to block 9 [A] overflow (rc=$RC7A)"
+fi
+
+# Probe 7b: Asymmetric [M] budget acceptance (14 [M] files => score 14 <= 16)
+git reset --hard HEAD >/dev/null 2>&1
+rm -rf /tmp/rt-galdra/probe7
+MOD_FILES="$(git ls-files | head -n 14)"
+for f in $MOD_FILES; do
+  printf "\n" >> "$f"
+done
+git add $MOD_FILES
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC7B=$?; set -e
+PREVIEW7B="$("$PREFIX/bin/galdra" pr preview --staged)"
+if [ "$RC7B" -eq 0 ] && echo "$PREVIEW7B" | grep -q "W(Delta)=14/16 (A=0\*2 + M/D/R=14\*1) \[PASS\]"; then
+  pass_block "Probe 7b (Asymmetric 14 [M] score 14/16 accepted + preview budget verified, rc=$RC7B)"
+else
+  breach "Probe 7b failed asymmetric 14 [M] acceptance (rc=$RC7B)"
+fi
+git reset --hard HEAD >/dev/null 2>&1
+
 if [ "$FAIL" -ne 0 ]; then
   echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2
   exit 2
 fi
-echo "=== ALL 8 ADVERSARIAL PROBES BLOCKED (100% PASS) ==="
+echo "=== ALL 10 ADVERSARIAL PROBES VERIFIED (100% PASS) ==="
 '

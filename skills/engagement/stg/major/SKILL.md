@@ -1,3 +1,8 @@
+---
+name: galdra-engagement-stg-major
+description: "Major Protocol Skill (`a.`) — Epoch Constitutions & Breaking Transitions. Activate when: Graduating 0.x -> 1.0.0 or proposing a backward-incompatible epoch transition (a -> a+1) in S(v) or L(v)"
+---
+
 # Major Protocol Skill (`a.`) — Epoch Constitutions & Breaking Transitions
 
 > Scope: Plane 2 strategic skill governing Epoch Constitutions (`v<a>/a-stg.md`), `0.x -> 1.0.0` contract graduation, backward-incompatible transitions (`a -> a+1`), economic blast-radius gates, release candidates, and support/EOL policies.
@@ -17,9 +22,9 @@ exit_gate: "v<a>/a-stg.md frozen (sha256sum) with H0 defeat, 1:1 breaking-change
 
 A Major (`a.`) is the **Constitution of an Epoch** — it governs *Space* (which contracts, public surfaces, global laws, and compatibility promises remain invariant across the entire epoch), whereas `goals.md` governs *Time* (dynamic sequencing across Minors):
 
-- **Artifact Path:** `docs/execution-graph/v<a>/a-stg.md` (`node_type: stg`, `layer: estratografia`, `mutability: frozen` upon `GO`).
+- **Artifact Path:** `stg-prx-graphs/v<a>/a-stg.md` (`node_type: stg`, `layer: estratografia`, `mutability: frozen` upon `GO`).
 - **Scope Boundary:** Defines epoch invariants and the founding `a.0` cut. NEVER acts as a weekly backlog or duplicates Minor dossiers.
-- **Execution Handoff:** Founding `a.0` implementation steps live in `v<a>/a.0/a.0.0.d-{stg,prx}.md`, executed under `constitution/engagement/prx/development/SKILL.md` and audited under `constitution/engagement/critic/read-only-audit/SKILL.md`.
+- **Execution Handoff:** Founding `a.0` implementation steps live in `v<a>/a.0/a.0.0.d-{stg,prx}.md`, executed under `skills/engagement/prx/development/SKILL.md` and audited under `skills/engagement/critic/read-only-audit/SKILL.md`.
 
 ## 2. Two Mathematical Regimes of House `a.`
 
@@ -59,7 +64,7 @@ Every Major imposes a migration tax on downstream scripts, harnesses, and users.
 3. **Epoch Constitution ($S(v')$, $L(v')$, Environment):** Frozen surface laws, dependency/runtime invariants, and compatibility promises.
 4. **Breaking Changes Ledger & 1:1 Migration Map:** Complete inventory of breaks, replacements, blast radius, and rollback path (or `none` for clean `0 -> 1` graduation).
 5. **Support / EOL Policy & RC Verification Plan:** Clean Cut vs. Dual Window, `rc.1` verification criteria, and upgrade test proof.
-6. **Promotion Gate:** Exact conditions required to seal `v(a+1).0.0` on `main` and update `docs/execution-graph/goals.md`.
+6. **Promotion Gate:** Exact conditions required to seal `v(a+1).0.0` on `main` and update `stg-prx-graphs/goals.md`.
 
 <!-- meta:start -->
 ```yaml
@@ -70,11 +75,11 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-19T03:05:00Z
+updated_at_utc: 2026-12-22T06:34:00Z
 governed_by:
-  - "constitution/engagement/stg/goals/SKILL.md"
-  - "constitution/axioms/epistemic-layers.md"
-  - "constitution/axioms/document-substrate.md"
+  - "skills/engagement/stg/goals/SKILL.md"
+  - "docs/axioms-graph/epistemic-layers.md"
+  - "docs/axioms-graph/document-substrate.md"
 status: active
 ```
 <!-- meta:end -->
