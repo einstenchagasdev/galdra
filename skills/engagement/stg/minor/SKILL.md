@@ -60,6 +60,7 @@ $$(S(v') \neq S(v) \;\lor\; L(v') \neq L(v)) \;\land\; \text{Closed}(\Delta) \;\
 - **Irreducible ($\text{Irreducible}(\Delta)$):** Cannot be partitioned into $\Delta = \Delta_1 \sqcup \Delta_2$ where both halves are independently $\text{Closed}$. Split orthogonal capabilities into separate `.b` releases.
 - **Deterministic Sizing:** Domain Genesis = minimum closed operational loop; Sealed Domain Expansion = strictly 1 orthogonal verb/wave (or 1 inseparable pair); Transversal Law = strictly 1 global contract change with zero piggybacked features.
 - **Zero Bugfix Smuggling:** Defects in already-sealed behavior ($\tau(\Delta) = .c$) MUST route to `skills/engagement/prx/patch/SKILL.md`, never bundled into a Minor.
+- **Pre-Code Strategic Refraction Gate:** After freezing `a.b-stg.md` and before writing any source code, refract the Minor into orthogonal `.d` slices ($M = \sum c_i e_i$) each bounded by the weighted norm $W(\Delta) = 2|A| + 1|M \cup D \cup R| \le 16$ (verified by `galdra dag check` and `galdra pr preview`) and validated by Conservation of Intent.
 
 ## 5. Live Grounding, Freeze & Canonical Anatomy (`v<a>/a.b/a.b-stg.md`)
 
@@ -81,7 +82,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-22T05:57:00Z
+updated_at_utc: 2026-12-22T06:34:00Z
 governed_by:
   - "skills/engagement/stg/goals/SKILL.md"
   - "skills/engagement/stg/major/SKILL.md"

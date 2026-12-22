@@ -78,7 +78,15 @@ $$S(v') = S(v) \;\land\; L(v') = L(v) \;\land\; D(v') \subsetneq D(v)$$
   - **Serial Default ($\text{WIP}_{\max} = 1$) vs. Emergency Hotfix ($\text{WIP}_{\max} = 2$):** Run `.c` and `release/a.(b+1)` serially by default. Under a critical `P0` emergency ($\text{WIP}_{\max} = 2$), `goals.md` MUST flag a hard sync blocker halting new `.d` slices on `release/a.(b+1)` until immediate Git ancestry is restored: $v'_{\text{prod}} \preceq_{\text{git}} v'_{\text{dev}}$.
   - **Strict 3-Part Public SemVer (`^\d+\.\d+\.\d+(-rc\.\d+)?$`):** Public manifests, tags, and `CHANGELOG.md` MUST NEVER contain 4-part (`a.b.c.d`) version strings; `.d` lives strictly inside `stg-prx-graphs/` and private `stage/<a.b.c.d>` tags.
 
-## 4. Canonical Anatomy of `goals.md`
+## 4. Backlog-to-Odometer Compilation Protocol (OPSEC Air-Gap)
+
+When starting from an unstructured or private problem backlog (e.g., local untracked `PENDENCES.md`), compile it deterministically before writing code:
+
+1. **Mathematical State Partition ($\tau(\Delta)$):** Classify every raw problem strictly into `.c` (sealed defect contraction $D(v') \subsetneq D(v)$), `.b` (retrocompatible closed/irreducible capability), `.a` (breaking contract or license epoch transition), or `Out-of-Repo` (child projects, external CRMs, legal/personal ledgers).
+2. **OPSEC Air-Gap:** Never copy raw private backlog items, internal secrets, or unapproved roadmaps verbatim into public `stg-prx-graphs/goals.md`; promote only approved objective summaries (`G-01..N`).
+3. **Single Active Minor Selection (`WIP_max = 1`):** Select strictly one active `.b` Minor and hand it off to `skills/engagement/stg/minor/SKILL.md` for pre-code Strategic Refraction.
+
+## 5. Canonical Anatomy of `goals.md`
 
 Every `goals.md` (`mutability: living`, `layer: estratografia`) opens on Line 1 with `# <Title>` and contains five compact sections:
 
@@ -88,7 +96,7 @@ Every `goals.md` (`mutability: living`, `layer: estratografia`) opens on Line 1 
 4. **Promotion Blockers & House Handoff:** Explicit blockers and the exact house skill required to advance each objective.
 5. **Explicit Non-Goals & Reconsideration Triggers:** Deliberately rejected items paired with objective triggers that would justify revisiting them.
 
-## 5. Negative Operational Limits
+## 6. Negative Operational Limits
 
 - **Zero Speculated Deadlines or Thresholds:** Never invent arbitrary calendar dates or baseline metrics inside `goals.md`; anchor every baseline in `[OBSERVED]` state and mark open targets honestly.
 - **No Duplication of Plane 2 Proofs:** Pasting full ACH tables, EBNF specs, or `.d` diffs into `goals.md` breaks its 60-second orientation budget and violates the Golden Coupling Rule.
@@ -102,7 +110,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-22T05:54:00Z
+updated_at_utc: 2026-12-22T06:34:00Z
 governed_by:
   - "docs/axioms-graph/epistemic-layers.md"
   - "docs/axioms-graph/document-substrate.md"
