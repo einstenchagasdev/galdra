@@ -1,6 +1,6 @@
 ---
 name: engagement-prx-development
-description: "Development Protocol Skill (`.d`) — Strategic Refraction Execution & Receipt Sealing. Activate when: Refracting a frozen parent contract (a-stg.md, a.b-stg.md, or k>=2 a.b.c-stg.md) into write-disjoint .d slices (W(Delta) <= 16) or executing a frozen -stg.md step to sealed -prx.md closure"
+description: "Development Protocol Skill (`.d`) — Strategic Refraction Execution & Receipt Sealing. Activate when: Refracting a frozen parent contract (a-stg.md, a.b-stg.md, or k>=2 a.b.c-stg.md) into write-disjoint .d slices (<= 10 semantic files, <= 400 executable SLOC) or executing a frozen -stg.md step to sealed -prx.md closure"
 ---
 
 # Development Protocol Skill (`.d`) — Atomic DAG Execution & Receipt Sealing
@@ -10,7 +10,7 @@ description: "Development Protocol Skill (`.d`) — Strategic Refraction Executi
 ## Skill Binding
 
 ```yaml
-trigger: "Refracting a frozen parent contract (a-stg.md, a.b-stg.md, or k>=2 a.b.c-stg.md) into write-disjoint .d slices (<= 12 files hard cap) or executing a frozen -stg.md step to sealed -prx.md closure"
+trigger: "Refracting a frozen parent contract (a-stg.md, a.b-stg.md, or k>=2 a.b.c-stg.md) into write-disjoint .d slices (<= 10 semantic files, <= 400 executable SLOC) or executing a frozen -stg.md step to sealed -prx.md closure"
 galdra_primitives:
   - "galdra help --json"
   - "galdra version --json"
@@ -37,7 +37,7 @@ $$s_i \parallel s_j \iff (s_i \not\prec s_j) \;\land\; (s_j \not\prec s_i) \;\la
 
    - Parallel waves reserve contiguous numbers $\{d+1, \dots, d+m\}$ ($m \le 4$) under the locked $(a, b, c)$.
    - Shared central files (`main.go`, `go.mod`, `Makefile`, `goals.md`) NEVER enter parallel waves; they execute in a dedicated serial wave or under the Coordinator alone.
-   - **Weighted Blast-Radius Budget ($W(\Delta) = 2|A| + 1|M \cup D \cup R| \le 16$):** Added files (`[A]`, weight `2`) carry double epistemic responsibility over modifications/deletions/renames (`[M/D/R]`, weight `1`). Keep each refracted `.d` slice within `W(Delta) <= 16` (at most `8` all-new files or `16` pure modifications), enforced mechanically by `galdra dag check` (`err_blast_radius_exceeded`) and Read-Only Critic (`FAIL_SCOPE`). Slices exceeding `16` MUST be refracted into orthogonal `.d` steps before commit.
+   - **Empirical PR Bounds (SmartBear/Cisco & Google Sadowski):** Keep each refracted `.d` slice within `<= 10` semantic production code files and `<= 400` executable production SLOC (excluding blank lines, comments, standalone braces, docs, tests, and typed exceptions `google_lsc_mechanical_refactor` / `lean4_machine_checked_proof`), enforced mechanically by `galdra dag check` (`err_blast_radius_exceeded`) and Read-Only Critic (`FAIL_SCOPE`). Slices exceeding these bounds without a verified typed exemption MUST be refracted into orthogonal `.d` steps before commit.
 3. **Build Monotonicity:** Every sealed step leaves the repository green under Tier 1 mechanical gates: $\forall d \in \{1..k\},\ \text{Tier1}(v_d) = \text{PASS}$.
 
 ## 3. Closed-Loop Execution, Role Separation & Three Zero-Token Mechanical Locks

@@ -80,9 +80,32 @@ func checkCriticSealIntegrity(label, relPath, content string) []Violation {
 
 func isAllowedRemoteUncertified(item string) bool {
 	low := strings.ToLower(item)
-	hasRemote := strings.Contains(low, "remote") || strings.Contains(low, "github actions") ||
-		strings.Contains(low, "post-push") || strings.Contains(low, "slsa")
-	hasLocalGap := strings.Contains(low, "local") || strings.Contains(low, "pre-authoring") ||
-		strings.Contains(low, "harness") || strings.Contains(low, "not included") || strings.Contains(low, "not yet written")
-	return hasRemote && !hasLocalGap
+	remoteMarkers := []string{
+		"remote", "github actions", "post-push", "post push",
+		"slsa", "upstream ci", "remote_ci_pending",
+	}
+	hasRemote := false
+	for _, m := range remoteMarkers {
+		if strings.Contains(low, m) {
+			hasRemote = true
+			break
+		}
+	}
+	if !hasRemote {
+		return false
+	}
+	localEvasionMarkers := []string{
+		"pre-authoring", "not yet written", "not included",
+		"live harness", "host harness",
+		"harness invocation", "harness activation", "harness runtime",
+		"live agy", "live tmux", "go test",
+		"local ", "locally executable",
+		"untested locally", "skipped locally", "not run in docker",
+	}
+	for _, m := range localEvasionMarkers {
+		if strings.Contains(low, m) {
+			return false
+		}
+	}
+	return true
 }

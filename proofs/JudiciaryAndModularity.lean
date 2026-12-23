@@ -6,7 +6,7 @@
 
 namespace Galdra.Core
 
-/-- Receipt state audited by internal/guard/guard.go (checkCriticSealIntegrity). -/
+/-- Receipt state audited by internal/guard/seal.go (checkCriticSealIntegrity). -/
 structure Receipt where
   hasLog           : Bool
   terminalPass     : Bool

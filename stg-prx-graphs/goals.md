@@ -45,9 +45,9 @@
 
 - G-03: Establish Strategic Refraction Governance & Restore Operational Pipeline (v1.2.0)
   house: .b -> 1.2.0
-  gqm_question: Does every PR enforce Minimal Cohesive Dependency Closure (<= 12 files) with an Annotated Blast-Radius Tree, and do init, rec, hrc, eng, and full restore cleanly across orthogonally refracted human-approved .d slices?
+  gqm_question: Does every PR enforce Empirical PR Bounds (<= 10 semantic files, <= 400 executable SLOC) with an Annotated Blast-Radius Tree, and do init, rec, hrc, eng, and full restore cleanly across orthogonally refracted human-approved .d slices?
   baseline: 2026-12-22 — v1.1.0 sealed on main; PR #4 (1.2.0.1), PR #5 (1.2.0.2 init), and PR #7 (Strategic Refraction ADR) merged
-  kpi: 100% pass on go test -race and galdra ci per .d slice, <= 12 files hard cap per PR, Read-Only Critic PASS per slice, and full Conservation of Intent upon v1.2.0 seal
+  kpi: 100% pass on go test -race and galdra ci per .d slice, <= 10 semantic files & <= 400 executable SLOC per PR (with typed LSC/Lean exceptions), Read-Only Critic PASS per slice, and full Conservation of Intent upon v1.2.0 seal
   guardrail: 0 third-party Go deps, <= 12 flat packages in internal/ before categorical grouping, 0 speculative unused dependencies per PR
   appetite: Orthogonally refracted Dev Odometer .d slices (1.2.0.1..1.2.0.k)
   state: in-progress

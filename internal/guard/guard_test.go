@@ -699,3 +699,56 @@ func TestCheckOPSECPrivateFileBlocked(t *testing.T) {
 		mustGit("reset", "--hard", "HEAD")
 	}
 }
+
+func TestCriticSealIntegrityFPRAndFNRMatrix(t *testing.T) {
+	// True Negatives: legitimate post-push remote CI notes MUST be allowed (target FPR = 0/10).
+	// Grounded in Google Tricorder (Sadowski et al., CACM 2018: <10% effective FPR) and
+	// Hanley & Lippman-Hand (JAMA 1983, Rule of Three 3/n).
+	legitimateRemoteNotes := []string{
+		"Remote GitHub Actions CI harness run pending push",
+		"Remote GitHub Actions CI workflow (not run locally prior to push)",
+		"Remote SLSA provenance attestation remains UNCERTIFIED: remote_ci_pending until push",
+		"Post-push GitHub Actions release matrix and harness integration check pending",
+		"Upstream CI Linux/macOS runner verification deferred until post-push PR creation",
+		"Remote CI test harness execution pending merge to main",
+		"GitHub Actions security workflow cannot run locally and is pending push",
+		"Post-push SLSA provenance and remote harness attestation pending",
+		"Remote GitHub Actions multi-OS matrix pending post-push trigger",
+		"Upstream CI harness benchmark suite deferred until after push",
+	}
+
+	// True Positives: forbidden local basal gaps MUST be blocked (target FNR = 0/10).
+	forbiddenLocalGaps := []string{
+		"Live host harness invocation of engagement-stg-legislative was not executed",
+		"Pre-authoring receipt not yet written before Critic audit",
+		"Remote CI pending; local Docker adversarial probe not included in this run",
+		"Remote GitHub Actions pending, and live harness activation was skipped locally",
+		"Local unit tests and go test -race were not executed",
+		"Remote CI pending; local harness verification skipped",
+		"Local build and smoke check were not executed before seal",
+		"Remote GitHub Actions pending; host harness runtime probe untested locally",
+		"Docker clean-room suite not run in docker before sealing",
+		"Live tmux behavioral verification deferred for later PR",
+		"Remote CI pending; Local unit tests and go test -race were not executed",
+		"Remote GitHub Actions pending; local lint/smoke check skipped",
+	}
+
+	var falsePositives []string
+	for _, note := range legitimateRemoteNotes {
+		if !isAllowedRemoteUncertified(note) {
+			falsePositives = append(falsePositives, note)
+		}
+	}
+	var falseNegatives []string
+	for _, gap := range forbiddenLocalGaps {
+		if isAllowedRemoteUncertified(gap) {
+			falseNegatives = append(falseNegatives, gap)
+		}
+	}
+
+	if len(falsePositives) > 0 || len(falseNegatives) > 0 {
+		t.Fatalf("Neyman-Pearson confusion matrix breach: FPR=%d/%d (%q) FNR=%d/%d (%q)",
+			len(falsePositives), len(legitimateRemoteNotes), falsePositives,
+			len(falseNegatives), len(forbiddenLocalGaps), falseNegatives)
+	}
+}
