@@ -100,3 +100,64 @@ func TestSkillDuplicateFrontmatterAndRedundantPrefixRejected(t *testing.T) {
 		t.Fatalf("expected both duplicate_frontmatter and redundant_namespace_prefix violations, got %+v", rep.Violations)
 	}
 }
+
+func TestLegislativeModeSkillAndADRContracts(t *testing.T) {
+	repoRoot := filepath.Join("..", "..")
+
+	skillPath := filepath.Join(repoRoot, "skills", "engagement", "stg", "legislative", "SKILL.md")
+	skillBytes, err := os.ReadFile(skillPath)
+	if err != nil {
+		t.Fatalf("missing canonical legislative skill %s: %v", skillPath, err)
+	}
+	skillText := string(skillBytes)
+	for _, want := range []string{
+		"name: engagement-stg-legislative",
+		"Legislative Mode",
+		"Phi(x)",
+		"HUMAN GO",
+		"Projected Target Tree",
+	} {
+		if !strings.Contains(skillText, want) {
+			t.Fatalf("legislative SKILL.md missing required contract anchor %q", want)
+		}
+	}
+
+	adrPath := filepath.Join(repoRoot, "docs", "adr-graph", "legislative-mode-and-phi-scheduling.md")
+	adrBytes, err := os.ReadFile(adrPath)
+	if err != nil {
+		t.Fatalf("missing canonical legislative ADR %s: %v", adrPath, err)
+	}
+	adrText := string(adrBytes)
+	for _, want := range []string{
+		"## Y-Statement Executive Summary",
+		"## Context & Drivers",
+		"Smith",
+		"Reinertsen",
+		"node_type: adr",
+	} {
+		if !strings.Contains(adrText, want) {
+			t.Fatalf("legislative ADR missing required anchor %q", want)
+		}
+	}
+
+	for _, wirePath := range []string{
+		filepath.Join(repoRoot, "AGENTS.md"),
+		filepath.Join(repoRoot, "skills", "engagement", "stg", "goals", "SKILL.md"),
+	} {
+		b, err := os.ReadFile(wirePath)
+		if err != nil {
+			t.Fatalf("read wiring file %s: %v", wirePath, err)
+		}
+		if !strings.Contains(string(b), "skills/engagement/stg/legislative/SKILL.md") {
+			t.Fatalf("%s must explicitly wire skills/engagement/stg/legislative/SKILL.md", wirePath)
+		}
+	}
+
+	rep, err := ValidateMarkdownTree(repoRoot)
+	if err != nil {
+		t.Fatalf("ValidateMarkdownTree(repoRoot) error = %v", err)
+	}
+	if len(rep.Violations) > 0 {
+		t.Fatalf("expected 0 markdown/zone violations across repo, got %+v", rep.Violations)
+	}
+}
