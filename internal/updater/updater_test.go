@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -238,5 +239,66 @@ func TestResolvConfNameserversAndFallbackClient(t *testing.T) {
 	}
 	if client.Transport == nil {
 		t.Fatalf("expected custom http.Transport when fallback nameservers are configured")
+	}
+}
+
+func TestSessionHookMultiProfileResolution(t *testing.T) {
+	hookPath := filepath.Join("..", "..", "scripts", "galdra-session-hook.sh")
+	if _, err := os.Stat(hookPath); err != nil {
+		t.Fatalf("missing session hook script: %v", err)
+	}
+
+	tmp := t.TempDir()
+	primaryBinDir := filepath.Join(tmp, ".local", "bin")
+	profileHome := filepath.Join(tmp, ".agy-profiles", "account2")
+	pathBinDir := filepath.Join(tmp, "path-bin")
+	isolatedHome := filepath.Join(tmp, "isolated-home")
+	for _, d := range []string{primaryBinDir, profileHome, pathBinDir, isolatedHome} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mockScript := "#!/usr/bin/env bash\necho '{\"state\":\"UPDATE_AVAILABLE\",\"current_version\":\"1.0.0\",\"latest_version\":\"1.1.4\"}'\n"
+	for _, bin := range []string{
+		filepath.Join(primaryBinDir, "galdra"),
+		filepath.Join(pathBinDir, "galdra"),
+	} {
+		if err := os.WriteFile(bin, []byte(mockScript), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Case 1: Redirected multi-profile HOME (~/.agy-profiles/account2) without GALDRA_BIN or PATH entry.
+	cmd1 := exec.Command("bash", hookPath)
+	cmd1.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + profileHome}
+	out1, err := cmd1.CombinedOutput()
+	if err != nil {
+		t.Fatalf("multi-profile hook exited non-zero: %v (%s)", err, string(out1))
+	}
+	if !strings.Contains(string(out1), "[GALDRA UPDATE AVAILABLE] 1.0.0 -> 1.1.4") {
+		t.Fatalf("multi-profile hook output = %q, want update notice", string(out1))
+	}
+
+	// Case 2: PATH fallback when HOME has no .local/bin/galdra and GALDRA_BIN is unset.
+	cmd2 := exec.Command("bash", hookPath)
+	cmd2.Env = []string{"PATH=" + pathBinDir + ":/usr/bin:/bin", "HOME=" + isolatedHome}
+	out2, err := cmd2.CombinedOutput()
+	if err != nil {
+		t.Fatalf("PATH fallback hook exited non-zero: %v (%s)", err, string(out2))
+	}
+	if !strings.Contains(string(out2), "[GALDRA UPDATE AVAILABLE] 1.0.0 -> 1.1.4") {
+		t.Fatalf("PATH fallback hook output = %q, want update notice", string(out2))
+	}
+
+	// Case 3: CI=true must remain strictly silent.
+	cmd3 := exec.Command("bash", hookPath)
+	cmd3.Env = []string{"PATH=" + pathBinDir + ":/usr/bin:/bin", "HOME=" + profileHome, "CI=true"}
+	out3, err := cmd3.CombinedOutput()
+	if err != nil {
+		t.Fatalf("CI=true hook exited non-zero: %v (%s)", err, string(out3))
+	}
+	if strings.TrimSpace(string(out3)) != "" {
+		t.Fatalf("CI=true hook output = %q, want empty", string(out3))
 	}
 }
