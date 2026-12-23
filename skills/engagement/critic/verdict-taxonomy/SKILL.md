@@ -17,7 +17,7 @@ exit_gate: "Closed verdict (PASS, FAIL_IMPL, FAIL_SPEC, or FAIL_SCOPE) appended 
 
 Every Read-Only Critic evaluation emits **exclusively one** of four closed verdicts under the *Blocking-Only* rubric — never soft prose endorsements or conditional *"pass with follow-up fixes"*:
 
-- **`PASS` (Seal Authorized):** Frozen `-stg.md` `sha256sum` matches pre-dispatch baseline, $\Delta W \subseteq W(s_i)$, Out-of-Band Tier 1 (and Tier 2 for Macro-Critic) exited `0`, unexecuted remote checks are honestly marked `UNCERTIFIED`, and 100% of Goal-Backward truths hold. Unlocks Coordinator sealing (`mutability: sealed`, `status: active`).
+- **`PASS` (Seal Authorized — Zero Local `UNCERTIFIED`):** Frozen `-stg.md` `sha256sum` matches pre-dispatch baseline, $\Delta W \subseteq W(s_i)$, Out-of-Band Tier 1 (and Tier 2 for Macro-Critic) exited `0`, **100% of locally executable basal proofs are empirically observed (zero local `UNCERTIFIED` gaps)**, ONLY strictly post-push remote CI/CD checks (GitHub Actions / SLSA) remain under `uncertified:`, and 100% of Goal-Backward truths hold. Mechanically enforced by `guard.critic_seal_integrity` (`err_critic_seal_invalid`, `exit 2`).
 - **`FAIL_SCOPE` (Blast-Radius / Write-Scope Breach — Immediate Revert & Halt):** Touched files breach declared `write_scope` ($\Delta W \setminus W(s_i) \neq \emptyset$) or mutate protected manifests, branches, or `frozen`/`sealed` nodes outside authorization.
   - *Routing:* Coordinator immediately reverts all unauthorized paths outside $W(s_i)$, appends `FAIL_SCOPE` to `## Critic Verdict Log`, and either re-dispatches strictly within $W(s_i)$ or halts for scope review (`0` silent `write_scope` expansion).
 - **`FAIL_IMPL` (Blocking Implementation Defect — Spec Intact, Attempt `#2` Anti-Loop Escalation):** Frozen `-stg.md` contract is sound and $\Delta W \subseteq W(s_i)$, but the Worker introduced a functional defect, omitted a required negative/fail-before-fix test, left a stub/table/Backmatter defect, or left an unwired symbol.
@@ -73,7 +73,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-19T03:05:00Z
+updated_at_utc: 2026-12-23T19:40:00Z
 governed_by:
   - "constitution/engagement/critic/read-only-audit/SKILL.md"
   - "constitution/axioms/epistemic-layers.md"

@@ -7,8 +7,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/brontesiastudio/galdra/internal/dag"
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/gitx"
+	"github.com/brontesiastudio/galdra/internal/guard"
 )
 
 var sensitivePrefixes = []string{
@@ -57,15 +58,9 @@ type SurfaceDelta struct {
 	BySurface      map[string]int `json:"by_surface,omitempty"`
 }
 
-// BlastRadiusBudget reports the weighted Strategic Refraction budget
-// W(Delta) = 2*|A| + 1*|M/D/R| <= 16 reusing dag constants.
-type BlastRadiusBudget struct {
-	Score    int  `json:"score"`
-	MaxScore int  `json:"max_score"`
-	Added    int  `json:"added"`
-	Other    int  `json:"other"`
-	OK       bool `json:"ok"`
-}
+// BlastRadiusBudget aliases guard.PRBoundsReport so PR preview and guard.Check
+// share one empirical SmartBear/Google source of truth with explicit exceptions.
+type BlastRadiusBudget = guard.PRBoundsReport
 
 // PreviewReport is the structured result of a PR preview audit.
 type PreviewReport struct {
@@ -126,9 +121,9 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		DiffCheckOK: true,
 	}
 
-	git := dag.NewGitRunner(repoDir)
+	git := gitx.NewGitRunner(repoDir)
 	_, headErr := git.Run(ctx, "rev-parse", "--verify", "HEAD")
-	if dag.IsGitMissing(headErr) {
+	if gitx.IsGitMissing(headErr) {
 		return nil, diag.Runtime("pr preview", diag.ReasonSubstrateMissing, "git executable not found in PATH")
 	}
 
@@ -237,22 +232,36 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 	}
 
 	if format == "github-summary" {
-		graphData, gErr := dag.BuildGraph(ctx, dag.GraphOptions{
+		graphData, gErr := guard.BuildGraph(ctx, guard.GraphOptions{
 			RepoDir: repoDir,
 			Range:   rangeSpec,
 		})
 		if gErr != nil {
 			return nil, gErr
 		}
-		mermaid, rErr := dag.RenderGraph(graphData, "mermaid")
+		mermaid, rErr := guard.RenderGraph(graphData, "mermaid")
 		if rErr != nil {
 			return nil, rErr
 		}
 		report.MermaidDAG = mermaid
 	}
 
-	report.BlastRadius = computeBlastRadiusBudget(report.ChangedFiles)
-	report.OK = report.DiffCheckOK
+	var boundsArgs []string
+	if opts.Staged {
+		boundsArgs = []string{"--cached", "HEAD"}
+	} else {
+		boundsArgs = []string{rangeSpec}
+	}
+	if b, bErr := guard.EvaluatePRBounds(ctx, git, boundsArgs...); bErr == nil && b != nil {
+		report.BlastRadius = *b
+	} else {
+		report.BlastRadius = guard.PRBoundsReport{
+			MaxSemanticFiles: guard.MaxSemanticCodeFiles,
+			MaxSemanticLOC:   guard.MaxSemanticCodeLOC,
+			OK:               true,
+		}
+	}
+	report.OK = report.DiffCheckOK && report.BlastRadius.OK
 	return report, nil
 }
 
@@ -301,14 +310,7 @@ func renderTerminal(r *PreviewReport) string {
 			fmt.Fprintf(&b, "    - %s (%d)\n", k, r.SurfaceDelta.BySurface[k])
 		}
 	}
-	budgetStatus := "PASS"
-	if !r.BlastRadius.OK {
-		budgetStatus = "OVERFLOW"
-	}
-	fmt.Fprintf(&b, "  blast-radius budget: W(Delta)=%d/%d (A=%d*%d + M/D/R=%d*%d) [%s]\n",
-		r.BlastRadius.Score, r.BlastRadius.MaxScore,
-		r.BlastRadius.Added, dag.BlastWeightAdd,
-		r.BlastRadius.Other, dag.BlastWeightModify, budgetStatus)
+	fmt.Fprintf(&b, "  empirical pr bounds: %s\n", formatBoundsSummary(r.BlastRadius))
 	if r.BlastRadiusTree != "" {
 		b.WriteString("  blast-radius tree:\n")
 		for _, line := range strings.Split(strings.TrimRight(r.BlastRadiusTree, "\n"), "\n") {
@@ -341,14 +343,7 @@ func renderGitHubSummary(r *PreviewReport) string {
 			fmt.Fprintf(&b, "  - `%s`\n", f)
 		}
 	}
-	budgetStatus := "PASS"
-	if !r.BlastRadius.OK {
-		budgetStatus = "OVERFLOW"
-	}
-	fmt.Fprintf(&b, "- **Blast-Radius Budget:** `W(Delta)=%d/%d` (`A=%d*%d + M/D/R=%d*%d`) — %s\n",
-		r.BlastRadius.Score, r.BlastRadius.MaxScore,
-		r.BlastRadius.Added, dag.BlastWeightAdd,
-		r.BlastRadius.Other, dag.BlastWeightModify, budgetStatus)
+	fmt.Fprintf(&b, "- **Empirical PR Bounds:** `%s`\n", formatBoundsSummary(r.BlastRadius))
 	if r.BlastRadiusTree != "" {
 		b.WriteString("\n#### Annotated Blast-Radius Tree\n\n```text\n")
 		b.WriteString(r.BlastRadiusTree)
@@ -368,7 +363,7 @@ func renderGitHubSummary(r *PreviewReport) string {
 	return b.String()
 }
 
-func inspectSigningReadiness(ctx context.Context, git *dag.GitRunner) *SigningReadiness {
+func inspectSigningReadiness(ctx context.Context, git *gitx.GitRunner) *SigningReadiness {
 	getCfg := func(key string) string {
 		val, err := git.Run(ctx, "config", "--get", key)
 		if err != nil {
@@ -452,17 +447,17 @@ func isGoodSignatureStatus(status string) bool {
 	}
 }
 
-func computeBlastRadiusBudget(files []ChangedFile) BlastRadiusBudget {
-	budget := BlastRadiusBudget{MaxScore: dag.MaxBlastRadiusScore}
-	for _, cf := range files {
-		if strings.HasPrefix(cf.Status, "A") {
-			budget.Added++
-			budget.Score += dag.BlastWeightAdd
-		} else {
-			budget.Other++
-			budget.Score += dag.BlastWeightModify
-		}
+func formatBoundsSummary(b guard.PRBoundsReport) string {
+	status := "PASS"
+	if !b.OK {
+		status = "OVERFLOW"
 	}
-	budget.OK = budget.Score <= budget.MaxScore
-	return budget
+	exc := "none"
+	if len(b.Exceptions) > 0 {
+		exc = strings.Join(b.Exceptions, ",")
+	}
+	return fmt.Sprintf("semantic_files=%d/%d semantic_loc=%d/%d mechanical=%d docs=%d proofs=%d tests=%d exceptions=%s [%s]",
+		b.SemanticCodeFiles, b.MaxSemanticFiles,
+		b.SemanticCodeLOC, b.MaxSemanticLOC,
+		b.MechanicalFiles, b.DocsFiles, b.FormalProofFiles, b.TestFiles, exc, status)
 }

@@ -111,41 +111,94 @@ set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC5=$?; 
 set +e; /src/scripts/install.sh --from-binary /tmp/does-not-exist --prefix "$PREFIX" >/dev/null 2>&1; RC6=$?; set -e
 [ "$RC6" -ne 0 ] && pass_block "Probe 6 (install.sh missing binary fail-closed, rc=$RC6)" || breach "Probe 6 accepted missing binary"
 
-# Probe 7a: Adversarial weighted blast-radius overflow (9 [A] files => score 18 > 16)
+# Probe 7a: Google Sadowski file-sprawl overflow (11 semantic code files > 10)
 git reset --hard HEAD >/dev/null 2>&1
 mkdir -p /tmp/rt-galdra/probe7
-for i in 1 2 3 4 5 6 7 8 9; do
-  printf "new %s\n" "$i" > "/tmp/rt-galdra/probe7/a${i}.txt"
+for i in 01 02 03 04 05 06 07 08 09 10 11; do
+  printf "package p\nfunc F%s() int { return %s }\n" "$i" "$i" > "/tmp/rt-galdra/probe7/f${i}.go"
 done
 git add probe7/
 set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC7A=$?; set -e
 PREVIEW7A="$("$PREFIX/bin/galdra" pr preview --staged)"
-if [ "$RC7A" -eq 2 ] && echo "$PREVIEW7A" | grep -q "W(Delta)=18/16 (A=9\*2 + M/D/R=0\*1) \[OVERFLOW\]"; then
-  pass_block "Probe 7a (Weighted blast-radius overflow 9 [A] score 18/16, rc=$RC7A)"
+if [ "$RC7A" -eq 2 ] && echo "$PREVIEW7A" | grep -q "semantic_files=11/10.*\[OVERFLOW\]"; then
+  pass_block "Probe 7a (Google file-sprawl 11/10 semantic files blocked, rc=$RC7A)"
 else
-  breach "Probe 7a failed to block 9 [A] overflow (rc=$RC7A)"
+  breach "Probe 7a failed to block 11/10 file sprawl (rc=$RC7A, preview=$PREVIEW7A)"
 fi
 
-# Probe 7b: Asymmetric [M] budget acceptance (14 [M] files => score 14 <= 16)
+# Probe 7b: SmartBear single-file 420-LOC monolith overflow (closes old W=1/16 blind spot)
 git reset --hard HEAD >/dev/null 2>&1
 rm -rf /tmp/rt-galdra/probe7
-MOD_FILES="$(git ls-files | head -n 14)"
-for f in $MOD_FILES; do
-  printf "\n" >> "$f"
-done
-git add $MOD_FILES
+mkdir -p /tmp/rt-galdra/probe7b
+{
+  printf "package p7b\nfunc Monolith(x int) int {\n"
+  for i in $(seq 1 420); do printf "\tx++\n"; done
+  printf "\treturn x\n}\n"
+} > /tmp/rt-galdra/probe7b/huge.go
+git add probe7b/huge.go
 set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC7B=$?; set -e
 PREVIEW7B="$("$PREFIX/bin/galdra" pr preview --staged)"
-if [ "$RC7B" -eq 0 ] && echo "$PREVIEW7B" | grep -q "W(Delta)=14/16 (A=0\*2 + M/D/R=14\*1) \[PASS\]"; then
-  pass_block "Probe 7b (Asymmetric 14 [M] score 14/16 accepted + preview budget verified, rc=$RC7B)"
+if [ "$RC7B" -eq 2 ] && echo "$PREVIEW7B" | grep -q "semantic_loc=42[0-9]/400.*\[OVERFLOW\]"; then
+  pass_block "Probe 7b (SmartBear single-file 423/400 LOC monolith blocked, rc=$RC7B)"
 else
-  breach "Probe 7b failed asymmetric 14 [M] acceptance (rc=$RC7B)"
+  breach "Probe 7b failed to block single-file monolith (rc=$RC7B, preview=$PREVIEW7B)"
 fi
+
+# Probe 7c: Google LSC mechanical refactor exception (12 pure import/qualifier caller rewrites accepted)
 git reset --hard HEAD >/dev/null 2>&1
+rm -rf /tmp/rt-galdra/probe7b
+mkdir -p /tmp/rt-galdra/probe7c
+for i in $(seq -w 1 12); do
+  printf "package p7c\nimport \"github.com/brontesiastudio/galdra/internal/oldpkg\"\nfunc C%s() { oldpkg.Ping() }\n" "$i" > "/tmp/rt-galdra/probe7c/c${i}.go"
+done
+git add probe7c/
+git -c commit.gpgsign=false commit --no-verify -m "chore: fixture for mechanical LSC probe" >/dev/null 2>&1
+for i in $(seq -w 1 12); do
+  printf "package p7c\nimport \"github.com/brontesiastudio/galdra/internal/newpkg\"\nfunc C%s() { newpkg.Ping() }\n" "$i" > "/tmp/rt-galdra/probe7c/c${i}.go"
+done
+git add probe7c/
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC7C=$?; set -e
+PREVIEW7C="$("$PREFIX/bin/galdra" pr preview --staged)"
+if [ "$RC7C" -eq 0 ] && echo "$PREVIEW7C" | grep -q "mechanical=12.*exceptions=google_lsc_mechanical_refactor \[PASS\]"; then
+  pass_block "Probe 7c (Google LSC 12-file mechanical refactor exception accepted, rc=$RC7C)"
+else
+  breach "Probe 7c failed mechanical LSC acceptance (rc=$RC7C, preview=$PREVIEW7C)"
+fi
+git reset --hard HEAD~1 >/dev/null 2>&1
+rm -rf /tmp/rt-galdra/probe7c
+
+# Probe 8: Judiciary Seal Integrity — reproduces PR #14 local UNCERTIFIED escape (MUST fail closed rc=2)
+mkdir -p /tmp/rt-galdra/stg-prx-graphs/v1/1.2
+printf "%s\n" \
+  "# Adversarial Receipt" "" "## Critic Verdict Log" "" \
+  "~~~yaml" "attempt: 1" "verdict: PASS" "blocking_findings: []" "uncertified:" \
+  "  - \"UNCERTIFIED: Live Antigravity harness activation was not executed\""  "~~~" "" \
+  "<!-- meta:start -->" "~~~yaml" "id: ADV-PRX-LOCAL-GAP" "title: \"Adversarial Receipt\""  \
+  "node_type: prx" "layer: praxiology" "mutability: sealed" "domain: galdra" \
+  "created_at_utc: 2026-12-23T19:40:00Z" "updated_at_utc: 2026-12-23T19:40:00Z" "status: active" \
+  "~~~" "<!-- meta:end -->" | tr "~" "\140" > /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
+git add stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC8=$?; set -e
+[ "$RC8" -eq 2 ] && pass_block "Probe 8 (Judiciary seal blocks PR #14-class local UNCERTIFIED, rc=$RC8)" || breach "Probe 8 failed to block local UNCERTIFIED seal (rc=$RC8)"
+
+# Probe 9: Judiciary Seal Integrity — remote-only post-push UNCERTIFIED on PASS accepted (rc=0)
+printf "%s\n" \
+  "# Valid Sealed Receipt" "" "## Critic Verdict Log" "" \
+  "~~~yaml" "attempt: 1" "verdict: PASS" "blocking_findings: []" "uncertified:" \
+  "  - \"UNCERTIFIED: Remote GitHub Actions CI run on PR branch (post-push)\""  "~~~" "" \
+  "<!-- meta:start -->" "~~~yaml" "id: ADV-PRX-REMOTE-OK" "title: \"Valid Sealed Receipt\""  \
+  "node_type: prx" "layer: praxiology" "mutability: sealed" "domain: galdra" \
+  "created_at_utc: 2026-12-23T19:40:00Z" "updated_at_utc: 2026-12-23T19:40:00Z" "status: active" \
+  "~~~" "<!-- meta:end -->" | tr "~" "\140" > /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
+git add stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC9=$?; set -e
+[ "$RC9" -eq 0 ] && pass_block "Probe 9 (Judiciary seal accepts remote-only post-push UNCERTIFIED, rc=$RC9)" || breach "Probe 9 rejected valid remote-only seal (rc=$RC9)"
+git reset --hard HEAD >/dev/null 2>&1
+rm -f /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
 
 if [ "$FAIL" -ne 0 ]; then
   echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2
   exit 2
 fi
-echo "=== ALL 10 ADVERSARIAL PROBES VERIFIED (100% PASS) ==="
+echo "=== ALL 13 ADVERSARIAL PROBES VERIFIED (100% PASS) ==="
 '

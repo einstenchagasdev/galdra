@@ -167,15 +167,17 @@ func TestValidateFormatRejectsUnknown(t *testing.T) {
 }
 
 func TestComputeBlastRadiusBudgetAndRender(t *testing.T) {
-	files := []ChangedFile{
-		{Status: "A", Path: "stg-prx-graphs/v1/1.2/1.2.0.4-stg.md"},
-		{Status: "A", Path: "stg-prx-graphs/v1/1.2/1.2.0.4-prx.md"},
-		{Status: "M", Path: "internal/pr/preview.go"},
-		{Status: "M", Path: "internal/pr/preview_test.go"},
-	}
-	b := computeBlastRadiusBudget(files)
-	if b.Score != 6 || b.MaxScore != 16 || b.Added != 2 || b.Other != 2 || !b.OK {
-		t.Fatalf("unexpected budget: %+v", b)
+	b := BlastRadiusBudget{
+		SemanticCodeFiles: 2,
+		MaxSemanticFiles:  10,
+		SemanticCodeLOC:   120,
+		MaxSemanticLOC:    400,
+		MechanicalFiles:   4,
+		DocsFiles:         2,
+		FormalProofFiles:  1,
+		TestFiles:         2,
+		Exceptions:        []string{"google_lsc_mechanical_refactor", "lean4_machine_checked_proof"},
+		OK:                true,
 	}
 
 	rep := &PreviewReport{
@@ -189,8 +191,9 @@ func TestComputeBlastRadiusBudgetAndRender(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Render failed: %v", err)
 	}
-	if !strings.Contains(term, "blast-radius budget: W(Delta)=6/16 (A=2*2 + M/D/R=2*1) [PASS]") {
-		t.Fatalf("missing weighted budget line in terminal render:\n%s", term)
+	want := "empirical pr bounds: semantic_files=2/10 semantic_loc=120/400 mechanical=4 docs=2 proofs=1 tests=2 exceptions=google_lsc_mechanical_refactor,lean4_machine_checked_proof [PASS]"
+	if !strings.Contains(term, want) {
+		t.Fatalf("missing empirical bounds line in terminal render:\n%s", term)
 	}
 
 	repGH := *rep
@@ -199,16 +202,7 @@ func TestComputeBlastRadiusBudgetAndRender(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Render(github-summary) failed: %v", err)
 	}
-	if !strings.Contains(ghOut, "- **Blast-Radius Budget:** `W(Delta)=6/16` (`A=2*2 + M/D/R=2*1`) — PASS") {
-		t.Fatalf("missing weighted budget line in github-summary render:\n%s", ghOut)
-	}
-
-	overflow := make([]ChangedFile, 9)
-	for i := range overflow {
-		overflow[i] = ChangedFile{Status: "A", Path: "pkg/new.go"}
-	}
-	ob := computeBlastRadiusBudget(overflow)
-	if ob.Score != 18 || ob.OK {
-		t.Fatalf("expected 9 [A] files to overflow (score 18, ok=false), got %+v", ob)
+	if !strings.Contains(ghOut, "- **Empirical PR Bounds:** `semantic_files=2/10 semantic_loc=120/400") {
+		t.Fatalf("missing empirical bounds line in github-summary render:\n%s", ghOut)
 	}
 }

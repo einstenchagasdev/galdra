@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/brontesiastudio/galdra/internal/dag"
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/guard"
 )
 
 // StageResult records the outcome of a single orchestrated pipeline stage.
@@ -231,7 +231,7 @@ func RunCI(ctx context.Context, opts CIOptions) (*CIReport, error) {
 		markSkipped("dag-check", "skipped via --skip")
 	} else {
 		start := time.Now()
-		dagRep, err := dag.Check(ctx, dag.CheckOptions{
+		dagRep, err := guard.Check(ctx, guard.CheckOptions{
 			RepoDir: repoDir,
 			Base:    opts.Base,
 			Head:    opts.Head,

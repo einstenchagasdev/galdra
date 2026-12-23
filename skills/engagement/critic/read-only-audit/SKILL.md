@@ -40,7 +40,8 @@ Any defect discovered across Stages 1–3 routes deterministically into the clos
 
 ## 3. Negative Operational Limits
 
-- **Hard Weighted Diff Ceiling ($W(\Delta) = 2|A| + 1|M \cup D \cup R| \le 16$ -> Blocking `FAIL_SCOPE`):** Any `.d` slice exceeding weighted score `16` (weight `2` per `[A]` added file, `1` per `[M/D/R]` file; max `8` all-new files or `16` pure modifications) is a **hard blocking `FAIL_SCOPE` violation** (enforced mechanically by `galdra dag check` with `err_blast_radius_exceeded`). The Critic MUST reject and require Strategic Refraction into orthogonal `.d` slices rather than skimming or passing an oversized diff.
+- **Empirically Grounded PR Bounds (`<= 10` semantic code files AND `<= 400` semantic production LOC -> Blocking `FAIL_SCOPE`):** Grounded in SmartBear/Cisco and Google Sadowski (ICSE 2018) and enforced mechanically by `internal/guard/guard.go` (`err_blast_radius_exceeded`). Explicit typed exceptions (`google_lsc_mechanical_refactor` for compiler-verified mechanical renames/import rewrites; `lean4_machine_checked_proof` for kernel-verified Lean 4 proofs) are permitted strictly when zero hidden logic is smuggled (`docs/adr-graph/empirical-pr-bounds-and-mechanical-exceptions.md`).
+- **Zero Local `UNCERTIFIED` on `PASS` (Mandatory Closed-Loop Dev Bounce-Back):** The Critic MUST NEVER emit `verdict: PASS` when ANY locally executable basal verification proof (fail-before-fix run, unit/race test, clean-room Docker probe, Lean 4 proof, or live harness PTY activation) is missing or marked `UNCERTIFIED`. Only strictly post-push remote CI/CD workflows (`remote_ci_pending` / GitHub Actions / SLSA) may appear in `uncertified:` on `PASS`. Any local basal gap MUST trigger `FAIL_IMPL` bouncing the branch back to Dev for remediation and `attempt: 2` re-audit (enforced mechanically by `guard.critic_seal_integrity`).
 - **No Speculative Fixes:** Because the Critic holds zero write tools, findings MUST name exact `file:line` coordinates and violated contract clauses so the Coordinator can route remediation cleanly without guesswork.
 
 <!-- meta:start -->
@@ -52,7 +53,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-22T05:57:00Z
+updated_at_utc: 2026-12-23T19:40:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "skills/engagement/prx/development/SKILL.md"

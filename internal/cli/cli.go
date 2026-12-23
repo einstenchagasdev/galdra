@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/brontesiastudio/galdra/internal/dag"
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/guard"
 	"github.com/brontesiastudio/galdra/internal/pr"
 	"github.com/brontesiastudio/galdra/internal/substrate"
 	"github.com/brontesiastudio/galdra/internal/updater"
@@ -68,11 +68,11 @@ type helpTopicPayload struct {
 }
 
 type dagGraphPayload struct {
-	OK     bool           `json:"ok"`
-	Format string         `json:"format"`
-	Output string         `json:"output,omitempty"`
-	Graph  string         `json:"graph,omitempty"`
-	Data   *dag.GraphData `json:"data"`
+	OK     bool             `json:"ok"`
+	Format string           `json:"format"`
+	Output string           `json:"output,omitempty"`
+	Graph  string           `json:"graph,omitempty"`
+	Data   *guard.GraphData `json:"data"`
 }
 
 // Commands returns the single declarative command registry driving both help and dispatch.
@@ -375,7 +375,7 @@ func runDAG(args []string, initialJSON bool, stdout io.Writer) error {
 func runDAGCheck(args []string, initialJSON bool, stdout io.Writer) error {
 	const cmdName = "dag check"
 	jsonOutput := initialJSON
-	var opts dag.CheckOptions
+	var opts guard.CheckOptions
 
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -411,7 +411,7 @@ func runDAGCheck(args []string, initialJSON bool, stdout io.Writer) error {
 		return diag.Contract(cmdName, diag.ReasonInvalidFlag, "--staged cannot be combined with --base or --head")
 	}
 
-	report, err := dag.Check(context.Background(), opts)
+	report, err := guard.Check(context.Background(), opts)
 	if err != nil {
 		return err
 	}
@@ -437,7 +437,7 @@ func runDAGCheck(args []string, initialJSON bool, stdout io.Writer) error {
 func runDAGGraph(args []string, initialJSON bool, stdout io.Writer) error {
 	const cmdName = "dag graph"
 	jsonOutput := initialJSON
-	opts := dag.GraphOptions{
+	opts := guard.GraphOptions{
 		Format: "ansi",
 	}
 	var outPath string
@@ -479,15 +479,15 @@ func runDAGGraph(args []string, initialJSON bool, stdout io.Writer) error {
 	}
 
 	// Validate format before running git/filesystem work.
-	if _, err := dag.RenderGraph(&dag.GraphData{}, opts.Format); err != nil {
+	if _, err := guard.RenderGraph(&guard.GraphData{}, opts.Format); err != nil {
 		return err
 	}
 
-	data, err := dag.BuildGraph(context.Background(), opts)
+	data, err := guard.BuildGraph(context.Background(), opts)
 	if err != nil {
 		return err
 	}
-	rendered, err := dag.RenderGraph(data, opts.Format)
+	rendered, err := guard.RenderGraph(data, opts.Format)
 	if err != nil {
 		return err
 	}

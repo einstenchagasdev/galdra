@@ -1,4 +1,4 @@
-package dag
+package guard
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/gitx"
 )
 
 // GraphOptions configures DAG graph projection.
@@ -52,10 +53,10 @@ func BuildGraph(ctx context.Context, opts GraphOptions) (*GraphData, error) {
 	}
 
 	data := &GraphData{}
-	git := NewGitRunner(repoDir)
+	git := gitx.NewGitRunner(repoDir)
 
 	_, headErr := git.Run(ctx, "rev-parse", "--verify", "HEAD")
-	if IsGitMissing(headErr) {
+	if gitx.IsGitMissing(headErr) {
 		return nil, diag.Runtime("dag graph", diag.ReasonSubstrateMissing, "git executable not found in PATH")
 	}
 
