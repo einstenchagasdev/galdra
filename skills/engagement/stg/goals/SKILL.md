@@ -25,6 +25,7 @@ This skill separates **live state projection** from **generative planning, empir
 - **Plane 1 — Organizational State Radar (`goals.md`):** Projects the live state of $(a, b, c, d)$ anchored on planned `.b` Minors so any human or agent understands *where the system stands, what is blocked, what is in flight, and what comes next* in under 60 seconds.
 - **Space vs. Time Boundary (`Major` vs. `Goals`):** `v<a>/a-stg.md` (**Space**) is the stable constitution of epoch `a` (contracts, global laws, compatibility promises). `goals.md` (**Time**) dynamically sequences priorities across multiple Minors and across Major transitions.
 - **Plane 2 — Delegated Quartet Skills:**
+  - `skills/engagement/stg/legislative/SKILL.md` (`legislative`) — Read-only full-system blueprints, activation triggers, and $\Phi(x)$ dynamic queue re-ordering prior to `HUMAN GO`.
   - `skills/engagement/stg/major/SKILL.md` (`a.`) — Epoch constitutions, `0.x -> 1.0.0` graduation, breaking transitions, and EOL regimes.
   - `skills/engagement/stg/minor/SKILL.md` (`.b`) — Empirical pain anchor, $H_0$/ACH falsification, economic score/appetite, disposable Spikes, and frozen `a.b-stg.md`.
   - `skills/engagement/prx/patch/SKILL.md` (`.c`) — Pre-contract Diagnostic Probe, surgical defect contraction $D(v') \subsetneq D(v)$, and fail-before-fix proofs.
@@ -84,7 +85,7 @@ When starting from an unstructured or private problem backlog (e.g., local untra
 
 1. **Mathematical State Partition ($\tau(\Delta)$):** Classify every raw problem strictly into `.c` (sealed defect contraction $D(v') \subsetneq D(v)$), `.b` (retrocompatible closed/irreducible capability), `.a` (breaking contract or license epoch transition), or `Out-of-Repo` (child projects, external CRMs, legal/personal ledgers).
 2. **OPSEC Air-Gap:** Never copy raw private backlog items, internal secrets, or unapproved roadmaps verbatim into public `stg-prx-graphs/goals.md`; promote only approved objective summaries (`G-01..N`).
-3. **Single Active Minor Selection (`WIP_max = 1`):** Select strictly one active `.b` Minor and hand it off to `skills/engagement/stg/minor/SKILL.md` for pre-code Strategic Refraction.
+3. **Dynamic Priority Queue (`Phi(x)` over FIFO) & Active Selection:** Once items exit raw `P-xx` capture into scheduled `.b`/`.c`/`.d` candidates, NEVER order strictly by chronological arrival time. Rank dependency-unblocked candidates by Smith–Reinertsen Prismatic Leverage (`Phi(x)` via `skills/engagement/stg/legislative/SKILL.md`), preempting only when `Phi(x) > Phi(y) + H_switch`, and hand off the ratified active Minor (`WIP_max = 1`) to `skills/engagement/stg/minor/SKILL.md` for pre-code Strategic Refraction.
 
 ## 5. Canonical Anatomy of `goals.md`
 
@@ -110,7 +111,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-22T06:34:00Z
+updated_at_utc: 2026-12-23T15:40:00Z
 governed_by:
   - "docs/axioms-graph/epistemic-layers.md"
   - "docs/axioms-graph/document-substrate.md"

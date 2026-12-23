@@ -21,8 +21,8 @@ Every atomic commit, Pull Request, and agent handoff summary MUST explicitly rep
 2. **Applied Solution:** Exact mechanism created or modified and which structural or security invariants it preserves.
 3. **Methodology Used & Concrete Grounding (Anti-Decoration Rule):** Cite ONLY methodologies/standards genuinely executed, and explain *how* each methodology shaped the artifact and which anti-pattern or failure mode it concretely blocked (bare acronym lists are a blocking defect in handoffs and reviews).
 4. **Empirical Proof & Verification Locations:** Exact commands run, observed exit codes, test/artifact file paths, cryptographic digests (`sha256_body`, `pack_digest`), or CI run URLs proving effectiveness (`UNCERTIFIED: <reason>` verbatim for any unexecuted remote or scanner check).
-5. **Artifact Delta Inventory:** Explicit accounting of every file created, added, modified, or removed strictly within `write_scope` ($W(s_i)$).
-6. **Next Planned Immediate Action (Canonical Handoff Rule):** Every agent handoff and status output MUST close with at least **1 concrete, planned immediate next action** (specifying the exact next Odometer slice, verification gate, or decision required) so execution continuity never stalls.
+5. **Universal & Cumulative Minimal-Context Tree Blast Radius:** Render every mutated or cited file set across ANY filesystem tree (Git repository, harnesses, VPS configs, or private ledgers) as a minimal-context ASCII tree (`├──`/`└──`) tagged `[A]`/`[M]`/`[D]`; for active Git branches, always report the total cumulative `main..HEAD` tree (placed strictly after prose in voice mode).
+6. **Dual-Track Handoff Continuity (`.d` vs. `.c`):** Every operational handoff MUST close with at least 1 concrete planned next action separated into **(1) `.d` Track (Scheduled / Deterministic)** from the active $\Phi(x)$-ordered queue and **(2) `.c` Track (Proactive / Silicon Awareness)** issuing a decisive, non-neutral recommendation on whether an emergent defect or high-leverage gap justifies preempting the queue (escalating to `skills/engagement/stg/legislative/SKILL.md` if `>= 2` strategic waves compete).
 
 ## 2. Paired Guide + Sensor Enforcement
 
@@ -43,7 +43,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-21T18:39:00Z
-updated_at_utc: 2026-12-22T17:46:00Z
+updated_at_utc: 2026-12-23T15:40:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/spec-graph/distribution-and-ci.md"
