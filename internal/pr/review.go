@@ -53,6 +53,9 @@ type ReviewReport struct {
 
 // Review runs Preview, optional git range-diff, and offline-safe gh pr view inspection.
 func Review(ctx context.Context, opts ReviewOptions) (*ReviewReport, error) {
+	if opts.Layout == "" {
+		opts.Layout = "cards"
+	}
 	prev, err := Preview(ctx, opts.PreviewOptions)
 	if err != nil {
 		return nil, err
@@ -113,7 +116,8 @@ func RenderReview(r *ReviewReport) (string, error) {
 	}
 	var b strings.Builder
 	b.WriteString("# Galdra PR Review Report\n\n")
-	b.WriteString(renderGitHubSummary(r.Preview))
+	useColor := r.Preview.ColorEnabled && r.Preview.Format == "terminal"
+	b.WriteString(renderSummaryWithColor(r.Preview, useColor))
 	b.WriteString("\n#### Remote Review & CI State (`[REMOTE — GitHub]`)\n\n")
 	if r.RemoteAvailable && r.RemotePR != nil {
 		fmt.Fprintf(&b, "- **Remote PR:** #%d %s (`%s`, merge: `%s`, review: `%s`) — %s\n", r.RemotePR.Number, r.RemotePR.Title, r.RemotePR.State, r.RemotePR.MergeState, r.RemotePR.ReviewDecision, r.RemotePR.URL)

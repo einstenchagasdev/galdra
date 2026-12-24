@@ -27,11 +27,16 @@ var sensitivePrefixes = []string{
 
 // PreviewOptions configures a pre-commit (--staged) or range PR preview run.
 type PreviewOptions struct {
-	RepoDir string
-	Staged  bool
-	Base    string
-	Head    string
-	Format  string
+	RepoDir        string
+	Staged         bool
+	Base           string
+	Head           string
+	Format         string
+	Color          string
+	IsTTY          bool
+	Layout         string
+	LeafMode       string
+	LeafLiteralMax int
 }
 
 // SigningReadiness reports local Git identity and signing configuration without
@@ -95,8 +100,12 @@ type PreviewReport struct {
 	SurfaceDelta    SurfaceDelta      `json:"surface_delta"`
 	BlastRadius     BlastRadiusBudget `json:"blast_radius"`
 	ChangedFiles    []ChangedFile     `json:"changed_files,omitempty"`
+	Layout          string            `json:"layout,omitempty"`
 	BlastRadiusTree string            `json:"blast_radius_tree,omitempty"`
+	CompactTree     string            `json:"compact_tree,omitempty"`
+	LeafCards       string            `json:"leaf_cards,omitempty"`
 	MermaidDAG      string            `json:"mermaid_dag,omitempty"`
+	ColorEnabled    bool              `json:"-"`
 }
 
 // ValidateFormat checks whether format is supported by pr preview.
@@ -110,6 +119,19 @@ func ValidateFormat(format string) (string, error) {
 	return "", diag.Contract("pr preview", diag.ReasonInvalidFlag, fmt.Sprintf("unsupported preview format %q (expected terminal or github-summary)", format))
 }
 
+// ValidateLayout checks whether layout is supported (cards or inline).
+func ValidateLayout(layout, fallback string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(layout)) {
+	case "":
+		return fallback, nil
+	case "cards", "inline":
+		return strings.ToLower(strings.TrimSpace(layout)), nil
+	default:
+		return "", diag.Contract("pr", diag.ReasonInvalidFlag, fmt.Sprintf("unsupported layout %q (expected cards or inline)", layout)).
+			WithHint("Pass --layout=cards or --layout=inline.")
+	}
+}
+
 // Preview inspects either the staged index (--staged) or a Git revision range
 // (<base>..<head>) for diff hygiene, DCO/signing provenance, sensitive surface
 // delta, and an optional Mermaid DAG slice.
@@ -117,6 +139,24 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 	format, err := ValidateFormat(opts.Format)
 	if err != nil {
 		return nil, err
+	}
+	colorMode, err := ValidateColorMode(opts.Color)
+	if err != nil {
+		return nil, err
+	}
+	layout, err := ValidateLayout(opts.Layout, "inline")
+	if err != nil {
+		return nil, err
+	}
+	leafMode, err := ValidateLeafMode(opts.LeafMode)
+	if err != nil {
+		return nil, err
+	}
+	literalMax := opts.LeafLiteralMax
+	if literalMax == 0 {
+		literalMax = DefaultLeafLiteralMax
+	} else if literalMax < 0 {
+		return nil, diag.Contract("pr", diag.ReasonInvalidFlag, fmt.Sprintf("invalid --leaf-literal-max %d (must be >= 1)", literalMax))
 	}
 
 	repoDir := opts.RepoDir
@@ -134,10 +174,12 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 	}
 
 	report := &PreviewReport{
-		OK:          true,
-		Mode:        mode,
-		Format:      format,
-		DiffCheckOK: true,
+		OK:           true,
+		Mode:         mode,
+		Format:       format,
+		Layout:       layout,
+		DiffCheckOK:  true,
+		ColorEnabled: format == "terminal" && ResolveColorEnabled(string(colorMode), opts.IsTTY, os.LookupEnv),
 	}
 
 	git := gitx.NewGitRunner(repoDir)
@@ -167,10 +209,14 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		if headErr == nil {
 			baseForStaged = "HEAD"
 		}
-		report.ChangedFiles = enrichChangedFiles(ctx, git, baseForStaged, "INDEX", true, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), "all", DefaultLeafLiteralMax)
+		report.ChangedFiles = enrichChangedFiles(ctx, git, baseForStaged, "INDEX", true, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), leafMode, literalMax)
 		populateIdentityCard(ctx, git, baseForStaged, "INDEX", true, report)
 		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
+		if layout == "cards" {
+			report.CompactTree = BuildCompactIndexedTree(report.ChangedFiles, 52, false)
+			report.LeafCards = RenderAdaptiveLeafCards(report.ChangedFiles, false)
+		}
 		var stagedPaths []string
 		for _, cf := range report.ChangedFiles {
 			stagedPaths = append(stagedPaths, cf.Path)
@@ -216,10 +262,14 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		if nameErr != nil {
 			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --name-status %s: %v", diffSpec, nameErr))
 		}
-		report.ChangedFiles = enrichChangedFiles(ctx, git, compareBase, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), "all", DefaultLeafLiteralMax)
+		report.ChangedFiles = enrichChangedFiles(ctx, git, compareBase, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), leafMode, literalMax)
 		populateIdentityCard(ctx, git, baseRef, headRef, false, report)
 		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
+		if layout == "cards" {
+			report.CompactTree = BuildCompactIndexedTree(report.ChangedFiles, 52, false)
+			report.LeafCards = RenderAdaptiveLeafCards(report.ChangedFiles, false)
+		}
 		var rangePaths []string
 		for _, cf := range report.ChangedFiles {
 			rangePaths = append(rangePaths, cf.Path)
@@ -354,7 +404,15 @@ func renderTerminal(r *PreviewReport) string {
 		}
 	}
 	fmt.Fprintf(&b, "  empirical pr bounds: %s\n", formatBoundsSummary(r.BlastRadius))
-	if r.BlastRadiusTree != "" {
+	if r.Layout == "cards" && len(r.ChangedFiles) > 0 {
+		b.WriteString("  blast-radius tree:\n")
+		for _, line := range strings.Split(strings.TrimRight(BuildCompactIndexedTree(r.ChangedFiles, 52, r.ColorEnabled), "\n"), "\n") {
+			fmt.Fprintf(&b, "    %s\n", line)
+		}
+		if cards := RenderAdaptiveLeafCards(r.ChangedFiles, r.ColorEnabled); cards != "" {
+			b.WriteString("\n" + cards)
+		}
+	} else if r.BlastRadiusTree != "" {
 		b.WriteString("  blast-radius tree:\n")
 		for _, line := range strings.Split(strings.TrimRight(r.BlastRadiusTree, "\n"), "\n") {
 			fmt.Fprintf(&b, "    %s\n", line)
@@ -364,6 +422,10 @@ func renderTerminal(r *PreviewReport) string {
 }
 
 func renderGitHubSummary(r *PreviewReport) string {
+	return renderSummaryWithColor(r, false)
+}
+
+func renderSummaryWithColor(r *PreviewReport, colorEnabled bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "### Galdra PR Preview (`%s`)\n\n", r.Mode)
 	writeIdentityCard(&b, r, true)
@@ -389,7 +451,17 @@ func renderGitHubSummary(r *PreviewReport) string {
 		}
 	}
 	fmt.Fprintf(&b, "- **Empirical PR Bounds:** `%s`\n", formatBoundsSummary(r.BlastRadius))
-	if r.BlastRadiusTree != "" {
+	if r.Layout == "cards" && len(r.ChangedFiles) > 0 {
+		tree := BuildCompactIndexedTree(r.ChangedFiles, 52, colorEnabled)
+		if colorEnabled {
+			b.WriteString("\n#### Annotated Blast-Radius Tree\n\n" + tree)
+		} else {
+			b.WriteString("\n#### Annotated Blast-Radius Tree\n\n```text\n" + tree + "```\n")
+		}
+		if cards := RenderAdaptiveLeafCards(r.ChangedFiles, colorEnabled); cards != "" {
+			b.WriteString("\n#### Semantic Leaf Cards\n\n" + cards)
+		}
+	} else if r.BlastRadiusTree != "" {
 		b.WriteString("\n#### Annotated Blast-Radius Tree\n\n```text\n")
 		b.WriteString(r.BlastRadiusTree)
 		if !strings.HasSuffix(r.BlastRadiusTree, "\n") {
