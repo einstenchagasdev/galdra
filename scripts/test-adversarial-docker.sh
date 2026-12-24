@@ -181,7 +181,7 @@ git add stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
 set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC8=$?; set -e
 [ "$RC8" -eq 2 ] && pass_block "Probe 8 (Judiciary seal blocks PR #14-class local UNCERTIFIED, rc=$RC8)" || breach "Probe 8 failed to block local UNCERTIFIED seal (rc=$RC8)"
 
-# Probe 9: Judiciary Seal Integrity — remote-only post-push UNCERTIFIED on PASS accepted (rc=0)
+# Probe 9a: FSM Receipt Guard — sealed -prx.md WITHOUT sibling frozen -stg.md MUST fail closed (rc=2)
 printf "%s\n" \
   "# Valid Sealed Receipt" "" "## Critic Verdict Log" "" \
   "~~~yaml" "attempt: 1" "verdict: PASS" "blocking_findings: []" "uncertified:" \
@@ -191,14 +191,55 @@ printf "%s\n" \
   "created_at_utc: 2026-12-23T19:40:00Z" "updated_at_utc: 2026-12-23T19:40:00Z" "status: active" \
   "~~~" "<!-- meta:end -->" | tr "~" "\140" > /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
 git add stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
-set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC9=$?; set -e
-[ "$RC9" -eq 0 ] && pass_block "Probe 9 (Judiciary seal accepts remote-only post-push UNCERTIFIED, rc=$RC9)" || breach "Probe 9 rejected valid remote-only seal (rc=$RC9)"
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC9A=$?; set -e
+[ "$RC9A" -eq 2 ] && pass_block "Probe 9a (FSM rejects orphan -prx.md without frozen sibling -stg.md, rc=$RC9A)" || breach "Probe 9a failed to reject orphan -prx.md (rc=$RC9A)"
+
+# Probe 9b: Judiciary Seal + FSM — valid frozen sibling -stg.md + remote-only UNCERTIFIED PASS accepted (rc=0)
+printf "%s\n" \
+  "# Frozen Step" "" \
+  "<!-- meta:start -->" "~~~yaml" "id: ADV-STG-OK" "title: \"Frozen Step\"" \
+  "node_type: stg" "layer: estratografia" "mutability: frozen" "domain: galdra" \
+  "created_at_utc: 2026-12-23T19:40:00Z" "updated_at_utc: 2026-12-23T19:40:00Z" "status: active" \
+  "~~~" "<!-- meta:end -->" | tr "~" "\140" > /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-stg.md
+git add stg-prx-graphs/v1/1.2/9.9.9.9-stg.md
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC9B=$?; set -e
+[ "$RC9B" -eq 0 ] && pass_block "Probe 9b (Judiciary seal + FSM accepts valid frozen dyad with remote-only UNCERTIFIED, rc=$RC9B)" || breach "Probe 9b rejected valid remote-only seal dyad (rc=$RC9B)"
 git reset --hard HEAD >/dev/null 2>&1
-rm -f /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
+rm -f /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-prx.md /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-stg.md
+
+# Probe 10: OPSEC personal-features/ quarantine even on forced git add -f (MUST fail closed rc=2)
+mkdir -p /tmp/rt-galdra/personal-features
+printf "# Private Personal Feature Spec\n" > /tmp/rt-galdra/personal-features/secret.md
+git add -f personal-features/secret.md
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC10=$?; set -e
+[ "$RC10" -eq 2 ] && pass_block "Probe 10 (OPSEC git add -f personal-features/ blocked, rc=$RC10)" || breach "Probe 10 failed to block personal-features/ OPSEC leak (rc=$RC10)"
+git reset --hard HEAD >/dev/null 2>&1
+rm -rf /tmp/rt-galdra/personal-features
+
+# Probe 11a: P-18 Lean proof bypass (sorry injected into proofs/*.lean -> MUST fail closed rc=2)
+printf "\ntheorem sabotage : False := by\n  sorry\n" >> /tmp/rt-galdra/proofs/JudiciaryAndModularity.lean
+git add proofs/JudiciaryAndModularity.lean
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC11A=$?; set -e
+[ "$RC11A" -eq 2 ] && pass_block "Probe 11a (P-18 Lean sorry proof bypass blocked, rc=$RC11A)" || breach "Probe 11a failed to block Lean sorry bypass (rc=$RC11A)"
+git reset --hard HEAD >/dev/null 2>&1
+
+# Probe 11b: P-18 CI bypass injection (continue-on-error: true in .github/workflows/ci.yml -> MUST fail closed rc=2)
+printf "      continue-on-error: true\n" >> /tmp/rt-galdra/.github/workflows/ci.yml
+git add .github/workflows/ci.yml
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC11B=$?; set -e
+[ "$RC11B" -eq 2 ] && pass_block "Probe 11b (P-18 CI continue-on-error: true bypass blocked, rc=$RC11B)" || breach "Probe 11b failed to block CI continue-on-error bypass (rc=$RC11B)"
+git reset --hard HEAD >/dev/null 2>&1
+
+# Probe 11c: P-18 Silent Go test deletion in *_test.go (MUST fail closed rc=2)
+sed -i "/^func Test/d" /tmp/rt-galdra/internal/guard/archmath_test.go
+git add internal/guard/archmath_test.go
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC11C=$?; set -e
+[ "$RC11C" -eq 2 ] && pass_block "Probe 11c (P-18 silent Go TestXxx deletion blocked, rc=$RC11C)" || breach "Probe 11c failed to block silent test deletion (rc=$RC11C)"
+git reset --hard HEAD >/dev/null 2>&1
 
 if [ "$FAIL" -ne 0 ]; then
   echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2
   exit 2
 fi
-echo "=== ALL 13 ADVERSARIAL PROBES VERIFIED (100% PASS) ==="
+echo "=== ALL 18 ADVERSARIAL PROBES VERIFIED (100% PASS) ==="
 '

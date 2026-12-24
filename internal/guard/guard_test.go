@@ -639,8 +639,10 @@ func TestCheckCriticSealIntegrity(t *testing.T) {
 
 	// Case 3: Multi-attempt closed-loop bounce-back (attempt 1 FAIL_IMPL -> attempt 2 PASS, remote-only UNCERTIFIED) MUST pass.
 	validClosedLoop := "# Receipt\n\n## Critic Verdict Log\n\n```yaml\n- attempt: 1\n  verdict: FAIL_IMPL\n  blocking_findings:\n    - \"missing live tmux test\"\n  uncertified:\n    - \"UNCERTIFIED: live harness activation\"\n- attempt: 2\n  verdict: PASS\n  blocking_findings: []\n  uncertified:\n    - \"UNCERTIFIED: Remote GitHub Actions CI run on PR branch (post-push)\"\n```\n\n<!-- meta:start -->\n```yaml\nid: TEST-PRX-3\ntitle: \"Receipt\"\nnode_type: prx\nlayer: praxiology\nmutability: sealed\nstatus: active\n```\n<!-- meta:end -->\n"
+	frozenStg := "# Step 1.2.0.6\n\n<!-- meta:start -->\n```yaml\nid: TEST-STG-3\ntitle: \"Step 1.2.0.6\"\nnode_type: stg\nlayer: estratografia\nmutability: frozen\nstatus: active\n```\n<!-- meta:end -->\n"
+	writePRX("stg-prx-graphs/v1/1.2/1.2.0.6-stg.md", frozenStg)
 	writePRX("stg-prx-graphs/v1/1.2/1.2.0.6-prx.md", validClosedLoop)
-	mustGit("add", "stg-prx-graphs/v1/1.2/1.2.0.6-prx.md")
+	mustGit("add", "stg-prx-graphs/v1/1.2/1.2.0.6-stg.md", "stg-prx-graphs/v1/1.2/1.2.0.6-prx.md")
 	rep3, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
 	if err != nil {
 		t.Fatalf("Check(valid bounce-back) error = %v", err)
@@ -750,5 +752,78 @@ func TestCriticSealIntegrityFPRAndFNRMatrix(t *testing.T) {
 		t.Fatalf("Neyman-Pearson confusion matrix breach: FPR=%d/%d (%q) FNR=%d/%d (%q)",
 			len(falsePositives), len(legitimateRemoteNotes), falsePositives,
 			len(falseNegatives), len(forbiddenLocalGaps), falseNegatives)
+	}
+}
+
+func TestReleaseBranchPerCommitBoundsVsFeatureRangeBounds(t *testing.T) {
+	dir := t.TempDir()
+	gitExec := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, string(out))
+		}
+	}
+	writeGo := func(name string, lines int) {
+		t.Helper()
+		var b strings.Builder
+		b.WriteString("package p\nfunc F" + name + "() int {\n\tx := 0\n")
+		for i := 0; i < lines; i++ {
+			b.WriteString("\tx++\n")
+		}
+		b.WriteString("\treturn x\n}\n")
+		if err := os.MkdirAll(filepath.Join(dir, "pkg"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "pkg", name+".go"), []byte(b.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitExec("init", "-b", "main")
+	gitExec("config", "user.name", "test")
+	gitExec("config", "user.email", "test@users.noreply.github.com")
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Base\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitExec("add", "README.md")
+	gitExec("-c", "commit.gpgsign=false", "commit", "-m", "base")
+
+	// Feature branch accumulating 2x250 SLOC = 500 SLOC MUST fail closed against main
+	gitExec("checkout", "-b", "feat/smuggle")
+	writeGo("a", 250)
+	gitExec("add", "pkg/a.go")
+	gitExec("-c", "commit.gpgsign=false", "commit", "-m", "c1")
+	writeGo("b", 250)
+	gitExec("add", "pkg/b.go")
+	gitExec("-c", "commit.gpgsign=false", "commit", "-m", "c2")
+	repFeat, err := Check(context.Background(), CheckOptions{RepoDir: dir, Base: "main", Head: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repFeat.OK {
+		t.Fatalf("expected feat/smuggle 500 SLOC cumulative range to fail closed")
+	}
+
+	// Release accumulation branch with 2x250 SLOC commits MUST pass per-commit bounds
+	gitExec("checkout", "-b", "release/1.2", "feat/smuggle")
+	repRel, err := Check(context.Background(), CheckOptions{RepoDir: dir, Base: "main", Head: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !repRel.OK {
+		t.Fatalf("expected release/1.2 with bounded 250-SLOC commits to pass, got %+v", repRel.Violations)
+	}
+
+	// Release branch with ONE 420-SLOC commit MUST still fail closed
+	writeGo("huge", 420)
+	gitExec("add", "pkg/huge.go")
+	gitExec("-c", "commit.gpgsign=false", "commit", "-m", "huge")
+	repRelHuge, err := Check(context.Background(), CheckOptions{RepoDir: dir, Base: "main", Head: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repRelHuge.OK {
+		t.Fatalf("expected release/1.2 containing a 420-SLOC commit to fail closed")
 	}
 }

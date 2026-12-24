@@ -2,10 +2,13 @@ package guard
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/brontesiastudio/galdra/internal/diag"
 	"github.com/brontesiastudio/galdra/internal/gitx"
 )
 
@@ -175,4 +178,46 @@ func extractInternalImportPkg(trimmed string) string {
 		return parts[len(parts)-1]
 	}
 	return ""
+}
+
+// isReleaseBranchRef reports whether the inspected head belongs to a release/*
+// accumulation branch where Empirical PR Bounds are enforced per individual commit.
+func isReleaseBranchRef(ctx context.Context, git *gitx.GitRunner, headRef string) bool {
+	if strings.HasPrefix(headRef, "release/") || strings.HasPrefix(os.Getenv("GITHUB_HEAD_REF"), "release/") {
+		return true
+	}
+	if headRef == "" || headRef == "HEAD" {
+		if br, err := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); err == nil {
+			return strings.HasPrefix(strings.TrimSpace(br), "release/")
+		}
+	}
+	return false
+}
+
+func evaluateBoundsViolations(ctx context.Context, git *gitx.GitRunner, label, priorRef, newRef string, diffArgs []string) []Violation {
+	if strings.HasPrefix(label, "range(") && isReleaseBranchRef(ctx, git, newRef) {
+		raw, err := git.Run(ctx, "rev-list", "--no-merges", priorRef+".."+newRef)
+		if err != nil {
+			return nil
+		}
+		var out []Violation
+		for _, sha := range strings.Fields(raw) {
+			if b, bErr := EvaluatePRBounds(ctx, git, sha+"^", sha); bErr == nil && !b.OK {
+				out = append(out, Violation{
+					Rule:    "dag.blast_radius_exceeded",
+					Reason:  diag.ReasonBlastRadiusExceeded,
+					Message: fmt.Sprintf("%s commit %s: empirical PR bounds exceeded (semantic_files=%d/%d, semantic_loc=%d/%d; mechanical=%d)", label, sha[:min(8, len(sha))], b.SemanticCodeFiles, b.MaxSemanticFiles, b.SemanticCodeLOC, b.MaxSemanticLOC, b.MechanicalFiles),
+				})
+			}
+		}
+		return out
+	}
+	if b, bErr := EvaluatePRBounds(ctx, git, diffArgs...); bErr == nil && !b.OK {
+		return []Violation{{
+			Rule:    "dag.blast_radius_exceeded",
+			Reason:  diag.ReasonBlastRadiusExceeded,
+			Message: fmt.Sprintf("%s: empirical PR bounds exceeded (semantic_files=%d/%d, semantic_loc=%d/%d; mechanical=%d)", label, b.SemanticCodeFiles, b.MaxSemanticFiles, b.SemanticCodeLOC, b.MaxSemanticLOC, b.MechanicalFiles),
+		}}
+	}
+	return nil
 }

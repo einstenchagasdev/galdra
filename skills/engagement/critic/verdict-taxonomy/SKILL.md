@@ -43,9 +43,9 @@ Every `a.b.c.d-prx.md` contains an **append-only `## Critic Verdict Log`** writt
   write_scope_check: PASS
   tier1_oracle_exit: 0
   verdict: FAIL_IMPL
-  findings:
+  blocking_findings:
     - "internal/cli/dispatch.go:42 — unknown flag returned exit 1 instead of exit 2 (err_invalid_flag)"
-  residual_risks: []
+  uncertified: []
 - attempt: 2
   critic_level: micro
   evaluated_at_utc: 2026-12-19T03:12:00Z
@@ -54,8 +54,8 @@ Every `a.b.c.d-prx.md` contains an **append-only `## Critic Verdict Log`** writt
   write_scope_check: PASS
   tier1_oracle_exit: 0
   verdict: PASS
-  findings: []
-  residual_risks:
+  blocking_findings: []
+  uncertified:
     - "Remote SLSA attestation workflow remains UNCERTIFIED: remote_ci_pending until public v1.0.0"
 ```
 ````

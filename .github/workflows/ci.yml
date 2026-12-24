@@ -127,7 +127,7 @@ jobs:
             CHANGED_FILES="$(git ls-files)"
           fi
 
-          SENSITIVE_RE='^(\.github/workflows/|\.githooks/|scripts/|SECURITY\.md$|skills/engagement/sec/|docs/sec-graph/|docs/adr-graph/|cmd/|internal/diag/)'
+          SENSITIVE_RE='^(\.github/workflows/|\.githooks/|scripts/|SECURITY\.md$|skills/engagement/sec/|docs/sec-graph/|docs/adr-graph/|cmd/|internal/diag/|internal/guard/|proofs/)'
           SENSITIVE_FILES="$(printf '%s\n' "${CHANGED_FILES}" | grep -E "${SENSITIVE_RE}" || true)"
 
           {

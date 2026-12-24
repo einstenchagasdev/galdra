@@ -103,6 +103,14 @@ func TestFrozenReasonCatalog(t *testing.T) {
 		ReasonAirgapViolation,
 		ReasonConstitutionDup,
 		ReasonBackmatterInvalid,
+		ReasonBlastRadiusExceeded,
+		ReasonOPSECLeak,
+		ReasonCriticSealInvalid,
+		ReasonArchCycle,
+		ReasonAntiDilution,
+		ReasonFSMTransitionInvalid,
+		ReasonPathEscape,
+		ReasonPhaseAlreadyExists,
 	}
 	for _, r := range valid {
 		if !IsValidReason(r) {
@@ -114,5 +122,42 @@ func TestFrozenReasonCatalog(t *testing.T) {
 		if IsValidReason(r) {
 			t.Errorf("IsValidReason(%q) = true, want false", r)
 		}
+	}
+}
+
+func TestWithHintOmitEmptyAndPreservation(t *testing.T) {
+	var nilErr *Error
+	if nilErr.WithHint("noop") != nil {
+		t.Fatal("nil.WithHint must return nil")
+	}
+	base := Contract("cli", ReasonInvalidFlag, "unknown flag: --x")
+	rawBase, err := base.MarshalJSONLine()
+	if err != nil {
+		t.Fatalf("MarshalJSONLine(base): %v", err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(rawBase), &m); err != nil {
+		t.Fatalf("unmarshal base: %v", err)
+	}
+	if _, exists := m["hint"]; exists {
+		t.Fatalf("expected empty hint to be omitted, got %+v", m)
+	}
+	hinted := base.WithHint("Run 'galdra --help'.")
+	if base.Hint != "" || hinted.Hint != "Run 'galdra --help'." {
+		t.Fatalf("WithHint mutated base or failed: base=%q hinted=%q", base.Hint, hinted.Hint)
+	}
+	rawHint, err := hinted.MarshalJSONLine()
+	if err != nil {
+		t.Fatalf("MarshalJSONLine(hinted): %v", err)
+	}
+	var mh map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(rawHint), &mh); err != nil {
+		t.Fatalf("unmarshal hinted: %v", err)
+	}
+	if mh["hint"] != "Run 'galdra --help'." {
+		t.Fatalf("unexpected hint field: %+v", mh)
+	}
+	if extracted := FromError("cli", fmt.Errorf("wrap: %w", hinted)); extracted.Hint != hinted.Hint {
+		t.Fatalf("FromError lost hint: got %q, want %q", extracted.Hint, hinted.Hint)
 	}
 }

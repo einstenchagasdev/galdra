@@ -87,4 +87,52 @@ theorem propagation_cost_bounds (n k : Nat) (hn : n ≥ 1) (hk : k ≤ n * (n - 
 #print axioms martin_instability_bounds
 #print axioms propagation_cost_bounds
 
+
+/-- 4-part SemVer odometer coordinate (a, b, c, d). -/
+structure SemVer4 where
+  a : Nat
+  b : Nat
+  c : Nat
+  d : Nat
+  deriving Repr, DecidableEq
+
+/-- Step .d transition: (a, b, c, d) -> (a, b, c, d + 1). -/
+def stepD (v : SemVer4) : SemVer4 :=
+  { v with d := v.d + 1 }
+
+/-- Seal transition: (a, b, c, d) -> (a, b, c, 0) when d > 0. -/
+def sealD (v : SemVer4) : SemVer4 :=
+  { v with d := 0 }
+
+/-- Theorem 6 (Odometer .d Step Preservation):
+    A .d step strictly preserves (a, b, c) and increments d by 1. -/
+theorem odometer_step_d_preserves_abc (v : SemVer4) :
+    (stepD v).a = v.a ∧ (stepD v).b = v.b ∧ (stepD v).c = v.c ∧ (stepD v).d = v.d + 1 := by
+  simp [stepD]
+
+/-- Theorem 7 (Odometer Seal Resets .d):
+    Sealing an active .d coordinate (d > 0) strictly maps d to 0 while preserving (a, b, c). -/
+theorem odometer_seal_resets_d (v : SemVer4) (_h : v.d > 0) :
+    (sealD v).a = v.a ∧ (sealD v).b = v.b ∧ (sealD v).c = v.c ∧ (sealD v).d = 0 := by
+  simp [sealD]
+
+/-- Hysteresis preemption predicate over scaled integer Phi scores (phiX > phiY + h). -/
+def shouldPreempt (phiX phiY h : Nat) : Prop :=
+  phiX > phiY + h
+
+/-- Theorem 8 (Smith-Reinertsen Phi Hysteresis Irreflexivity & Asymmetry):
+    With positive switching hysteresis h > 0, preemption is strictly irreflexive
+    and asymmetric, eliminating queue oscillation / thrashing. -/
+theorem phi_hysteresis_irreflexive_and_asymmetric (x y h : Nat) (hh : h > 0) :
+    ¬ shouldPreempt x x h ∧ (shouldPreempt x y h → ¬ shouldPreempt y x h) := by
+  unfold shouldPreempt
+  constructor
+  · omega
+  · intro hxy hyx
+    omega
+
+#print axioms odometer_step_d_preserves_abc
+#print axioms odometer_seal_resets_d
+#print axioms phi_hysteresis_irreflexive_and_asymmetric
+
 end Galdra.Core

@@ -211,8 +211,8 @@ do_install_or_upgrade() {
   cp -a "${REPO_ROOT}/skills/." "${TMP_SKILLS}/"
   if [[ -e "${SHARE_DIR}/skills" || -L "${SHARE_DIR}/skills" ]]; then
     local old_skills
-    old_skills="$(mktemp -u "${SHARE_DIR}/.skills.old.XXXXXX")"
-    mv "${SHARE_DIR}/skills" "${old_skills}"
+    old_skills="$(mktemp -d "${SHARE_DIR}/.skills.old.XXXXXX")"
+    mv "${SHARE_DIR}/skills" "${old_skills}/skills"
     mv "${TMP_SKILLS}" "${SHARE_DIR}/skills"
     rm -rf "${old_skills}"
   else

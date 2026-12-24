@@ -20,6 +20,8 @@ Before planning, editing, or auditing any artifact in this repository, read the 
 - **Zero External Go Dependencies & Pure Entrypoint:** Never add third-party `require` directives to `go.mod`, never call `os.Exit` outside `cmd/galdra/`, and never embed or parse `constitution/` Markdown files inside Go packages.
 - **Fail-Closed `0 / 1 / 2` Diagnostics:** Return `exit 0` on success, `exit 1` on unexpected runtime/OS failures (`KindRuntime`), and `exit 2` on deterministic contract/policy violations (`KindContract`), keeping `stdout` and `stderr` JSON pure (`spec/cli-and-errors.md`).
 - **DAG Immutability & Separation of Powers:** Never silently edit `mutability: frozen` or `mutability: sealed` documents, never expand your declared `write_scope`, and never self-certify non-trivial changes without running mechanical verification (`make verify` / `scripts/check-invariants.sh`) and independent read-only review (`constitution/axioms/separation-of-powers.md`).
+- **Zero Local Harness Engineering (Branch-Only Galdra Development):** Never mutate installed local harness plugin files (`~/.gemini/config/plugins/galdra/`, `~/.agy-profiles/*`) directly. Author 100% of Galdra changes strictly on Git branches in `~/galdra` (`docs/adr-graph/branch-only-engineering-and-personal-features-isolation.md`).
+- **`personal-features/` OPSEC Quarantine & Anti-Dilution (`P-18`):** Keep personal or machine-local experiments strictly inside git-ignored `personal-features/`. Never track, force-add, or dilute proofs/CI/tests (enforced fail-closed with `exit 2`, `err_opsec_leak` / `err_anti_dilution`).
 
 ## 3. Verification Before Completion
 

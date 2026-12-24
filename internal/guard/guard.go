@@ -130,13 +130,8 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 		}
 		entries := parseNameStatusZ(out)
 		if label != "working-tree" {
-			if b, bErr := EvaluatePRBounds(ctx, git, diffArgs...); bErr == nil && !b.OK {
-				report.Violations = append(report.Violations, Violation{
-					Rule:    "dag.blast_radius_exceeded",
-					Reason:  diag.ReasonBlastRadiusExceeded,
-					Message: fmt.Sprintf("%s: empirical PR bounds exceeded (semantic_files=%d/%d, semantic_loc=%d/%d; mechanical=%d)", label, b.SemanticCodeFiles, b.MaxSemanticFiles, b.SemanticCodeLOC, b.MaxSemanticLOC, b.MechanicalFiles),
-				})
-			}
+			report.Violations = append(report.Violations, evaluateBoundsViolations(ctx, git, label, priorRef, newRef, diffArgs)...)
+			report.Violations = append(report.Violations, checkAntiDilution(ctx, git, label, entries, diffArgs)...)
 		}
 		for _, entry := range entries {
 			if label != "working-tree" && !strings.HasPrefix(entry.Status, "D") && isOPSECPrivatePath(entry.NewPath) {
@@ -148,8 +143,11 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 				})
 			}
 			if label != "working-tree" && !strings.HasPrefix(entry.Status, "D") && strings.HasSuffix(entry.NewPath, "-prx.md") {
-				if newBlob, readErr := readTargetContent(ctx, git, repoDir, newRef, entry.NewPath); readErr == nil && Mutability(newBlob) == "sealed" {
-					report.Violations = append(report.Violations, checkCriticSealIntegrity(label, entry.NewPath, newBlob)...)
+				if newBlob, readErr := readTargetContent(ctx, git, repoDir, newRef, entry.NewPath); readErr == nil {
+					report.Violations = append(report.Violations, checkStgPrxFSM(ctx, git, repoDir, newRef, label, entry.NewPath, newBlob)...)
+					if Mutability(newBlob) == "sealed" {
+						report.Violations = append(report.Violations, checkCriticSealIntegrity(label, entry.NewPath, newBlob)...)
+					}
 				}
 			}
 			if strings.HasPrefix(entry.Status, "A") {
@@ -423,6 +421,10 @@ func scanFourPartSemVer(repoDir string, report *CheckReport) {
 }
 
 func isOPSECPrivatePath(relPath string) bool {
-	base := strings.ToLower(filepath.Base(relPath))
+	p := strings.ToLower(filepath.ToSlash(strings.TrimPrefix(relPath, "./")))
+	if p == "personal-features" || strings.HasPrefix(p, "personal-features/") || strings.Contains(p, "/personal-features/") {
+		return true
+	}
+	base := filepath.Base(p)
 	return base == "pendences.md" || strings.HasSuffix(base, ".local.md") || strings.HasSuffix(base, ".private.md")
 }
