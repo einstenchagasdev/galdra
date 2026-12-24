@@ -1,4 +1,4 @@
-// Semantic leaf diffing for Go AST declarations and Markdown sections.
+// Semantic leaf diffing for Go AST declarations, Markdown sections, and fallback text hunks.
 package pr
 
 import (
@@ -13,19 +13,42 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/brontesiastudio/galdra/internal/diag"
 	"github.com/brontesiastudio/galdra/internal/gitx"
 )
 
-// SemanticLeaf describes a single changed Go declaration or Markdown section.
+// DefaultLeafLiteralMax is the changed-line ceiling for verbatim literal leaf diffs.
+const DefaultLeafLiteralMax = 5
+
+// SemanticLeaf describes a single changed Go declaration, Markdown section, or fallback hunk.
 type SemanticLeaf struct {
-	Kind         string `json:"kind"`
-	Name         string `json:"name"`
-	Status       string `json:"status"`
-	AddedChars   int    `json:"added_chars"`
-	RemovedChars int    `json:"removed_chars"`
+	Kind         string   `json:"kind"`
+	Name         string   `json:"name"`
+	Status       string   `json:"status"`
+	AddedChars   int      `json:"added_chars"`
+	RemovedChars int      `json:"removed_chars"`
+	AddedLines   int      `json:"added_lines"`
+	RemovedLines int      `json:"removed_lines"`
+	ChangedLines int      `json:"changed_lines"`
+	RenderMode   string   `json:"render_mode,omitempty"`
+	LiteralDiff  []string `json:"literal_diff,omitempty"`
+	SummaryHint  string   `json:"summary_hint,omitempty"`
 }
 
-func enrichChangedFiles(ctx context.Context, git *gitx.GitRunner, baseRef, headRef string, staged bool, files []ChangedFile) []ChangedFile {
+// ValidateLeafMode checks whether leafMode is supported (all or code-and-modified).
+func ValidateLeafMode(mode string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "", "all":
+		return "all", nil
+	case "code-and-modified":
+		return "code-and-modified", nil
+	default:
+		return "", diag.Contract("pr", diag.ReasonInvalidFlag, fmt.Sprintf("unsupported leaf-mode %q (expected all or code-and-modified)", mode)).
+			WithHint("Pass --leaf-mode=all or --leaf-mode=code-and-modified.")
+	}
+}
+
+func enrichChangedFiles(ctx context.Context, git *gitx.GitRunner, baseRef, headRef string, staged bool, files []ChangedFile, leafMode string, literalMax int) []ChangedFile {
 	for i := range files {
 		cf := &files[i]
 		basePath, ref := cf.Path, headRef+":"+cf.Path
@@ -43,38 +66,95 @@ func enrichChangedFiles(ctx context.Context, git *gitx.GitRunner, baseRef, headR
 			headSrc, _ = git.Run(ctx, "show", ref)
 		}
 		cf.AddedChars, cf.RemovedChars = charDelta(baseSrc, headSrc)
-		cf.Leaves = DiffSemanticLeaves(cf.Path, baseSrc, headSrc)
+		if shouldExtractLeaves(cf.Path, cf.Status, leafMode) {
+			cf.Leaves = DiffSemanticLeavesWithOptions(cf.Path, baseSrc, headSrc, literalMax)
+		}
 	}
 	return files
 }
 
-// DiffSemanticLeaves extracts deterministic semantic leaves for .go and .md files.
+func shouldExtractLeaves(path, status, leafMode string) bool {
+	if leafMode != "code-and-modified" || ClassifyArtifactKind(path) != ArtifactDoc {
+		return true
+	}
+	return status != "A" && status != "D"
+}
+
+// DiffSemanticLeaves extracts deterministic semantic leaves using DefaultLeafLiteralMax.
 func DiffSemanticLeaves(path, baseSrc, headSrc string) []SemanticLeaf {
-	var oldMap, newMap map[string]string
+	return DiffSemanticLeavesWithOptions(path, baseSrc, headSrc, DefaultLeafLiteralMax)
+}
+
+// DiffSemanticLeavesWithOptions extracts semantic leaves for .go, .md, and fallback text files.
+type leafBody struct {
+	canon  string
+	pretty string
+}
+
+func wrapPlainLeaves(m map[string]string) map[string]leafBody {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]leafBody, len(m))
+	for k, v := range m {
+		out[k] = leafBody{canon: v, pretty: v}
+	}
+	return out
+}
+
+func DiffSemanticLeavesWithOptions(path, baseSrc, headSrc string, literalMax int) []SemanticLeaf {
+	if literalMax <= 0 {
+		literalMax = DefaultLeafLiteralMax
+	}
+	var oldMap, newMap map[string]leafBody
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".go":
 		oldMap, newMap = extractGoLeaves(baseSrc), extractGoLeaves(headSrc)
 	case ".md":
-		oldMap, newMap = extractMarkdownLeaves(baseSrc), extractMarkdownLeaves(headSrc)
+		oldMap, newMap = wrapPlainLeaves(extractMarkdownLeaves(baseSrc)), wrapPlainLeaves(extractMarkdownLeaves(headSrc))
 	default:
-		return nil
+		oldMap, newMap = wrapPlainLeaves(extractFallbackHunk(path, baseSrc)), wrapPlainLeaves(extractFallbackHunk(path, headSrc))
 	}
 	var leaves []SemanticLeaf
-	emit := func(k, st, o, n string) {
+	emit := func(k, st string, o, n leafBody) {
 		kind, name, _ := strings.Cut(k, "\x00")
-		add, rem := charDelta(o, n)
-		leaves = append(leaves, SemanticLeaf{Kind: kind, Name: name, Status: st, AddedChars: add, RemovedChars: rem})
+		addC, remC := charDelta(o.canon, n.canon)
+		addL, remL, entries := computeLineDiff(o.pretty, n.pretty)
+		changedL := addL + remL
+		lf := SemanticLeaf{
+			Kind: kind, Name: name, Status: st,
+			AddedChars: addC, RemovedChars: remC,
+			AddedLines: addL, RemovedLines: remL, ChangedLines: changedL,
+		}
+		maxLine := 0
+		for _, e := range entries {
+			if len(e.text) > maxLine {
+				maxLine = len(e.text)
+			}
+		}
+		if changedL <= literalMax && len(entries) > 0 && maxLine <= 240 {
+			lf.RenderMode = "literal"
+			lf.LiteralDiff = dedentDiffLines(entries)
+		} else {
+			lf.RenderMode = "synthesize"
+			body := n.pretty
+			if body == "" {
+				body = o.pretty
+			}
+			lf.SummaryHint = extractSummaryHint(kind, name, body)
+		}
+		leaves = append(leaves, lf)
 	}
 	for k, n := range newMap {
 		if o, ok := oldMap[k]; !ok {
-			emit(k, "+", "", n)
-		} else if o != n {
+			emit(k, "+", leafBody{}, n)
+		} else if o.canon != n.canon {
 			emit(k, "~", o, n)
 		}
 	}
 	for k, o := range oldMap {
 		if _, ok := newMap[k]; !ok {
-			emit(k, "-", o, "")
+			emit(k, "-", o, leafBody{})
 		}
 	}
 	sort.Slice(leaves, func(i, j int) bool {
@@ -83,23 +163,42 @@ func DiffSemanticLeaves(path, baseSrc, headSrc string) []SemanticLeaf {
 	return leaves
 }
 
-func extractGoLeaves(src string) map[string]string {
+func extractFallbackHunk(path, src string) map[string]string {
+	if strings.ContainsRune(src, '\x00') {
+		return nil
+	}
+	norm := normalizeLines(src)
+	if norm == "" {
+		return nil
+	}
+	name := filepath.Base(filepath.FromSlash(path))
+	if name == "" || name == "." {
+		name = "hunk"
+	}
+	return map[string]string{"hunk\x00" + name: norm}
+}
+
+func extractGoLeaves(src string) map[string]leafBody {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "", src, 0)
 	if err != nil {
 		return nil
 	}
-	out := make(map[string]string)
+	out := make(map[string]leafBody)
 	put := func(kind, name string, node any) {
-		var buf bytes.Buffer
-		if format.Node(&buf, token.NewFileSet(), node) != nil {
+		var cbuf, pbuf bytes.Buffer
+		if format.Node(&cbuf, token.NewFileSet(), node) != nil {
 			return
 		}
+		pretty := normalizeLines(cbuf.String())
+		if format.Node(&pbuf, fset, node) == nil {
+			pretty = normalizeLines(pbuf.String())
+		}
 		key := kind + "\x00" + name
-		for idx := 2; out[key] != ""; idx++ {
+		for idx := 2; out[key].canon != ""; idx++ {
 			key = fmt.Sprintf("%s\x00%s#%d", kind, name, idx)
 		}
-		out[key] = normalizeLines(buf.String())
+		out[key] = leafBody{canon: normalizeLines(cbuf.String()), pretty: pretty}
 	}
 	for _, decl := range file.Decls {
 		switch d := decl.(type) {
@@ -172,6 +271,102 @@ func normalizeLines(s string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+type diffLine struct {
+	sign byte
+	text string
+}
+
+func splitRawLines(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, "\n")
+}
+
+func computeLineDiff(oldText, newText string) (added, removed int, entries []diffLine) {
+	ol, nl := splitRawLines(oldText), splitRawLines(newText)
+	for len(ol) > 0 && len(nl) > 0 && ol[0] == nl[0] {
+		ol, nl = ol[1:], nl[1:]
+	}
+	for len(ol) > 0 && len(nl) > 0 && ol[len(ol)-1] == nl[len(nl)-1] {
+		ol, nl = ol[:len(ol)-1], nl[:len(nl)-1]
+	}
+	m, n := len(ol), len(nl)
+	if m*n > 4096 {
+		return n, m, nil
+	}
+	stride := n + 1
+	dp := make([]int, (m+1)*stride)
+	for i := m - 1; i >= 0; i-- {
+		for j := n - 1; j >= 0; j-- {
+			if ol[i] == nl[j] {
+				dp[i*stride+j] = dp[(i+1)*stride+j+1] + 1
+			} else if dp[(i+1)*stride+j] >= dp[i*stride+j+1] {
+				dp[i*stride+j] = dp[(i+1)*stride+j]
+			} else {
+				dp[i*stride+j] = dp[i*stride+j+1]
+			}
+		}
+	}
+	i, j := 0, 0
+	for i < m && j < n {
+		if ol[i] == nl[j] {
+			i++
+			j++
+		} else if dp[(i+1)*stride+j] >= dp[i*stride+j+1] {
+			entries, removed, i = append(entries, diffLine{'-', ol[i]}), removed+1, i+1
+		} else {
+			entries, added, j = append(entries, diffLine{'+', nl[j]}), added+1, j+1
+		}
+	}
+	for ; i < m; i++ {
+		entries, removed = append(entries, diffLine{'-', ol[i]}), removed+1
+	}
+	for ; j < n; j++ {
+		entries, added = append(entries, diffLine{'+', nl[j]}), added+1
+	}
+	return added, removed, entries
+}
+
+func dedentDiffLines(entries []diffLine) []string {
+	if len(entries) == 0 {
+		return nil
+	}
+	leadingWS := func(s string) string {
+		i := 0
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+		return s[:i]
+	}
+	prefix := leadingWS(entries[0].text)
+	for _, e := range entries[1:] {
+		ws := leadingWS(e.text)
+		k := 0
+		for k < len(prefix) && k < len(ws) && prefix[k] == ws[k] {
+			k++
+		}
+		prefix = prefix[:k]
+		if prefix == "" {
+			break
+		}
+	}
+	out := make([]string, len(entries))
+	for i, e := range entries {
+		out[i] = fmt.Sprintf("%c %s", e.sign, strings.TrimPrefix(e.text, prefix))
+	}
+	return out
+}
+
+func extractSummaryHint(kind, name, body string) string {
+	for _, line := range splitRawLines(body) {
+		if t := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(line), "{")); t != "" {
+			return truncateComment(t)
+		}
+	}
+	return kind + " " + name
 }
 
 func charDelta(a, b string) (added, removed int) {
