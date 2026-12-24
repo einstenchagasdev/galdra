@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/brontesiastudio/galdra/internal/diag"
@@ -66,6 +67,15 @@ type BlastRadiusBudget = guard.PRBoundsReport
 type PreviewReport struct {
 	OK              bool              `json:"ok"`
 	Mode            string            `json:"mode"`
+	Branch          string            `json:"branch,omitempty"`
+	BaseRef         string            `json:"base_ref,omitempty"`
+	HeadRef         string            `json:"head_ref,omitempty"`
+	MergeBase       string            `json:"merge_base,omitempty"`
+	Ahead           int               `json:"ahead,omitempty"`
+	Behind          int               `json:"behind,omitempty"`
+	ProblemSummary  string            `json:"problem_summary,omitempty"`
+	SolutionSummary string            `json:"solution_summary,omitempty"`
+	DirStat         []string          `json:"dir_stat,omitempty"`
 	Format          string            `json:"format"`
 	DiffCheckOK     bool              `json:"diff_check_ok"`
 	DiffCheckIssues []string          `json:"diff_check_issues,omitempty"`
@@ -140,11 +150,16 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 
 		// 2. Changed files for Surface Delta and Annotated Blast-Radius Tree.
-		statusOut, nameErr := git.Run(ctx, "diff", "--cached", "--name-status", "-z")
+		statusOut, nameErr := git.Run(ctx, "diff", "--cached", "-M", "--name-status", "-z")
 		if nameErr != nil {
 			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --cached --name-status: %v", nameErr))
 		}
-		report.ChangedFiles = annotateChangedFiles(repoDir, parseNameStatusZ(statusOut))
+		baseForStaged := ""
+		if headErr == nil {
+			baseForStaged = "HEAD"
+		}
+		report.ChangedFiles = enrichChangedFiles(ctx, git, baseForStaged, "INDEX", true, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)))
+		populateIdentityCard(ctx, git, baseForStaged, "INDEX", true, report)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
 		var stagedPaths []string
 		for _, cf := range report.ChangedFiles {
@@ -180,11 +195,12 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 
 		// 2. Changed files for Surface Delta and Annotated Blast-Radius Tree.
-		statusOut, nameErr := git.Run(ctx, "diff", "--name-status", "-z", rangeSpec)
+		statusOut, nameErr := git.Run(ctx, "diff", "-M", "--name-status", "-z", rangeSpec)
 		if nameErr != nil {
 			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --name-status %s: %v", rangeSpec, nameErr))
 		}
-		report.ChangedFiles = annotateChangedFiles(repoDir, parseNameStatusZ(statusOut))
+		report.ChangedFiles = enrichChangedFiles(ctx, git, baseRef, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)))
+		populateIdentityCard(ctx, git, baseRef, headRef, false, report)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
 		var rangePaths []string
 		for _, cf := range report.ChangedFiles {
@@ -279,6 +295,7 @@ func Render(report *PreviewReport) (string, error) {
 func renderTerminal(r *PreviewReport) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Galdra PR Preview (%s)\n", r.Mode)
+	writeIdentityCard(&b, r, false)
 	if r.DiffCheckOK {
 		b.WriteString("  diff --check: PASS\n")
 	} else {
@@ -323,6 +340,7 @@ func renderTerminal(r *PreviewReport) string {
 func renderGitHubSummary(r *PreviewReport) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "### Galdra PR Preview (`%s`)\n\n", r.Mode)
+	writeIdentityCard(&b, r, true)
 	if r.DiffCheckOK {
 		b.WriteString("- **Diff Hygiene (`git diff --check`):** PASS\n")
 	} else {
@@ -460,4 +478,72 @@ func formatBoundsSummary(b guard.PRBoundsReport) string {
 		b.SemanticCodeFiles, b.MaxSemanticFiles,
 		b.SemanticCodeLOC, b.MaxSemanticLOC,
 		b.MechanicalFiles, b.DocsFiles, b.FormalProofFiles, b.TestFiles, exc, status)
+}
+
+func populateIdentityCard(ctx context.Context, git *gitx.GitRunner, baseRef, headRef string, staged bool, r *PreviewReport) {
+	r.BaseRef, r.HeadRef = baseRef, headRef
+	if br, err := git.Run(ctx, "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
+		r.Branch = strings.TrimSpace(br)
+	}
+	if baseRef != "" && headRef != "" && !staged {
+		if mb, err := git.Run(ctx, "merge-base", baseRef, headRef); err == nil {
+			mb = strings.TrimSpace(mb)
+			if len(mb) > 12 {
+				mb = mb[:12]
+			}
+			r.MergeBase = mb
+		}
+		if lr, err := git.Run(ctx, "rev-list", "--left-right", "--count", baseRef+"..."+headRef); err == nil {
+			if f := strings.Fields(lr); len(f) == 2 {
+				r.Behind, _ = strconv.Atoi(f[0])
+				r.Ahead, _ = strconv.Atoi(f[1])
+			}
+		}
+	}
+	logArgs, dsArgs := []string{"log", "-n", "1", "--format=%B"}, []string{"diff", "--cached", "--dirstat=files,cumulative"}
+	if !staged {
+		spec := baseRef + ".." + headRef
+		logArgs, dsArgs = []string{"log", "--format=%B", spec}, []string{"diff", "--dirstat=files,cumulative", spec}
+	}
+	if bodies, err := git.Run(ctx, logArgs...); err == nil {
+		lines := splitNonEmptyLines(bodies)
+		for i, line := range lines {
+			low := strings.ToLower(line)
+			if r.ProblemSummary == "" && strings.HasPrefix(low, "problem:") {
+				v := strings.TrimSpace(line[len("problem:"):])
+				if v == "" && i+1 < len(lines) {
+					v = lines[i+1]
+				}
+				r.ProblemSummary = v
+			} else if r.SolutionSummary == "" && strings.HasPrefix(low, "applied solution:") {
+				v := strings.TrimSpace(line[len("applied solution:"):])
+				if v == "" && i+1 < len(lines) {
+					v = lines[i+1]
+				}
+				r.SolutionSummary = v
+			}
+		}
+	}
+	if ds, err := git.Run(ctx, dsArgs...); err == nil {
+		r.DirStat = splitNonEmptyLines(ds)
+	}
+}
+
+func writeIdentityCard(b *strings.Builder, r *PreviewReport, md bool) {
+	if r.Branch != "" || r.BaseRef != "" {
+		if md {
+			fmt.Fprintf(b, "- **Branch / Range:** `%s` (`%s..%s`, merge-base `%s`, ahead %d / behind %d)\n", r.Branch, r.BaseRef, r.HeadRef, r.MergeBase, r.Ahead, r.Behind)
+		} else {
+			fmt.Fprintf(b, "  branch: %s (%s..%s, merge-base=%s, +%d/-%d)\n", r.Branch, r.BaseRef, r.HeadRef, r.MergeBase, r.Ahead, r.Behind)
+		}
+	}
+	for _, kv := range [][2]string{{"Problem", r.ProblemSummary}, {"Applied Solution", r.SolutionSummary}, {"DirStat", strings.Join(r.DirStat, "; ")}} {
+		if kv[1] != "" {
+			if md {
+				fmt.Fprintf(b, "- **%s:** %s\n", kv[0], kv[1])
+			} else {
+				fmt.Fprintf(b, "  %s: %s\n", strings.ToLower(kv[0]), kv[1])
+			}
+		}
+	}
 }

@@ -13,9 +13,13 @@ import (
 // ChangedFile records a repository-relative path, its Git change status (A, M, D, R, C, T),
 // and a concise single-line purpose comment extracted deterministically from the file header.
 type ChangedFile struct {
-	Path    string `json:"path"`
-	Status  string `json:"status"`
-	Comment string `json:"comment,omitempty"`
+	Path         string         `json:"path"`
+	Status       string         `json:"status"`
+	Comment      string         `json:"comment,omitempty"`
+	OldPath      string         `json:"old_path,omitempty"`
+	AddedChars   int            `json:"added_chars,omitempty"`
+	RemovedChars int            `json:"removed_chars,omitempty"`
+	Leaves       []SemanticLeaf `json:"leaves,omitempty"`
 }
 
 // parseNameStatusZ parses NUL-delimited output from `git diff --name-status -z`.
@@ -34,7 +38,7 @@ func parseNameStatusZ(raw string) []ChangedFile {
 		code := tok[:1]
 		if code == "R" || code == "C" {
 			if i+2 < len(tokens) {
-				out = append(out, ChangedFile{Path: tokens[i+2], Status: code})
+				out = append(out, ChangedFile{Path: tokens[i+2], OldPath: tokens[i+1], Status: code})
 				i += 3
 				continue
 			}
@@ -122,6 +126,9 @@ type treeNode struct {
 	name     string
 	status   string
 	comment  string
+	addC     int
+	remC     int
+	leaves   []SemanticLeaf
 	isFile   bool
 	children map[string]*treeNode
 }
@@ -150,6 +157,7 @@ func BuildBlastRadiusTree(files []ChangedFile) string {
 				child.isFile = true
 				child.status = f.Status
 				child.comment = f.Comment
+				child.addC, child.remC, child.leaves = f.AddedChars, f.RemovedChars, f.Leaves
 			}
 			cur = child
 		}
@@ -190,14 +198,28 @@ func renderTreeChildren(b *strings.Builder, node *treeNode, prefix string) {
 			fmt.Fprintf(b, "%s%s%s/\n", prefix, connector, child.name)
 			renderTreeChildren(b, child, nextPrefix)
 		} else {
-			badge := child.status
+			badge, delta := child.status, ""
 			if badge == "" {
 				badge = "M"
 			}
+			if child.addC > 0 || child.remC > 0 {
+				delta = fmt.Sprintf(" (+%dc / -%dc)", child.addC, child.remC)
+			}
 			if child.comment != "" {
-				fmt.Fprintf(b, "%s%s%s [%s]  # %s\n", prefix, connector, child.name, badge, child.comment)
+				fmt.Fprintf(b, "%s%s%s [%s]%s  # %s\n", prefix, connector, child.name, badge, delta, child.comment)
 			} else {
-				fmt.Fprintf(b, "%s%s%s [%s]\n", prefix, connector, child.name, badge)
+				fmt.Fprintf(b, "%s%s%s [%s]%s\n", prefix, connector, child.name, badge, delta)
+			}
+			for li, lf := range child.leaves {
+				lConn := "├── "
+				if li == len(child.leaves)-1 {
+					lConn = "└── "
+				}
+				label := lf.Kind + " " + lf.Name
+				if lf.Kind == "meta" {
+					label = "meta"
+				}
+				fmt.Fprintf(b, "%s%s%s %s (+%dc / -%dc)\n", nextPrefix, lConn, lf.Status, label, lf.AddedChars, lf.RemovedChars)
 			}
 		}
 	}
