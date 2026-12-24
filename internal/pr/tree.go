@@ -315,7 +315,11 @@ func RenderAdaptiveLeafCards(files []ChangedFile, colorEnabled bool) string {
 			}
 			lSt := colorize(colorEnabled, statusColor(lf.Status), lf.Status)
 			if lf.RenderMode == "synthesize" {
-				marker := colorize(colorEnabled, ansiYellow, "[SYNTHESIS REQUIRED: >5L]")
+				reason := ">5L"
+				if lf.ChangedLines <= DefaultLeafLiteralMax {
+					reason = ">240c"
+				}
+				marker := colorize(colorEnabled, ansiYellow, "[SYNTHESIS REQUIRED: "+reason+"]")
 				fmt.Fprintf(&b, "%s %s (+%dL/-%dL) %s\n", lSt, label, lf.AddedLines, lf.RemovedLines, marker)
 				if lf.SummaryHint != "" {
 					fmt.Fprintf(&b, "%s %s\n", colorize(colorEnabled, ansiDim, "hint:"), lf.SummaryHint)

@@ -157,3 +157,25 @@ func TestCompactIndexedTreeAndAdaptiveLeafCards(t *testing.T) {
 		t.Fatalf("colored leaf cards missing ANSI green/red literal diff:\n%q", coloredCards)
 	}
 }
+
+func TestRenderAdaptiveLeafCardsLongLineReason(t *testing.T) {
+	t.Parallel()
+	files := []ChangedFile{{
+		Path:   "docs/adr-graph/sample.md",
+		Status: "M",
+		Leaves: []SemanticLeaf{{
+			Kind:         "section",
+			Name:         "Context",
+			Status:       "~",
+			AddedLines:   1,
+			RemovedLines: 1,
+			ChangedLines: 2,
+			RenderMode:   "synthesize",
+			SummaryHint:  "## Context",
+		}},
+	}}
+	out := RenderAdaptiveLeafCards(files, false)
+	if !strings.Contains(out, "[SYNTHESIS REQUIRED: >240c]") {
+		t.Fatalf("expected [SYNTHESIS REQUIRED: >240c] for <=5L long-line fallback, got:\n%s", out)
+	}
+}

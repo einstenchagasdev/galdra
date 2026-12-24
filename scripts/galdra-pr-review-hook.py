@@ -20,6 +20,7 @@ PR_REVIEW_INTENT_RE = re.compile(
 )
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 TREE_LINE_RE = re.compile(r"(?:├─|├──|└─|└──)")
+COMPACT_BARE_LEAF_RE = re.compile(r"^[│ ]*(?:├─|└─) [^\s#()]+(?:\s+\[[AMDR]\])?(?:\s+\[#\d+\])?$")
 BRACE_GLOB_RE = re.compile(r"\{[^}\s]+,[^}\s]+\}")
 SINGLE_WILDCARD_RE = re.compile(r"(?<!\*)\*(?!\*)")
 ELLIPSIS_RE = re.compile(r"(?:\.\.\.|…)")
@@ -232,8 +233,9 @@ def audit_pr_review_response(text: str) -> list[str]:
     for _, blk in fenced:
         if any(TREE_LINE_RE.search(ANSI_ESCAPE_RE.sub("", l)) for l in blk):
             for l in blk:
-                w = len(ANSI_ESCAPE_RE.sub("", l).rstrip())
-                if w > TREE_HARD_MAX_COLS:
+                vis = ANSI_ESCAPE_RE.sub("", l).rstrip()
+                w = len(vis)
+                if w > TREE_HARD_MAX_COLS and not COMPACT_BARE_LEAF_RE.match(vis):
                     over_cnt, max_w = over_cnt + 1, max(max_w, w)
     if over_cnt:
         violations.append(f"Invariant (b) Tree Line-Width violated: {over_cnt} line(s) exceed {TREE_HARD_MAX_COLS} cols (max={max_w}).")
