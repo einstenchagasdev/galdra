@@ -284,6 +284,11 @@ func TestPRReviewFlagsAndContractHints(t *testing.T) {
 		{args: []string{"pr", "review", "--pr", "abc"}, wantReason: diag.ReasonInvalidFlag},
 		{args: []string{"pr", "review", "--base"}, wantReason: diag.ReasonMissingRequiredArg},
 		{args: []string{"pr", "review", "extra"}, wantReason: diag.ReasonUnexpectedArg},
+		{args: []string{"pr", "review", "--leaf-literal-max", "0"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"pr", "review", "--leaf-literal-max=abc"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"pr", "review", "--color", "neon"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"pr", "review", "--layout", "grid"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"pr", "review", "--leaf-mode", "none"}, wantReason: diag.ReasonInvalidFlag},
 	}
 	for _, tc := range cases {
 		var stdout bytes.Buffer

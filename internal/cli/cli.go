@@ -198,12 +198,16 @@ func Commands() []Command {
 				{
 					Name:    "preview",
 					Summary: "Audit staged changes or a commit range with PR Identity Card, Semantic Leaf Diff, DCO/signing, and Mermaid DAG slice.",
-					Usage:   "galdra pr preview [--staged | --base <ref> --head <ref>] [--format terminal|github-summary] [--json]",
+					Usage:   "galdra pr preview [--staged | --base <ref> --head <ref>] [--format terminal|github-summary] [--layout inline|cards] [--color auto|always|never] [--leaf-mode all|code-and-modified] [--leaf-literal-max <n>] [--json]",
 					Flags: []FlagSpec{
 						{Name: "--staged", Description: "Inspect staged index changes and local signing readiness."},
 						{Name: "--base", Description: "Base Git revision for range preview."},
 						{Name: "--head", Description: "Head Git revision for range preview."},
 						{Name: "--format", Description: "Output format: terminal (default) or github-summary."},
+						{Name: "--layout", Description: "Tree layout: inline (default) or cards."},
+						{Name: "--color", Description: "ANSI color mode: auto (default), always, or never."},
+						{Name: "--leaf-mode", Description: "Leaf extraction scope: all (default) or code-and-modified."},
+						{Name: "--leaf-literal-max", Description: "Max changed lines rendered literally before synthesis (default 5)."},
 						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
 					},
 					run: runPRPreview,
@@ -211,12 +215,16 @@ func Commands() []Command {
 				{
 					Name:    "review",
 					Summary: "Generate a unified PR review dossier combining PR Identity Card, Semantic Leaf Diff, git range-diff, and offline-safe gh metadata.",
-					Usage:   "galdra pr review [--base <ref>] [--head <ref>] [--pr <num>] [--range-diff <ref>] [--offline] [--out <path>] [--json]",
+					Usage:   "galdra pr review [--base <ref>] [--head <ref>] [--pr <num>] [--range-diff <ref>] [--layout cards|inline] [--color auto|always|never] [--leaf-mode all|code-and-modified] [--leaf-literal-max <n>] [--offline] [--out <path>] [--json]",
 					Flags: []FlagSpec{
 						{Name: "--base", Description: "Base Git revision for review diff."},
 						{Name: "--head", Description: "Head Git revision for review diff."},
 						{Name: "--pr", Description: "Pull request number to query via gh pr view."},
 						{Name: "--range-diff", Description: "Prior revision or range for git range-diff comparison."},
+						{Name: "--layout", Description: "Tree layout: cards (default) or inline."},
+						{Name: "--color", Description: "ANSI color mode: auto (default), always, or never."},
+						{Name: "--leaf-mode", Description: "Leaf extraction scope: all (default) or code-and-modified."},
+						{Name: "--leaf-literal-max", Description: "Max changed lines rendered literally before synthesis (default 5)."},
 						{Name: "--offline", Description: "Skip remote gh pr view lookup cleanly."},
 						{Name: "--out", Description: "Write rendered Markdown review report to path."},
 						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
@@ -625,10 +633,48 @@ func nextFlagVal(args []string, i *int, cmdName, flagName string) (string, error
 	return args[*i], nil
 }
 
+func parsePRRenderFlag(args []string, i *int, cmdName string, opts *pr.PreviewOptions) (bool, error) {
+	arg := args[*i]
+	var val string
+	var err error
+	parseIntFlag := func(raw string) error {
+		n, perr := strconv.Atoi(raw)
+		if perr != nil || n <= 0 {
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("invalid --leaf-literal-max %q (must be positive integer)", raw)).
+				WithHint("Pass a positive integer, e.g. '--leaf-literal-max 5'.")
+		}
+		opts.LeafLiteralMax = n
+		return nil
+	}
+	switch {
+	case arg == "--color":
+		opts.Color, err = nextFlagVal(args, i, cmdName, "--color")
+	case strings.HasPrefix(arg, "--color="):
+		opts.Color = strings.TrimPrefix(arg, "--color=")
+	case arg == "--layout":
+		opts.Layout, err = nextFlagVal(args, i, cmdName, "--layout")
+	case strings.HasPrefix(arg, "--layout="):
+		opts.Layout = strings.TrimPrefix(arg, "--layout=")
+	case arg == "--leaf-mode":
+		opts.LeafMode, err = nextFlagVal(args, i, cmdName, "--leaf-mode")
+	case strings.HasPrefix(arg, "--leaf-mode="):
+		opts.LeafMode = strings.TrimPrefix(arg, "--leaf-mode=")
+	case arg == "--leaf-literal-max":
+		if val, err = nextFlagVal(args, i, cmdName, "--leaf-literal-max"); err == nil {
+			err = parseIntFlag(val)
+		}
+	case strings.HasPrefix(arg, "--leaf-literal-max="):
+		err = parseIntFlag(strings.TrimPrefix(arg, "--leaf-literal-max="))
+	default:
+		return false, nil
+	}
+	return true, err
+}
+
 func runPRReview(args []string, initialJSON bool, stdout io.Writer) error {
 	const cmdName = "pr review"
 	jsonOutput := initialJSON
-	opts := pr.ReviewOptions{PreviewOptions: pr.PreviewOptions{Format: "terminal"}}
+	opts := pr.ReviewOptions{PreviewOptions: pr.PreviewOptions{Format: "terminal", Layout: "cards", Color: string(pr.ColorAuto), LeafMode: "all", IsTTY: isTerminal(os.Stdout)}}
 	var outPath string
 	parsePR := func(raw string) error {
 		n, err := strconv.Atoi(raw)
@@ -641,6 +687,12 @@ func runPRReview(args []string, initialJSON bool, stdout io.Writer) error {
 	}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
+		if handled, herr := parsePRRenderFlag(args, &i, cmdName, &opts.PreviewOptions); handled {
+			if herr != nil {
+				return herr
+			}
+			continue
+		}
 		var err error
 		switch {
 		case arg == "--json":
@@ -681,12 +733,18 @@ func runPRReview(args []string, initialJSON bool, stdout io.Writer) error {
 			return err
 		}
 	}
+	if jsonOutput {
+		opts.Color = string(pr.ColorNever)
+	}
 	report, err := pr.Review(context.Background(), opts)
 	if err != nil {
 		return err
 	}
 	if outPath != "" {
+		savedColor := report.Preview.ColorEnabled
+		report.Preview.ColorEnabled = false
 		rendered, rerr := pr.RenderReview(report)
+		report.Preview.ColorEnabled = savedColor
 		if rerr != nil {
 			return rerr
 		}
@@ -708,11 +766,21 @@ func runPRPreview(args []string, initialJSON bool, stdout io.Writer) error {
 	const cmdName = "pr preview"
 	jsonOutput := initialJSON
 	opts := pr.PreviewOptions{
-		Format: "terminal",
+		Format:   "terminal",
+		Layout:   "inline",
+		Color:    string(pr.ColorAuto),
+		LeafMode: "all",
+		IsTTY:    isTerminal(os.Stdout),
 	}
 
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
+		if handled, herr := parsePRRenderFlag(args, &i, cmdName, &opts); handled {
+			if herr != nil {
+				return herr
+			}
+			continue
+		}
 		switch {
 		case arg == "--json":
 			jsonOutput = true
@@ -755,6 +823,9 @@ func runPRPreview(args []string, initialJSON bool, stdout io.Writer) error {
 
 	if _, err := pr.ValidateFormat(opts.Format); err != nil {
 		return err
+	}
+	if jsonOutput || opts.Format == "github-summary" {
+		opts.Color = string(pr.ColorNever)
 	}
 
 	report, err := pr.Preview(context.Background(), opts)
