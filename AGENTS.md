@@ -27,9 +27,9 @@ Before planning, editing, or auditing any artifact in this repository, read the 
 
 Every non-trivial change MUST pass local mechanical parity checks before handoff:
 
-```sh
+``sh
 make verify
-```
+``
 
 Do not claim remote CI workflows, attestations, or external host checks as passed until empirically observed; record unexecuted remote checks verbatim as `UNCERTIFIED: <reason>`.
 
