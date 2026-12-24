@@ -167,7 +167,7 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		if headErr == nil {
 			baseForStaged = "HEAD"
 		}
-		report.ChangedFiles = enrichChangedFiles(ctx, git, baseForStaged, "INDEX", true, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)))
+		report.ChangedFiles = enrichChangedFiles(ctx, git, baseForStaged, "INDEX", true, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), "all", DefaultLeafLiteralMax)
 		populateIdentityCard(ctx, git, baseForStaged, "INDEX", true, report)
 		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
@@ -216,7 +216,7 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		if nameErr != nil {
 			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --name-status %s: %v", diffSpec, nameErr))
 		}
-		report.ChangedFiles = enrichChangedFiles(ctx, git, compareBase, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)))
+		report.ChangedFiles = enrichChangedFiles(ctx, git, compareBase, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), "all", DefaultLeafLiteralMax)
 		populateIdentityCard(ctx, git, baseRef, headRef, false, report)
 		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
