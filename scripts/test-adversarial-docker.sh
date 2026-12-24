@@ -243,18 +243,19 @@ set +e
 git commit -m "fix(docs): abbreviate tree (1.2.1)
 
 Operation: modification (.c)
+Causal Order: stg -> dev -> critic -> sec
 
 Problem:
-Testing abbreviation hook.
+Testing abbreviation hook isolation in clean-room Docker.
 
 Applied Solution:
-Attempted abbreviated inventory.
+Attempted abbreviated inventory while keeping all other commit fields compliant.
 
 Methodology Used:
-Red-team probe.
+Applied single-variable red-team fault isolation with negative controls to verify tree abbreviation blocking.
 
 Empirical Proof:
-Probe 12a.
+go test ./... PASS
 
 Artifact Delta Inventory:
 - [M] docs/{a,b}.md (2 arquivos)
@@ -290,6 +291,137 @@ set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC12C=$?
 [ "$RC12C" -eq 2 ] && pass_block "Probe 12c (.c modification subbranch blocks new production Go file, rc=$RC12C)" || breach "Probe 12c failed to block new Go file on .c subbranch (rc=$RC12C)"
 git reset --hard HEAD >/dev/null 2>&1
 rm -f /tmp/rt-galdra/internal/diag/unauthorized.go
+
+
+# Probe 13a: Anti-Decorative Methodology Used blocker rejects bare acronym list (rc=2)
+cd /tmp/rt-repo
+set +e
+git commit -m "feat(hooks): decorative methodology probe (1.2.0.21)
+
+Operation: addition (.d)
+Causal Order: stg -> dev -> critic -> sec
+
+Problem:
+Testing anti-decorative methodology blocker in clean-room Docker.
+
+Applied Solution:
+Supplied bare acronym list without explanatory prose.
+
+Methodology Used:
+TDD, SOLID, DRY, KISS
+
+Empirical Proof:
+go test -race ./... PASS
+
+Artifact Delta Inventory:
+- [A] a.txt
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC13A=$?
+set -e
+[ "$RC13A" -ne 0 ] && pass_block "Probe 13a (anti-decorative Methodology Used blocks bare acronyms, rc=$RC13A)" || breach "Probe 13a accepted bare acronym list in Methodology Used"
+
+# Probe 13b: Basal Empirical Proof receipt blocker rejects vague manual claims (rc=2)
+set +e
+git commit -m "feat(hooks): vague empirical proof probe (1.2.0.21)
+
+Operation: addition (.d)
+Causal Order: stg -> dev -> critic -> sec
+
+Problem:
+Testing basal empirical proof receipt blocker in clean-room Docker.
+
+Applied Solution:
+Supplied vague manual claim without verification receipt tokens.
+
+Methodology Used:
+Applied single-variable red-team fault isolation with negative controls to verify proof token enforcement.
+
+Empirical Proof:
+Looks good, tested manually and everything seems fine.
+
+Artifact Delta Inventory:
+- [A] a.txt
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC13B=$?
+set -e
+[ "$RC13B" -ne 0 ] && pass_block "Probe 13b (basal Empirical Proof blocks vague manual claims, rc=$RC13B)" || breach "Probe 13b accepted vague Empirical Proof"
+
+# Probe 13c: Causal Order blocker rejects inverted stg/dev sequence (rc=2)
+set +e
+git commit -m "feat(hooks): inverted causal order probe (1.2.0.21)
+
+Operation: addition (.d)
+Causal Order: dev -> stg -> critic -> sec
+
+Problem:
+Testing causal sequence blocker in clean-room Docker.
+
+Applied Solution:
+Supplied inverted dev -> stg causal sequence.
+
+Methodology Used:
+Applied single-variable red-team fault isolation with negative controls to verify causal order enforcement.
+
+Empirical Proof:
+go test -race ./... PASS
+
+Artifact Delta Inventory:
+- [A] a.txt
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC13C=$?
+set -e
+[ "$RC13C" -ne 0 ] && pass_block "Probe 13c (Causal Order blocks inverted dev -> stg sequence, rc=$RC13C)" || breach "Probe 13c accepted inverted Causal Order"
+
+# Probe 13d: Positive control compliant commit succeeds (rc=0)
+set +e
+git commit -m "feat(hooks): compliant positive control commit (1.2.0.21)
+
+Operation: addition (.d)
+Causal Order: stg -> dev -> critic -> sec
+
+Problem:
+Verifying zero false positives on compliant commits inside clean-room Docker.
+
+Applied Solution:
+Committed a.txt with complete 5-dimension contract, causal order, explanatory methodology, and concrete proof.
+
+Methodology Used:
+Applied Neyman-Pearson positive-control calibration with strict mechanical verification to confirm zero false positives.
+
+Empirical Proof:
+go test -race ./... PASS
+
+Artifact Delta Inventory:
+- [A] a.txt
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC13D=$?
+set -e
+[ "$RC13D" -eq 0 ] && pass_block "Probe 13d (positive-control compliant commit accepted, rc=$RC13D)" || breach "Probe 13d rejected compliant commit (rc=$RC13D)"
+
+# Probes 14a & 14b: scripts/galdra-pr-review-hook.py clean-room Stop invariant guard (when python3 is present)
+if [ -f /src/scripts/galdra-pr-review-hook.py ] && command -v python3 >/dev/null 2>&1; then
+  T14A="/tmp/rt-pr-review-bad.jsonl"
+  printf '{"type":"USER","content":"pr review"}\n{"type":"ASSISTANT","content":"```text\\ninternal/pr/\\n├─ {a,b}.go [#1]\\n```\\n[SYNTHESIS REQUIRED: >5L]\\n"}\n' > "$T14A"
+  OUT14A="$(printf '{"hookEventName":"Stop","continuationActive":false,"terminationReason":"NO_TOOL_CALL","lastUserInput":"pr review","transcriptPath":"%s"}\n' "$T14A" | python3 /src/scripts/galdra-pr-review-hook.py)"
+  if printf '%s' "$OUT14A" | grep -Eq '"decision"[[:space:]]*:[[:space:]]*"continue"'; then
+    pass_block "Probe 14a (galdra-pr-review-hook.py Stop blocks abbreviated tree and unreplaced synthesis placeholder)"
+  else
+    breach "Probe 14a failed to block abbreviated tree/placeholder (out=$OUT14A)"
+  fi
+
+  T14B="/tmp/rt-pr-review-good.jsonl"
+  printf '{"type":"USER","content":"pr review"}\n{"type":"ASSISTANT","content":"Layer 1 [EXTRACTED]: release/1.2 -> main\\n\\n```text\\ninternal/pr/\\n└─ tree.go [M] [#1]\\n```\\n\\n[#1] internal/pr/tree.go — Compact tree added cleanly.\\n"}\n' > "$T14B"
+  OUT14B="$(printf '{"hookEventName":"Stop","continuationActive":false,"terminationReason":"NO_TOOL_CALL","lastUserInput":"pr review","transcriptPath":"%s"}\n' "$T14B" | python3 /src/scripts/galdra-pr-review-hook.py)"
+  if [ "$OUT14B" = "{}" ]; then
+    pass_block "Probe 14b (galdra-pr-review-hook.py Stop allows compliant PR review with 0 false positives)"
+  else
+    breach "Probe 14b falsely blocked compliant PR review (out=$OUT14B)"
+  fi
+fi
 
 if [ "$FAIL" -ne 0 ]; then
   echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -275,4 +276,98 @@ func TestDoctorReadOnly(t *testing.T) {
 	if !rep.OK || rep.Command != "doctor" || len(rep.Tools) == 0 {
 		t.Fatalf("unexpected doctor report: %+v", rep)
 	}
+}
+
+func TestCIParityEnv(t *testing.T) {
+	t.Parallel()
+
+	t.Run("injects_from_git_branch_and_defaults_base_main", func(t *testing.T) {
+		t.Parallel()
+		repo := createCompliantChildRepo(t)
+		cmd := exec.Command("git", "checkout", "-q", "-b", "release/1.2")
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git checkout release/1.2: %v\n%s", err, string(out))
+		}
+
+		env := ciParityEnv(context.Background(), repo, []string{"PATH=/usr/bin:/bin"}, "origin/main", "HEAD")
+		headVal, okHead := envLookup(env, "GITHUB_HEAD_REF")
+		baseVal, okBase := envLookup(env, "GITHUB_BASE_REF")
+		if !okHead || headVal != "release/1.2" {
+			t.Fatalf("GITHUB_HEAD_REF = %q (ok=%v), want %q", headVal, okHead, "release/1.2")
+		}
+		if !okBase || baseVal != "main" {
+			t.Fatalf("GITHUB_BASE_REF = %q (ok=%v), want %q", baseVal, okBase, "main")
+		}
+	})
+
+	t.Run("respects_explicit_head_and_preserves_existing_env", func(t *testing.T) {
+		t.Parallel()
+		repo := createCompliantChildRepo(t)
+
+		envExplicit := ciParityEnv(context.Background(), repo, []string{"PATH=/usr/bin:/bin"}, "origin/release/1.2", "pr/wave-18")
+		if v, _ := envLookup(envExplicit, "GITHUB_HEAD_REF"); v != "pr/wave-18" {
+			t.Fatalf("explicit GITHUB_HEAD_REF = %q, want %q", v, "pr/wave-18")
+		}
+		if v, _ := envLookup(envExplicit, "GITHUB_BASE_REF"); v != "release/1.2" {
+			t.Fatalf("normalized GITHUB_BASE_REF = %q, want %q", v, "release/1.2")
+		}
+
+		envExisting := ciParityEnv(context.Background(), repo, []string{
+			"PATH=/usr/bin:/bin",
+			"GITHUB_HEAD_REF=runner-head",
+			"GITHUB_BASE_REF=runner-base",
+		}, "origin/main", "HEAD")
+		if v, _ := envLookup(envExisting, "GITHUB_HEAD_REF"); v != "runner-head" {
+			t.Fatalf("pre-existing GITHUB_HEAD_REF overwritten: got %q, want %q", v, "runner-head")
+		}
+		if v, _ := envLookup(envExisting, "GITHUB_BASE_REF"); v != "runner-base" {
+			t.Fatalf("pre-existing GITHUB_BASE_REF overwritten: got %q, want %q", v, "runner-base")
+		}
+	})
+
+	t.Run("run_ci_propagates_simulated_github_refs_to_make_test", func(t *testing.T) {
+		t.Parallel()
+		repo := createCompliantChildRepo(t)
+		cmd := exec.Command("git", "checkout", "-q", "-b", "release/1.2")
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git checkout release/1.2: %v\n%s", err, string(out))
+		}
+
+		binDir := t.TempDir()
+		capturePath := filepath.Join(t.TempDir(), "make-test-env.txt")
+		makeScript := "#!/bin/sh\nif [ \"$1\" = \"test\" ]; then\n  printf 'HEAD=%s\\nBASE=%s\\n' \"$GITHUB_HEAD_REF\" \"$GITHUB_BASE_REF\" > " + capturePath + "\nfi\nexit 0\n"
+		if err := os.WriteFile(filepath.Join(binDir, "make"), []byte(makeScript), 0o755); err != nil {
+			t.Fatalf("write make stub: %v", err)
+		}
+		makeStubBin(t, binDir, "actionlint")
+		makeStubBin(t, binDir, "zizmor")
+
+		rep, err := RunCI(context.Background(), CIOptions{
+			RepoDir:    repo,
+			Base:       "main",
+			Head:       "HEAD",
+			JSONOutput: true,
+			Env:        []string{"PATH=" + binDir + ":/usr/bin:/bin"},
+			IsTTY:      func() bool { return false },
+		})
+		if err != nil {
+			t.Fatalf("RunCI failed: %v", err)
+		}
+		if !rep.OK {
+			t.Fatalf("expected RunCI OK, got %+v", rep)
+		}
+		raw, err := os.ReadFile(capturePath)
+		if err != nil {
+			t.Fatalf("read captured make test env: %v", err)
+		}
+		got := strings.TrimSpace(string(raw))
+		want := "HEAD=release/1.2\nBASE=main"
+		if got != want {
+			t.Fatalf("make test env = %q, want %q", got, want)
+		}
+	})
 }
