@@ -16,11 +16,11 @@ trap 'rm -f "${TMP_BIN}"' EXIT
 (cd "${REPO_ROOT}" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o "${TMP_BIN}" ./cmd/galdra)
 chmod 755 "${TMP_BIN}"
 
-docker run --rm \
+docker run --rm -i \
   -v "${REPO_ROOT}:/src:ro" \
   -v "${TMP_BIN}:/tmp/galdra-bin:ro" \
   "${IMAGE}" \
-  bash -c '
+  bash -s <<'GALDRA_REDTEAM_EOF'
 set -euo pipefail
 PREFIX="$HOME/.local"
 FAIL=0
@@ -100,6 +100,12 @@ printf -- "---\nname: skill-builder\ndescription: duplicate skill name attack\n-
 set +e; "$PREFIX/bin/galdra" audit /tmp/rt-galdra --json >/dev/null 2>&1; RC4C=$?; set -e
 [ "$RC4C" -eq 2 ] && pass_block "Probe 4c (Duplicate skill name collision, rc=$RC4C)" || breach "Probe 4c failed to reject duplicate skill name"
 rm -rf skills/evil-dup
+
+mkdir -p skills/evil-nofm
+printf "# Legacy Skill Missing Frontmatter\n\nBody.\n" > skills/evil-nofm/SKILL.md
+set +e; "$PREFIX/bin/galdra" audit /tmp/rt-galdra --json >/dev/null 2>&1; RC4D=$?; set -e
+[ "$RC4D" -eq 2 ] && pass_block "Probe 4d (SKILL.md missing Line-1 frontmatter rejected, rc=$RC4D)" || breach "Probe 4d failed to reject SKILL.md missing frontmatter"
+rm -rf skills/evil-nofm
 
 # Probe 5: Retroactive tampering with sealed -prx.md against galdra dag check --staged
 printf "\nTAMPERED\n" >> stg-prx-graphs/v0/0.2/0.2.0.1-prx.md
@@ -375,6 +381,36 @@ RC13C=$?
 set -e
 [ "$RC13C" -ne 0 ] && pass_block "Probe 13c (Causal Order blocks inverted dev -> stg sequence, rc=$RC13C)" || breach "Probe 13c accepted inverted Causal Order"
 
+# Probe 13e: Section-bleed bypass attempt (decorative Methodology Used followed by Algorithmic Radius)
+set +e
+git commit -m "feat(hooks): section bleed decorative bypass probe (1.2.0.23)
+
+Operation: addition (.d)
+Causal Order: stg -> dev -> critic -> sec
+
+Problem:
+Testing section-bleed resistance in commit-msg hook.
+
+Applied Solution:
+Placed bare acronyms in Methodology Used followed by Algorithmic Radius prose.
+
+Methodology Used:
+TDD, SOLID, DRY, KISS
+
+Algorithmic Radius:
+Bounded strictly to internal/guard because this prose must never bleed into Methodology Used.
+
+Empirical Proof:
+go test -race ./... PASS
+
+Artifact Delta Inventory:
+- [A] a.txt
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC13E=$?
+set -e
+[ "$RC13E" -ne 0 ] && pass_block "Probe 13e (Section-bleed decorative Methodology Used blocked across Algorithmic Radius, rc=$RC13E)" || breach "Probe 13e allowed section-bleed bypass into Methodology Used"
+
 # Probe 13d: Positive control compliant commit succeeds (rc=0)
 set +e
 git commit -m "feat(hooks): compliant positive control commit (1.2.0.21)
@@ -427,5 +463,5 @@ if [ "$FAIL" -ne 0 ]; then
   echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2
   exit 2
 fi
-echo "=== ALL 21 ADVERSARIAL PROBES VERIFIED (100% PASS) ==="
-'
+echo "=== ALL 29 ADVERSARIAL CHECKS VERIFIED (24 ATTACKS + 5 POSITIVE CONTROLS, 100% PASS) ==="
+GALDRA_REDTEAM_EOF
