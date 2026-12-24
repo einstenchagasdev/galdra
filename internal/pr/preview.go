@@ -47,6 +47,7 @@ type SigningReadiness struct {
 // CommitAudit summarizes DCO and cryptographic signature status for a commit.
 type CommitAudit struct {
 	Hash            string `json:"hash"`
+	Author          string `json:"author,omitempty"`
 	SignatureStatus string `json:"signature_status"`
 	HasDCO          bool   `json:"has_dco"`
 	Subject         string `json:"subject"`
@@ -70,9 +71,14 @@ type PreviewReport struct {
 	Branch          string            `json:"branch,omitempty"`
 	BaseRef         string            `json:"base_ref,omitempty"`
 	HeadRef         string            `json:"head_ref,omitempty"`
+	HeadSHA         string            `json:"head_sha,omitempty"`
+	Title           string            `json:"title,omitempty"`
+	Decorations     string            `json:"decorations,omitempty"`
 	MergeBase       string            `json:"merge_base,omitempty"`
 	Ahead           int               `json:"ahead,omitempty"`
 	Behind          int               `json:"behind,omitempty"`
+	ContractRef     string            `json:"contract_ref,omitempty"`
+	ProblemSource   string            `json:"problem_source,omitempty"`
 	ProblemSummary  string            `json:"problem_summary,omitempty"`
 	SolutionSummary string            `json:"solution_summary,omitempty"`
 	DirStat         []string          `json:"dir_stat,omitempty"`
@@ -150,7 +156,7 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 
 		// 2. Changed files for Surface Delta and Annotated Blast-Radius Tree.
-		statusOut, nameErr := git.Run(ctx, "diff", "--cached", "-M", "--name-status", "-z")
+		statusOut, nameErr := git.Run(ctx, "diff", "--cached", "-M", "-C", "--name-status", "-z")
 		if nameErr != nil {
 			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --cached --name-status: %v", nameErr))
 		}
@@ -183,9 +189,16 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			}
 		}
 		rangeSpec = fmt.Sprintf("%s..%s", baseRef, headRef)
+		diffSpec := fmt.Sprintf("%s...%s", baseRef, headRef)
+		compareBase := baseRef
+		if mb, mbErr := git.Run(ctx, "merge-base", baseRef, headRef); mbErr == nil && strings.TrimSpace(mb) != "" {
+			compareBase = strings.TrimSpace(mb)
+		} else {
+			diffSpec = rangeSpec
+		}
 
-		// 1. Whitespace & conflict-marker hygiene over range.
-		out, diffErr := git.Run(ctx, "diff", "--check", rangeSpec)
+		// 1. Whitespace & conflict-marker hygiene over three-dot merge-base diff.
+		out, diffErr := git.Run(ctx, "diff", "--check", diffSpec)
 		if diffErr != nil {
 			report.DiffCheckOK = false
 			report.DiffCheckIssues = splitNonEmptyLines(out)
@@ -194,12 +207,12 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			}
 		}
 
-		// 2. Changed files for Surface Delta and Annotated Blast-Radius Tree.
-		statusOut, nameErr := git.Run(ctx, "diff", "-M", "--name-status", "-z", rangeSpec)
+		// 2. Changed files with rename/copy detection (-M -C) and Semantic Leaf Diff.
+		statusOut, nameErr := git.Run(ctx, "diff", "-M", "-C", "--name-status", "-z", diffSpec)
 		if nameErr != nil {
-			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --name-status %s: %v", rangeSpec, nameErr))
+			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --name-status %s: %v", diffSpec, nameErr))
 		}
-		report.ChangedFiles = enrichChangedFiles(ctx, git, baseRef, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)))
+		report.ChangedFiles = enrichChangedFiles(ctx, git, compareBase, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)))
 		populateIdentityCard(ctx, git, baseRef, headRef, false, report)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
 		var rangePaths []string
@@ -209,7 +222,7 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		report.SurfaceDelta = computeSurfaceDelta(rangePaths)
 
 		// 3. DCO & commit signature audit over range.
-		logOut, logErr := git.Run(ctx, "log", "--format=%H%x1f%G?%x1f%s%x1f%B%x1e", rangeSpec)
+		logOut, logErr := git.Run(ctx, "log", "--format=%H%x1f%an <%ae>%x1f%G?%x1f%s%x1f%B%x1e", rangeSpec)
 		if logErr != nil {
 			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git log %s: %v", rangeSpec, logErr))
 		}
@@ -218,8 +231,8 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			if rec == "" {
 				continue
 			}
-			parts := strings.SplitN(rec, "\x1f", 4)
-			if len(parts) < 4 {
+			parts := strings.SplitN(rec, "\x1f", 5)
+			if len(parts) < 5 {
 				continue
 			}
 			hash := strings.TrimSpace(parts[0])
@@ -227,13 +240,15 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			if len(short) > 7 {
 				short = short[:7]
 			}
-			sigStatus := strings.TrimSpace(parts[1])
-			subject := strings.TrimSpace(parts[2])
-			body := parts[3]
+			author := strings.TrimSpace(parts[1])
+			sigStatus := strings.TrimSpace(parts[2])
+			subject := strings.TrimSpace(parts[3])
+			body := parts[4]
 			hasDCO := hasSignedOffBy(body)
 
 			report.Commits = append(report.Commits, CommitAudit{
 				Hash:            short,
+				Author:          author,
 				SignatureStatus: sigStatus,
 				HasDCO:          hasDCO,
 				Subject:         subject,
@@ -488,13 +503,24 @@ func populateIdentityCard(ctx context.Context, git *gitx.GitRunner, baseRef, hea
 	if br, err := git.Run(ctx, "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		r.Branch = strings.TrimSpace(br)
 	}
+	shaTarget := headRef
+	if staged || shaTarget == "" || shaTarget == "INDEX" {
+		shaTarget = "HEAD"
+	}
+	if sha, err := git.Run(ctx, "rev-parse", shaTarget); err == nil {
+		r.HeadSHA = strings.TrimSpace(sha)
+	}
+	if meta, err := git.Run(ctx, "log", "-n", "1", "--format=%s%x1f%D", shaTarget); err == nil {
+		if p := strings.SplitN(strings.TrimSpace(meta), "\x1f", 2); len(p) >= 1 {
+			r.Title = strings.TrimSpace(p[0])
+			if len(p) == 2 {
+				r.Decorations = strings.TrimSpace(p[1])
+			}
+		}
+	}
 	if baseRef != "" && headRef != "" && !staged {
 		if mb, err := git.Run(ctx, "merge-base", baseRef, headRef); err == nil {
-			mb = strings.TrimSpace(mb)
-			if len(mb) > 12 {
-				mb = mb[:12]
-			}
-			r.MergeBase = mb
+			r.MergeBase = strings.TrimSpace(mb)
 		}
 		if lr, err := git.Run(ctx, "rev-list", "--left-right", "--count", baseRef+"..."+headRef); err == nil {
 			if f := strings.Fields(lr); len(f) == 2 {
@@ -503,10 +529,25 @@ func populateIdentityCard(ctx context.Context, git *gitx.GitRunner, baseRef, hea
 			}
 		}
 	}
+	// Layer 2 (Contract-Derived): prefer frozen *-stg.md Objective from the active diff before commit body.
+	for i := len(r.ChangedFiles) - 1; i >= 0; i-- {
+		p := r.ChangedFiles[i].Path
+		if strings.HasPrefix(p, "stg-prx-graphs/") && strings.HasSuffix(p, "-stg.md") && r.ChangedFiles[i].Status != "D" {
+			ref := shaTarget + ":" + p
+			if staged {
+				ref = ":" + p
+			}
+			if stgBody, err := git.Run(ctx, "show", ref); err == nil {
+				if obj := extractStgObjective(stgBody); obj != "" {
+					r.ContractRef, r.ProblemSource, r.ProblemSummary = p, "contract:"+p, obj
+					break
+				}
+			}
+		}
+	}
 	logArgs, dsArgs := []string{"log", "-n", "1", "--format=%B"}, []string{"diff", "--cached", "--dirstat=files,cumulative"}
 	if !staged {
-		spec := baseRef + ".." + headRef
-		logArgs, dsArgs = []string{"log", "--format=%B", spec}, []string{"diff", "--dirstat=files,cumulative", spec}
+		logArgs, dsArgs = []string{"log", "--format=%B", baseRef + ".." + headRef}, []string{"diff", "--dirstat=files,cumulative", baseRef + "..." + headRef}
 	}
 	if bodies, err := git.Run(ctx, logArgs...); err == nil {
 		lines := splitNonEmptyLines(bodies)
@@ -517,7 +558,7 @@ func populateIdentityCard(ctx context.Context, git *gitx.GitRunner, baseRef, hea
 				if v == "" && i+1 < len(lines) {
 					v = lines[i+1]
 				}
-				r.ProblemSummary = v
+				r.ProblemSummary, r.ProblemSource = v, "commit:"+shortSHA(r.HeadSHA)
 			} else if r.SolutionSummary == "" && strings.HasPrefix(low, "applied solution:") {
 				v := strings.TrimSpace(line[len("applied solution:"):])
 				if v == "" && i+1 < len(lines) {
@@ -532,21 +573,75 @@ func populateIdentityCard(ctx context.Context, git *gitx.GitRunner, baseRef, hea
 	}
 }
 
-func writeIdentityCard(b *strings.Builder, r *PreviewReport, md bool) {
-	if r.Branch != "" || r.BaseRef != "" {
-		if md {
-			fmt.Fprintf(b, "- **Branch / Range:** `%s` (`%s..%s`, merge-base `%s`, ahead %d / behind %d)\n", r.Branch, r.BaseRef, r.HeadRef, r.MergeBase, r.Ahead, r.Behind)
-		} else {
-			fmt.Fprintf(b, "  branch: %s (%s..%s, merge-base=%s, +%d/-%d)\n", r.Branch, r.BaseRef, r.HeadRef, r.MergeBase, r.Ahead, r.Behind)
+func extractStgObjective(stgBody string) string {
+	inObj := false
+	for _, raw := range strings.Split(strings.ReplaceAll(stgBody, "\r\n", "\n"), "\n") {
+		t := strings.TrimSpace(raw)
+		if strings.HasPrefix(t, "## ") {
+			if inObj {
+				break
+			}
+			inObj = strings.Contains(strings.ToLower(t), "objective")
+			continue
+		}
+		if inObj && t != "" && !strings.HasPrefix(t, "#") && !strings.HasPrefix(t, ">") {
+			return t
 		}
 	}
-	for _, kv := range [][2]string{{"Problem", r.ProblemSummary}, {"Applied Solution", r.SolutionSummary}, {"DirStat", strings.Join(r.DirStat, "; ")}} {
-		if kv[1] != "" {
-			if md {
-				fmt.Fprintf(b, "- **%s:** %s\n", kv[0], kv[1])
-			} else {
-				fmt.Fprintf(b, "  %s: %s\n", strings.ToLower(kv[0]), kv[1])
+	return ""
+}
+
+func shortSHA(sha string) string {
+	if len(sha) > 12 {
+		return sha[:12]
+	}
+	return sha
+}
+
+func writeIdentityCard(b *strings.Builder, r *PreviewReport, md bool) {
+	// Layer 1: Verifiable Change Identity (Extracted strictly from Git)
+	if r.Branch != "" || r.HeadSHA != "" {
+		if md {
+			fmt.Fprintf(b, "#### Layer 1 — Change Identity (`[EXTRACTED]`)\n\n")
+			fmt.Fprintf(b, "- **Branch -> Base:** `%s` -> `%s` (three-dot merge-base `%s`, ahead %d / behind %d)\n", r.Branch, r.BaseRef, shortSHA(r.MergeBase), r.Ahead, r.Behind)
+			if r.HeadSHA != "" {
+				fmt.Fprintf(b, "- **Commit SHA:** `%s` (`%s`)\n", shortSHA(r.HeadSHA), r.HeadSHA)
 			}
+			if r.Title != "" {
+				fmt.Fprintf(b, "- **Title:** %s\n", r.Title)
+			}
+		} else {
+			fmt.Fprintf(b, "  [identity] branch=%s -> %s sha=%s merge-base=%s (+%d/-%d)\n", r.Branch, r.BaseRef, shortSHA(r.HeadSHA), shortSHA(r.MergeBase), r.Ahead, r.Behind)
+			if r.Title != "" {
+				fmt.Fprintf(b, "  [title] %s\n", r.Title)
+			}
+		}
+	}
+	// Layer 2: Problem Resolved (Contract-Derived, confronted against diff & tests)
+	if r.ProblemSummary != "" || r.SolutionSummary != "" {
+		if md {
+			fmt.Fprintf(b, "\n#### Layer 2 — Problem Resolved (`[CONTRACT-DERIVED]`)\n\n")
+			if r.ProblemSummary != "" {
+				fmt.Fprintf(b, "- **Resolves (%s):** %s\n", r.ProblemSource, r.ProblemSummary)
+			}
+			if r.SolutionSummary != "" {
+				fmt.Fprintf(b, "- **Applied Solution:** %s\n", r.SolutionSummary)
+			}
+			b.WriteString("\n#### Layer 3 — Validation Evidence & Scope (`[VERIFIED]`)\n\n")
+		} else {
+			if r.ProblemSummary != "" {
+				fmt.Fprintf(b, "  [resolves | %s] %s\n", r.ProblemSource, r.ProblemSummary)
+			}
+			if r.SolutionSummary != "" {
+				fmt.Fprintf(b, "  [solution] %s\n", r.SolutionSummary)
+			}
+		}
+	}
+	if len(r.DirStat) > 0 {
+		if md {
+			fmt.Fprintf(b, "- **DirStat:** %s\n", strings.Join(r.DirStat, "; "))
+		} else {
+			fmt.Fprintf(b, "  dirstat: %s\n", strings.Join(r.DirStat, "; "))
 		}
 	}
 }

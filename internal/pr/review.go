@@ -1,4 +1,4 @@
-// Offline-safe PR review aggregation (Preview + git range-diff + optional gh pr view).
+// Offline-safe PR review aggregation (3-Layer Identity Card + git range-diff + optional gh pr view).
 package pr
 
 import (
@@ -22,17 +22,27 @@ type ReviewOptions struct {
 	DisableRemote bool
 }
 
-// RemotePRInfo captures optional GitHub PR metadata from `gh pr view --json`.
-type RemotePRInfo struct {
-	Number         int    `json:"number,omitempty"`
-	Title          string `json:"title,omitempty"`
-	State          string `json:"state,omitempty"`
-	URL            string `json:"url,omitempty"`
-	ReviewDecision string `json:"reviewDecision,omitempty"`
-	MergeState     string `json:"mergeStateStatus,omitempty"`
+// RemoteCheck captures a single GitHub Actions / status check entry from statusCheckRollup.
+type RemoteCheck struct {
+	Name       string `json:"name,omitempty"`
+	Context    string `json:"context,omitempty"`
+	Status     string `json:"status,omitempty"`
+	Conclusion string `json:"conclusion,omitempty"`
+	DetailsURL string `json:"detailsUrl,omitempty"`
 }
 
-// ReviewReport aggregates local Preview, optional range-diff, and optional remote PR metadata.
+// RemotePRInfo captures optional GitHub PR review & CI state from `gh pr view --json`.
+type RemotePRInfo struct {
+	Number         int           `json:"number,omitempty"`
+	Title          string        `json:"title,omitempty"`
+	State          string        `json:"state,omitempty"`
+	URL            string        `json:"url,omitempty"`
+	ReviewDecision string        `json:"reviewDecision,omitempty"`
+	MergeState     string        `json:"mergeStateStatus,omitempty"`
+	Checks         []RemoteCheck `json:"statusCheckRollup,omitempty"`
+}
+
+// ReviewReport aggregates local Preview, optional range-diff, and optional remote GitHub review state.
 type ReviewReport struct {
 	Preview         *PreviewReport `json:"preview"`
 	RangeDiff       string         `json:"range_diff,omitempty"`
@@ -82,7 +92,7 @@ func queryRemotePR(ctx context.Context, repoDir, prRef string) (*RemotePRInfo, e
 	if prRef != "" {
 		args = append(args, prRef)
 	}
-	cmd := exec.CommandContext(tctx, ghPath, append(args, "--json", "number,title,state,url,reviewDecision,mergeStateStatus")...)
+	cmd := exec.CommandContext(tctx, ghPath, append(args, "--json", "number,title,state,url,reviewDecision,mergeStateStatus,statusCheckRollup")...)
 	cmd.Dir = repoDir
 	out, err := cmd.Output()
 	if err != nil {
@@ -95,19 +105,28 @@ func queryRemotePR(ctx context.Context, repoDir, prRef string) (*RemotePRInfo, e
 	return &info, nil
 }
 
-// RenderReview renders a deterministic Markdown PR review report for stdout or --out <file.md>.
+// RenderReview renders the 3-Layer PR Review Report: Local Identity & Contract Problem first,
+// followed by Validation/Scope Leaf Diff, optional range-diff, and separated Remote Review State.
 func RenderReview(r *ReviewReport) (string, error) {
 	if r == nil || r.Preview == nil {
 		return "", diag.Runtime("pr review", diag.ReasonInternal, "nil review report")
 	}
 	var b strings.Builder
 	b.WriteString("# Galdra PR Review Report\n\n")
-	if r.RemoteAvailable && r.RemotePR != nil {
-		fmt.Fprintf(&b, "- **Remote PR:** #%d %s (`%s`, merge: `%s`, review: `%s`) — %s\n\n", r.RemotePR.Number, r.RemotePR.Title, r.RemotePR.State, r.RemotePR.MergeState, r.RemotePR.ReviewDecision, r.RemotePR.URL)
-	} else {
-		b.WriteString("- **Remote PR:** offline / unavailable (`remote_available=false`)\n\n")
-	}
 	b.WriteString(renderGitHubSummary(r.Preview))
+	b.WriteString("\n#### Remote Review & CI State (`[REMOTE — GitHub]`)\n\n")
+	if r.RemoteAvailable && r.RemotePR != nil {
+		fmt.Fprintf(&b, "- **Remote PR:** #%d %s (`%s`, merge: `%s`, review: `%s`) — %s\n", r.RemotePR.Number, r.RemotePR.Title, r.RemotePR.State, r.RemotePR.MergeState, r.RemotePR.ReviewDecision, r.RemotePR.URL)
+		for _, ck := range r.RemotePR.Checks {
+			name := ck.Name
+			if name == "" {
+				name = ck.Context
+			}
+			fmt.Fprintf(&b, "  - `%s`: %s (%s)\n", name, ck.Conclusion, ck.Status)
+		}
+	} else {
+		b.WriteString("- **Remote PR:** offline / unavailable (`remote_available=false`; GitHub checks and review decision not queried)\n")
+	}
 	if r.RangeDiff != "" {
 		fmt.Fprintf(&b, "\n#### Patch-Series Evolution (`git range-diff`)\n\n```diff\n%s\n```\n", r.RangeDiff)
 	}
