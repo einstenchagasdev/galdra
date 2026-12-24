@@ -43,9 +43,9 @@ domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
 updated_at_utc: 2026-12-19T03:05:00Z
 governed_by:
-  - "constitution/engagement/prx/verification-tiers/SKILL.md"
-  - "constitution/axioms/separation-of-powers.md"
-  - "constitution/axioms/document-substrate.md"
+  - "skills/engagement/prx/verification-tiers/SKILL.md"
+  - "docs/axioms-graph/separation-of-powers.md"
+  - "docs/axioms-graph/document-substrate.md"
 status: active
 ```
 <!-- meta:end -->

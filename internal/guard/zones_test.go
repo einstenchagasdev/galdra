@@ -161,3 +161,29 @@ func TestLegislativeModeSkillAndADRContracts(t *testing.T) {
 		t.Fatalf("expected 0 markdown/zone violations across repo, got %+v", rep.Violations)
 	}
 }
+
+func TestBackmatterBrokenLinkRejected(t *testing.T) {
+	dir := t.TempDir()
+	doc := "# Sample Spec\n\nBody.\n\n<!-- meta:start -->\n```yaml\nid: SAMPLE-1\ntitle: \"Sample Spec\"\nnode_type: spec\nlayer: infometria\nmutability: living\ndomain: galdra\ncreated_at_utc: 2026-12-24T00:00:00Z\ngoverned_by:\n  - \"docs/does-not-exist.md\"\nstatus: active\n```\n<!-- meta:end -->\n"
+	full := filepath.Join(dir, "docs", "spec-graph", "sample.md")
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := ValidateMarkdownTree(dir)
+	if err != nil {
+		t.Fatalf("ValidateMarkdownTree error: %v", err)
+	}
+	found := false
+	for _, v := range rep.Violations {
+		if v.Rule == "backmatter.broken_link" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected backmatter.broken_link violation, got %+v", rep.Violations)
+	}
+}

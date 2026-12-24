@@ -68,9 +68,9 @@ domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
 updated_at_utc: 2026-12-19T03:05:00Z
 governed_by:
-  - "constitution/engagement/stg/goals/SKILL.md"
-  - "constitution/engagement/prx/branching-and-release-gates/SKILL.md"
-  - "constitution/axioms/epistemic-layers.md"
+  - "skills/engagement/stg/goals/SKILL.md"
+  - "skills/engagement/prx/branching-and-release-gates/SKILL.md"
+  - "docs/axioms-graph/epistemic-layers.md"
 status: active
 ```
 <!-- meta:end -->

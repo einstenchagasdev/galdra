@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/brontesiastudio/galdra/internal/diag"
 )
 
 var (
@@ -58,8 +60,9 @@ var (
 
 // Backmatter holds parsed flat-YAML metadata from a <!-- meta:start/end --> block.
 type Backmatter struct {
-	Fields    map[string]string
-	DependsOn []string
+	Fields     map[string]string
+	DependsOn  []string
+	GovernedBy []string
 }
 
 // SubstrateReport summarizes Markdown substrate and Backmatter validation.
@@ -82,17 +85,19 @@ func parseBackmatterBody(body string) Backmatter {
 	bm := Backmatter{
 		Fields: make(map[string]string),
 	}
-	inDependsOn := false
+	listKey := ""
 	for _, raw := range strings.Split(body, "\n") {
 		s := strings.TrimSpace(raw)
 		if s == "" || strings.HasPrefix(s, "```") || strings.HasPrefix(s, "~~~") {
 			continue
 		}
 		if strings.HasPrefix(s, "- ") {
-			if inDependsOn {
-				item := unquoteYAMLScalar(strings.TrimPrefix(s, "- "))
-				if item != "" {
+			item := unquoteYAMLScalar(strings.TrimPrefix(s, "- "))
+			if item != "" {
+				if listKey == "depends_on" {
 					bm.DependsOn = append(bm.DependsOn, item)
+				} else if listKey == "governed_by" {
+					bm.GovernedBy = append(bm.GovernedBy, item)
 				}
 			}
 			continue
@@ -101,7 +106,11 @@ func parseBackmatterBody(body string) Backmatter {
 			key := m[1]
 			val := unquoteYAMLScalar(m[2])
 			bm.Fields[key] = val
-			inDependsOn = (key == "depends_on")
+			if key == "depends_on" || key == "governed_by" {
+				listKey = key
+			} else {
+				listKey = ""
+			}
 		}
 	}
 	return bm
@@ -163,6 +172,31 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 		}
 	}
 
+	checkBackmatterLinks := func(rel string, bm Backmatter) {
+		mut := strings.ToLower(strings.TrimSpace(bm.Fields["mutability"]))
+		st := strings.ToLower(strings.TrimSpace(bm.Fields["status"]))
+		if mut == "sealed" || mut == "frozen" || st == "superseded" || st == "deprecated" {
+			return
+		}
+		checkList := func(field string, refs []string) {
+			for _, ref := range refs {
+				if strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") || (!strings.Contains(ref, "/") && !strings.HasSuffix(ref, ".md")) {
+					continue
+				}
+				if _, err := os.Stat(filepath.Join(repoDir, filepath.FromSlash(ref))); err != nil {
+					report.Violations = append(report.Violations, Violation{
+						Rule:    "backmatter.broken_link",
+						Reason:  diag.ReasonBackmatterInvalid,
+						Path:    rel,
+						Message: fmt.Sprintf("broken Backmatter %s link %q (target does not exist)", field, ref),
+					})
+				}
+			}
+		}
+		checkList("governed_by", bm.GovernedBy)
+		checkList("depends_on", bm.DependsOn)
+	}
+
 	checkFooterBackmatter := func(rel, text, h1Title string) {
 		report.GovernedCount++
 		bm, ok := ParseFooterBackmatter(text)
@@ -211,6 +245,7 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 				seenIDs[docID] = rel
 			}
 		}
+		checkBackmatterLinks(rel, bm)
 	}
 
 	checkFile := func(absPath, rel, zone string) error {
@@ -304,6 +339,9 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 						Path:    rel,
 						Message: "SKILL.md frontmatter requires non-empty description for Progressive Disclosure",
 					})
+				}
+				if bm, ok := ParseFooterBackmatter(text); ok {
+					checkBackmatterLinks(rel, bm)
 				}
 				return nil
 			}

@@ -75,9 +75,9 @@ domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
 updated_at_utc: 2026-12-23T19:40:00Z
 governed_by:
-  - "constitution/engagement/critic/read-only-audit/SKILL.md"
-  - "constitution/axioms/epistemic-layers.md"
-  - "constitution/axioms/separation-of-powers.md"
+  - "skills/engagement/critic/read-only-audit/SKILL.md"
+  - "docs/axioms-graph/epistemic-layers.md"
+  - "docs/axioms-graph/separation-of-powers.md"
 status: active
 ```
 <!-- meta:end -->

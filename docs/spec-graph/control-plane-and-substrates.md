@@ -80,7 +80,7 @@ ACYCLICITY LAW: galdra ──▶ leaf substrate (ALLOWED) | leaf substrate ─[X
 
 * **Strict Acyclicity (`MUST NOT`):** Leaf `Makefile` targets (`fmt`, `vet`, `test`, `build`, `dist`) MUST NOT invoke `galdra` recursively; enforced by `galdra audit` static inspection of `Makefile` and CI tests.
 * **Zero Silent Green (`MUST`):** Any `ci` execution that skips a stage MUST emit `certified: false` (JSON) or `UNCERTIFIED` (terminal); enforced by `internal/cli` unit tests.
-* **Zero `//go:embed` Coupling (`MUST NOT`):** Control-plane packages (`internal/dag`, `internal/pr`) MUST inspect repository files at runtime and MUST NOT embed `constitution/` into the compiled binary; enforced by `galdra audit`.
+* **Zero `//go:embed` Coupling (`MUST NOT`):** Control-plane packages (`internal/guard` and `internal/gitx`, `internal/pr`) MUST inspect repository files at runtime and MUST NOT embed `constitution/` into the compiled binary; enforced by `galdra audit`.
 * **Least-Privilege GitHub Actions Integration (`MUST`):** Workflows invoking `galdra ci` and `galdra pr preview --format github-summary` MUST operate under `permissions: contents: read` with `fetch-depth: 0`; enforced by `actionlint` and `zizmor`.
 
 ## 6. Executable Conformance Test Vectors
@@ -96,7 +96,7 @@ ACYCLICITY LAW: galdra ──▶ leaf substrate (ALLOWED) | leaf substrate ─[X
 
 * **Governing Architecture & Axioms:** [[ARCHITECTURE]] · [[constitution/axioms/system-topologies]] · [[constitution/axioms/document-substrate]]
 * **Sibling Specifications:** [[spec/cli-and-errors]] · [[spec/distribution-and-ci]] · [[spec/child-topologies]]
-* **Automated Enforcement Targets:** `internal/cli/*_test.go`, `internal/dag/guard_test.go`, `internal/pr/preview_test.go`, and `.github/workflows/ci.yml`.
+* **Automated Enforcement Targets:** `internal/cli/*_test.go`, `internal/guard/guard_test.go`, `internal/pr/preview_test.go`, and `.github/workflows/ci.yml`.
 
 <!-- meta:start -->
 ```yaml
@@ -109,12 +109,12 @@ domain: galdra
 created_at_utc: 2026-12-19T12:32:00Z
 updated_at_utc: 2026-12-19T12:32:00Z
 governed_by:
-  - "constitution/infometria/spec/SKILL.md"
-  - "constitution/axioms/document-substrate.md"
+  - "skills/infometry/spec/SKILL.md"
+  - "docs/axioms-graph/document-substrate.md"
 depends_on:
   - "ARCHITECTURE.md"
-  - "spec/cli-and-errors.md"
-  - "spec/distribution-and-ci.md"
+  - "docs/spec-graph/cli-and-errors.md"
+  - "docs/spec-graph/distribution-and-ci.md"
 status: active
 gate_receipt:
   source_approval: "approved (2026-12-19: GALDRA-SPEC-CLI-ERRORS, GALDRA-SPEC-DISTRIBUTION-CI, GALDRA-AXIOM-SYSTEM-TOPOLOGIES, GALDRA-ARCHITECTURE)"
