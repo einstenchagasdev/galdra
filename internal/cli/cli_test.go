@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -228,5 +231,143 @@ func TestExitCodeTriadAndStreamPurity(t *testing.T) {
 				t.Fatalf("reason %q is not a valid err_* snake_case reason", derr.Reason)
 			}
 		})
+	}
+}
+
+func TestUniversalHelpFlagsExitZero(t *testing.T) {
+	for _, args := range [][]string{{"-h"}, {"--help"}, {"-h", "--json"}, {"--json", "--help"}} {
+		var buf bytes.Buffer
+		if err := Run(args, &buf); err != nil {
+			t.Fatalf("Run(%v) returned error: %v", args, err)
+		}
+		if buf.Len() == 0 {
+			t.Fatalf("Run(%v) emitted empty output", args)
+		}
+	}
+	for _, cmd := range Commands() {
+		targets := [][]string{{cmd.Name}}
+		for _, sub := range cmd.Subcommands {
+			targets = append(targets, []string{cmd.Name, sub.Name})
+		}
+		for _, path := range targets {
+			for _, suffix := range [][]string{{"-h"}, {"--help"}, {"-h", "--json"}, {"--help", "--json"}} {
+				args := append(append([]string{}, path...), suffix...)
+				var buf bytes.Buffer
+				if err := Run(args, &buf); err != nil {
+					t.Fatalf("Run(%v) failed: %v", args, err)
+				}
+				if strings.Contains(strings.Join(suffix, " "), "--json") {
+					var p struct {
+						OK      bool    `json:"ok"`
+						Command Command `json:"command"`
+					}
+					if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &p); err != nil || !p.OK || p.Command.Name != path[len(path)-1] {
+						t.Fatalf("Run(%v) unexpected JSON help: %q (%v)", args, buf.String(), err)
+					}
+				} else if !strings.Contains(buf.String(), path[len(path)-1]) {
+					t.Fatalf("Run(%v) human help missing command name: %q", args, buf.String())
+				}
+			}
+		}
+	}
+}
+
+func TestPRReviewFlagsAndContractHints(t *testing.T) {
+	cases := []struct {
+		args       []string
+		wantReason string
+	}{
+		{args: nil, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"--bogus"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"nonexistent"}, wantReason: diag.ReasonUnknownCommand},
+		{args: []string{"pr", "review", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"pr", "review", "--pr", "abc"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"pr", "review", "--base"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"pr", "review", "extra"}, wantReason: diag.ReasonUnexpectedArg},
+	}
+	for _, tc := range cases {
+		var stdout bytes.Buffer
+		err := Run(tc.args, &stdout)
+		if err == nil || stdout.Len() != 0 {
+			t.Fatalf("Run(%v) want contract error with 0 stdout bytes, got err=%v stdout=%q", tc.args, err, stdout.String())
+		}
+		derr := diag.FromError("", err)
+		if derr.Reason != tc.wantReason || strings.TrimSpace(derr.Hint) == "" {
+			t.Fatalf("Run(%v) reason=%q hint=%q, want reason=%q + non-empty hint", tc.args, derr.Reason, derr.Hint, tc.wantReason)
+		}
+	}
+}
+
+func TestCommandToDocsAndSkillsSync(t *testing.T) {
+	repoRoot := filepath.Join("..", "..")
+	specPath := filepath.Join(repoRoot, "docs", "spec-graph", "cli-and-errors.md")
+	specBytes, err := os.ReadFile(specPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", specPath, err)
+	}
+	specText := string(specBytes)
+	for _, cmd := range Commands() {
+		wantTop := "galdra " + cmd.Name
+		if !strings.Contains(specText, wantTop) {
+			t.Errorf("undocumented command %q missing from %s", wantTop, specPath)
+		}
+		for _, sub := range cmd.Subcommands {
+			wantSub := "galdra " + cmd.Name + " " + sub.Name
+			if !strings.Contains(specText, wantSub) {
+				t.Errorf("undocumented subcommand %q missing from %s", wantSub, specPath)
+			}
+		}
+	}
+
+	skillsDir := filepath.Join(repoRoot, "skills")
+	checked := 0
+	err = filepath.WalkDir(skillsDir, func(path string, d fs.DirEntry, werr error) error {
+		if werr != nil || d.IsDir() || d.Name() != "SKILL.md" {
+			return werr
+		}
+		raw, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return rerr
+		}
+		inBlock := false
+		for _, line := range strings.Split(string(raw), "\n") {
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "galdra_primitives:" {
+				inBlock = true
+				continue
+			}
+			if !inBlock {
+				continue
+			}
+			if !strings.HasPrefix(line, "  -") && !strings.HasPrefix(line, "\t-") {
+				inBlock = false
+				continue
+			}
+			item := strings.Trim(strings.TrimSpace(strings.TrimPrefix(trimmed, "-")), `"'`)
+			fields := strings.Fields(item)
+			if len(fields) < 2 || fields[0] != AppName {
+				t.Errorf("%s: invalid galdra_primitives entry %q", path, item)
+				continue
+			}
+			checked++
+			cmd, ok := findCommand(fields[1])
+			if !ok {
+				t.Errorf("%s: dead primitive %q (command %q not registered)", path, item, fields[1])
+				continue
+			}
+			if len(cmd.Subcommands) > 0 {
+				if len(fields) < 3 {
+					t.Errorf("%s: incomplete subcommand primitive %q", path, item)
+					continue
+				}
+				if _, sok := findSubcommand(cmd, fields[2]); !sok {
+					t.Errorf("%s: dead subcommand primitive %q", path, item)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil || checked == 0 {
+		t.Fatalf("walk skills err=%v checked=%d", err, checked)
 	}
 }

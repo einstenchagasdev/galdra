@@ -21,12 +21,13 @@ Galdra separates coarse process control flow (POSIX exit codes) from machine-rea
   "command": "compile",
   "reason": "err_syntax_invalid",
   "message": "unexpected token '}' at line 4, column 12",
+  "hint": "run 'galdra init --help' or close the block before line 4",
   "line": 4,
   "column": 12
 }
 ```
 
-- **Field Stability Law:** `ok` (boolean `false`), `command` (string), `reason` (frozen `snake_case` enum), and `message` (human-readable diagnostic prose) are required on every error object. Source coordinates (`file`, `line`, `column`) are omitted when not applicable (`omitempty`). Downstream automation MUST key strictly on `reason` and exit code, never on `message` prose.
+- **Field Stability Law:** `ok` (boolean `false`), `command` (string), `reason` (frozen `snake_case` enum), and `message` (human-readable diagnostic prose) are required on every error object. Actionable remediation guidance (`hint`) and source coordinates (`file`, `line`, `column`) are optional and omitted when empty (`omitempty`). Downstream automation MUST key strictly on `reason` and exit code, never on `message` or `hint` prose.
 
 ## 3. Neutral `internal/diag` Package & Exit Boundary
 
@@ -41,14 +42,24 @@ Every error emitted by Galdra maps to a registered `snake_case` identifier in `i
 - **CLI & Dispatch (`KindContract`, `exit 2`):** `err_unknown_command`, `err_invalid_flag`, `err_missing_required_arg`, `err_unexpected_arg`.
 - **Compiler & Syntax (`KindContract`, `exit 2` — additive `internal/interpreter`):** `err_syntax_invalid`, `err_cycle_detected`, `err_undefined_symbol`, `err_invalid_template_arg`, `err_unknown_phase`.
 - **Runtime & Policy (`KindContract`, `exit 2` — additive `internal/engine`):** `err_phase_already_exists`, `err_not_initialized`, `err_path_escape`, `err_policy_violation`.
-- **Infrastructure & Environment (`KindRuntime`, `exit 1`):** `err_io`, `err_network`, `err_rate_limit`, `err_internal`.
+- **Governance, Judiciary & Anti-Dilution (`KindContract`, `exit 2` — `internal/guard`):** `err_dag_immutability_violation`, `err_dag_ancestry_violation`, `err_topology_mismatch`, `err_airgap_violation`, `err_constitution_duplication`, `err_backmatter_invalid`, `err_blast_radius_exceeded`, `err_opsec_leak`, `err_critic_seal_invalid`, `err_arch_cycle`, `err_anti_dilution`, `err_fsm_transition_invalid`.
+- **Infrastructure & Environment (`KindRuntime`, `exit 1`):** `err_io`, `err_network`, `err_rate_limit`, `err_substrate_missing`, `err_substrate_failed`, `err_internal`.
 
 ## 5. Single-Registry `Help == Dispatch` Contract (`internal/cli`)
 
 - **Single Source of Truth:** All CLI verbs, short descriptions, usage templates, accepted local flags, and handler bindings MUST be declared once in a programmatic registry inside `internal/cli`. Static hand-written `help.go` text detached from the command dispatcher is strictly prohibited.
-- **Genesis Surface (`v0.0.0` Core):**
+- **Universal `-h` / `--help` Contract:** Every registered command and subcommand MUST honor `-h` and `--help`, rendering registry-derived usage onto `stdout` with `exit 0` and zero side effects (honoring `--json` when passed).
+- **Live Registered Command Surface (`internal/cli`):**
   - `galdra help [command] [--json]` — Renders usage documentation derived directly from the live command registry (`exit 0`; unknown topic returns `exit 2` with `err_unknown_command`).
   - `galdra version [--json]` — Emits strict 3-part SemVer metadata (`version`, `commit`, `build_date`) injected via `-ldflags` (`exit 0`, zero 4-part strings).
+  - `galdra init <tipo> <project> [--dry-run] [--json]` — Materializes kernel-confined (`os.OpenRoot`) topology workspaces with atomic two-pass preflight.
+  - `galdra doctor [--json]` — Audits host substrate tool availability (`git`, `make`, `go`, `actionlint`, `zizmor`).
+  - `galdra audit [dir] [--mode normative] [--json]` — Runs 4-zone Markdown/Backmatter, skill-namespace, and DSM modularity checks.
+  - `galdra ci [--base <ref>] [--head <ref>] [--skip <stage,...>] [--proceed-anyway] [--json]` — Executes the local-==CI verification microkernel.
+  - `galdra cd [--json]` — Emits the CD promotion readiness boundary contract.
+  - `galdra dag` (`galdra dag check`, `galdra dag graph`) — Enforces DAG immutability, OPSEC quarantine, P-18 anti-dilution, `stg -> prx` FSM, Empirical PR Bounds, and Mermaid/DOT commit graph rendering.
+  - `galdra pr` (`galdra pr preview`, `galdra pr review`) — Renders the Canonical PR Identity Card, Go AST / Markdown Section Semantic Leaf Diff (`+Nc/-Mc`), Empirical PR Bounds verdict, optional `git range-diff`, offline-safe `gh pr view` metadata, and `--out <path>` report export.
+  - `galdra update [--check|--prompt|--apply] [--force-check] [--api-url <url>] [--prefix <dir>] [--json]` — Checks releases with 24h TTL and applies SHA-256 verified upgrades.
 - **Additive Future Surface (`[AUTHORIAL]` Planned Minors):** `compile`, `init`, `update` (and subsequent `audit`, `ingest`) register additively into the same `internal/cli` registry without modifying existing exit codes, JSON envelopes, or help generation mechanics.
 - **Parity Fitness Check:** Automated unit tests in `internal/cli` and `cmd/galdra` MUST verify that every dispatched command appears in `galdra help --json`, every documented command dispatches cleanly, unknown commands/flags fail closed with `exit 2` and zero `stdout` bytes, and `grep` across `internal/` confirms zero `os.Exit` calls.
 
@@ -63,8 +74,10 @@ domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
 updated_at_utc: 2026-12-19T03:05:00Z
 governed_by:
-  - "constitution/infometria/error-protocol/SKILL.md"
-  - "constitution/axioms/document-substrate.md"
+  - "skills/infometry/error-protocol/SKILL.md"
+  - "docs/axioms-graph/document-substrate.md"
+  - "docs/adr-graph/semantic-leaf-diff-and-pr-review-contract.md"
+  - "docs/adr-graph/branch-only-engineering-and-personal-features-isolation.md"
 depends_on:
   - "ARCHITECTURE.md"
 status: active

@@ -66,7 +66,7 @@ func runInit(args []string, initialJSON bool, stdout io.Writer) error {
 		diff, derr := engine.Diff(target, plan)
 		if derr != nil {
 			if errors.Is(derr, engine.ErrSymlinkEscape) {
-				return diag.Contract(cmdName, "err_path_escape", derr.Error())
+				return diag.Contract(cmdName, diag.ReasonPathEscape, derr.Error())
 			}
 			return diag.Runtime(cmdName, diag.ReasonIO, derr.Error())
 		}
@@ -82,10 +82,10 @@ func runInit(args []string, initialJSON bool, stdout io.Writer) error {
 	res, ierr := engine.Init(target, plan)
 	if ierr != nil {
 		if errors.Is(ierr, engine.ErrPhaseAlreadyExists) {
-			return diag.Contract(cmdName, "err_phase_already_exists", ierr.Error())
+			return diag.Contract(cmdName, diag.ReasonPhaseAlreadyExists, ierr.Error())
 		}
 		if errors.Is(ierr, engine.ErrSymlinkEscape) {
-			return diag.Contract(cmdName, "err_path_escape", ierr.Error())
+			return diag.Contract(cmdName, diag.ReasonPathEscape, ierr.Error())
 		}
 		return diag.Runtime(cmdName, diag.ReasonIO, ierr.Error())
 	}
