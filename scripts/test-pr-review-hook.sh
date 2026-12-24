@@ -568,6 +568,45 @@ def n10():
     return out == {}
 
 
+def p11():
+    resp = (
+        "```text\n"
+        "internal/\n"
+        "└─ guard/\n"
+        "  └─ fsm.go [M] (+20L/-0L) # Adds subbranch purity verification\n"
+        "```\n"
+    )
+    t = write_transcript(
+        "p11",
+        [
+            {"type": "USER", "content": "pr review"},
+            {"type": "ASSISTANT", "content": resp},
+        ],
+    )
+    out = run_hook({"hookEventName": "Stop", "continuationActive": False, "terminationReason": "NO_TOOL_CALL", "lastUserInput": "pr review", "transcriptPath": t})
+    return out.get("decision") == "continue" and "Invariant (b)" in out.get("reason", "")
+
+
+def n11():
+    resp = (
+        "Layer 1 [EXTRACTED]: release/1.2 -> origin/main.\n\n"
+        "```text\n"
+        "docs/\n"
+        "└─ adr-graph/\n"
+        "  └─ intermediate-branch-ci-flow-fsm-and-isolated-test-profiles.md [A] [#8]\n"
+        "```\n"
+    )
+    t = write_transcript(
+        "n11",
+        [
+            {"type": "USER", "content": "pr review"},
+            {"type": "ASSISTANT", "content": resp},
+        ],
+    )
+    out = run_hook({"hookEventName": "Stop", "continuationActive": False, "terminationReason": "NO_TOOL_CALL", "lastUserInput": "pr review", "transcriptPath": t})
+    return out == {}
+
+
 positive_cases = [
     ("P01", "PreInvocation EN pr review injects protojson identity + counts", p01),
     ("P02", "PreInvocation PT apresentar/ultimo pr via GALDRA_REPO_DIR", p02),
@@ -579,6 +618,7 @@ positive_cases = [
     ("P08", "Stop blocks Markdown table outside code fences", p08),
     ("P09", "Stop blocks fenced diff > 8 changed lines", p09),
     ("P10", "Stop blocks unreplaced [SYNTHESIS REQUIRED] via SKILL.md read", p10),
+    ("P11", "Stop blocks wide bloated tree line with inline comment > 56 cols", p11),
 ]
 
 negative_cases = [
@@ -592,6 +632,7 @@ negative_cases = [
     ("N08", "Stop passes ANSI-colored tree with visible width <= 56 cols", n08),
     ("N09", "Stop honors continuationActive=true anti-loop guard", n09),
     ("N10", "Stop ignores USER_CANCELED turn", n10),
+    ("N11", "Stop allows irreducible bare 62-char compact filename without FPR", n11),
 ]
 
 tp = fp = tn = fn = 0
@@ -621,7 +662,7 @@ fnr = fn / n_pos if n_pos else 0.0
 hlh_fpr_upper = (3.0 / n_neg) if fp == 0 and n_neg > 0 else fpr
 hlh_fnr_upper = (3.0 / n_pos) if fn == 0 and n_pos > 0 else fnr
 
-print("\n=== Confusion Matrix Summary (20-Case Tested Sample) ===")
+print("\n=== Confusion Matrix Summary (22-Case Tested Sample) ===")
 print(f"TP={tp}  FP={fp}  TN={tn}  FN={fn}  (Total={tp + fp + tn + fn})")
 print(f"Observed FPR = {fpr:.4f} ({fp}/{n_neg})")
 print(f"Observed FNR = {fnr:.4f} ({fn}/{n_pos})")
@@ -629,8 +670,8 @@ print(
     f"Hanley-Lippman-Hand 95% Upper Bound (3/n for 0-event sample): "
     f"FPR <= {hlh_fpr_upper:.4f} (3/{n_neg}), FNR <= {hlh_fnr_upper:.4f} (3/{n_pos})"
 )
-print("Note: Sample-Honesty framing — 0/10 observed errors reflect tested fixtures, not a universal production guarantee.")
+print("Note: Sample-Honesty framing — 0/11 observed errors reflect tested fixtures, not a universal production guarantee.")
 
-if fp != 0 or fn != 0 or tp != 10 or tn != 10:
+if fp != 0 or fn != 0 or tp != 11 or tn != 11:
     sys.exit(1)
 PY
