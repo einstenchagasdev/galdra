@@ -184,16 +184,17 @@ func extractInternalImportPkg(trimmed string) string {
 // isReleaseBranchRef reports whether the inspected head belongs to a release/*
 // accumulation branch where Empirical PR Bounds are enforced per individual commit.
 func isReleaseBranchRef(ctx context.Context, git *gitx.GitRunner, headRef string) bool {
-	if strings.HasPrefix(headRef, "release/") || strings.HasPrefix(headRef, "sub/release-") || strings.HasPrefix(os.Getenv("GITHUB_HEAD_REF"), "release/") || strings.HasPrefix(os.Getenv("GITHUB_HEAD_REF"), "sub/release-") {
-		return true
+	isRel := func(ref string) bool {
+		return strings.HasPrefix(ref, "release/") || strings.HasPrefix(ref, "sub/release-")
 	}
-	if headRef == "" || headRef == "HEAD" {
-		if br, err := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); err == nil {
-			b := strings.TrimSpace(br)
-			return strings.HasPrefix(b, "release/") || strings.HasPrefix(b, "sub/release-")
-		}
+	if headRef != "" && headRef != "HEAD" {
+		return isRel(headRef)
 	}
-	return false
+	if br, err := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); err == nil {
+		return isRel(strings.TrimSpace(br))
+	}
+	// Detached HEAD (e.g., GitHub Actions pull_request checkout): fall back to GITHUB_HEAD_REF.
+	return isRel(strings.TrimSpace(os.Getenv("GITHUB_HEAD_REF")))
 }
 
 func evaluateBoundsViolations(ctx context.Context, git *gitx.GitRunner, label, priorRef, newRef string, diffArgs []string) []Violation {
