@@ -55,7 +55,7 @@ extract_section() {
   awk -v hdr="${header}" '
     BEGIN { in_sec = 0 }
     $0 == hdr { in_sec = 1; next }
-    in_sec && /^(Operation:|Causal Order:|Problem:|Applied Solution:|Methodology Used:|Empirical Proof:|Artifact Delta Inventory:|Signed-off-by:)/ { in_sec = 0 }
+    in_sec && (/^[A-Z][A-Za-z0-9 _-]+:[[:space:]]*$/ || /^(Operation:|Causal Order:|Signed-off-by:|Co-authored-by:|Fixes:)/) { in_sec = 0 }
     in_sec { print }
   ' "${CLEAN_FILE}"
 }
