@@ -827,3 +827,56 @@ func TestReleaseBranchPerCommitBoundsVsFeatureRangeBounds(t *testing.T) {
 		t.Fatalf("expected release/1.2 containing a 420-SLOC commit to fail closed")
 	}
 }
+
+func TestIsReleaseBranchRefEnvPrecedence(t *testing.T) {
+	dir := t.TempDir()
+	gitExec := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+		}
+		return strings.TrimSpace(string(out))
+	}
+	gitExec("init", "-b", "main")
+	gitExec("config", "user.name", "test")
+	gitExec("config", "user.email", "test@users.noreply.github.com")
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Base\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitExec("add", "README.md")
+	gitExec("-c", "commit.gpgsign=false", "commit", "-m", "base")
+	gitExec("checkout", "-b", "feat/smuggle")
+	sha := gitExec("rev-parse", "HEAD")
+
+	g := gitx.NewGitRunner(dir)
+	ctx := context.Background()
+
+	// Attached feat/* MUST NOT be overridden by outer GITHUB_HEAD_REF=release/1.2.
+	t.Setenv("GITHUB_HEAD_REF", "release/1.2")
+	if isReleaseBranchRef(ctx, g, "HEAD") {
+		t.Fatalf("attached feat/smuggle must not be classified as release branch via GITHUB_HEAD_REF")
+	}
+	if isReleaseBranchRef(ctx, g, "feat/smuggle") {
+		t.Fatalf("explicit feat/smuggle ref must not be classified as release branch via GITHUB_HEAD_REF")
+	}
+	if !isReleaseBranchRef(ctx, g, "release/1.2") {
+		t.Fatalf("explicit release/1.2 ref must be classified as release branch")
+	}
+
+	// Detached HEAD (GitHub Actions pull_request checkout) MUST fall back to GITHUB_HEAD_REF.
+	gitExec("checkout", "--detach", sha)
+	if !isReleaseBranchRef(ctx, g, "HEAD") {
+		t.Fatalf("detached HEAD with GITHUB_HEAD_REF=release/1.2 must be classified as release branch")
+	}
+	t.Setenv("GITHUB_HEAD_REF", "feat/smuggle")
+	if isReleaseBranchRef(ctx, g, "HEAD") {
+		t.Fatalf("detached HEAD with GITHUB_HEAD_REF=feat/smuggle must not be classified as release branch")
+	}
+	t.Setenv("GITHUB_HEAD_REF", "")
+	if isReleaseBranchRef(ctx, g, "HEAD") {
+		t.Fatalf("detached HEAD with empty GITHUB_HEAD_REF must not be classified as release branch")
+	}
+}
