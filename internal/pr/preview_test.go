@@ -206,3 +206,41 @@ func TestComputeBlastRadiusBudgetAndRender(t *testing.T) {
 		t.Fatalf("missing empirical bounds line in github-summary render:\n%s", ghOut)
 	}
 }
+
+func TestPreviewReleaseBranchPerCommitBoundsParity(t *testing.T) {
+	t.Parallel()
+	repo := createFixtureRepo(t)
+	writeLarge := func(name string, n int) {
+		var b strings.Builder
+		b.WriteString("package p\nfunc F" + name + "() int {\n\tx := 0\n")
+		for i := 0; i < n; i++ {
+			b.WriteString("\tx++\n")
+		}
+		b.WriteString("\treturn x\n}\n")
+		writeFixtureFile(t, repo, "pkg/"+name+".go", b.String())
+	}
+	runFixtureGit(t, repo, "checkout", "-q", "-b", "feat/overflow")
+	writeLarge("a", 250)
+	runFixtureGit(t, repo, "add", "pkg/a.go")
+	runFixtureGit(t, repo, "commit", "-q", "-m", "feat: a\n\nSigned-off-by: T <t@example.invalid>")
+	writeLarge("b", 250)
+	runFixtureGit(t, repo, "add", "pkg/b.go")
+	runFixtureGit(t, repo, "commit", "-q", "-m", "feat: b\n\nSigned-off-by: T <t@example.invalid>")
+
+	repFeat, err := Preview(context.Background(), PreviewOptions{RepoDir: repo, Base: "main", Head: "HEAD", Format: "terminal"})
+	if err != nil {
+		t.Fatalf("Preview(feat) err: %v", err)
+	}
+	if repFeat.OK || repFeat.BlastRadius.OK {
+		t.Fatalf("expected feat/overflow 500 SLOC cumulative range to fail Preview, got OK=true")
+	}
+
+	runFixtureGit(t, repo, "checkout", "-q", "-b", "release/1.2", "feat/overflow")
+	repRel, err := Preview(context.Background(), PreviewOptions{RepoDir: repo, Base: "main", Head: "HEAD", Format: "terminal"})
+	if err != nil {
+		t.Fatalf("Preview(release) err: %v", err)
+	}
+	if !repRel.OK || !repRel.BlastRadius.OK {
+		t.Fatalf("expected release/1.2 with bounded 250-SLOC commits to pass Preview, got %+v", repRel.BlastRadius)
+	}
+}

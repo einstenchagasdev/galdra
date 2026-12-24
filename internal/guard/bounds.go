@@ -17,6 +17,7 @@ const (
 	MaxSemanticCodeLOC     = 400 // SmartBear/Cisco: defect-detection peak <= 400 executable SLOC
 	ExceptionMechanicalLSC = "google_lsc_mechanical_refactor"
 	ExceptionFormalProof   = "lean4_machine_checked_proof"
+	ExceptionReleaseBranch = "release_branch_per_commit_bounds"
 )
 
 // PRBoundsReport holds empirically grounded PR bounds and explicit exceptions.
@@ -220,4 +221,48 @@ func evaluateBoundsViolations(ctx context.Context, git *gitx.GitRunner, label, p
 		}}
 	}
 	return nil
+}
+
+// EvaluateRangeBounds evaluates Empirical PR Bounds over baseRef..headRef.
+// On release/* accumulation branches, every non-merge commit in merge-base..headRef
+// is individually enforced against <=10 semantic files and <=400 SLOC; on all other
+// branches, the full cumulative range is enforced unchanged.
+func EvaluateRangeBounds(ctx context.Context, git *gitx.GitRunner, baseRef, headRef string) (*PRBoundsReport, error) {
+	if !isReleaseBranchRef(ctx, git, headRef) {
+		return EvaluatePRBounds(ctx, git, baseRef+".."+headRef)
+	}
+	prior := baseRef
+	if mb, err := git.Run(ctx, "merge-base", baseRef, headRef); err == nil && strings.TrimSpace(mb) != "" {
+		prior = strings.TrimSpace(mb)
+	}
+	raw, err := git.Run(ctx, "rev-list", "--no-merges", prior+".."+headRef)
+	if err != nil {
+		return EvaluatePRBounds(ctx, git, baseRef+".."+headRef)
+	}
+	agg, err := EvaluatePRBounds(ctx, git, prior+".."+headRef)
+	if err != nil {
+		return nil, err
+	}
+	allOK := true
+	for _, sha := range strings.Fields(raw) {
+		if b, bErr := EvaluatePRBounds(ctx, git, sha+"^", sha); bErr == nil && !b.OK {
+			allOK = false
+			break
+		}
+	}
+	agg.OK = allOK
+	if allOK {
+		hasExc := false
+		for _, e := range agg.Exceptions {
+			if e == ExceptionReleaseBranch {
+				hasExc = true
+				break
+			}
+		}
+		if !hasExc {
+			agg.Exceptions = append(agg.Exceptions, ExceptionReleaseBranch)
+			sort.Strings(agg.Exceptions)
+		}
+	}
+	return agg, nil
 }

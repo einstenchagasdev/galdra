@@ -262,13 +262,16 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		report.MermaidDAG = mermaid
 	}
 
-	var boundsArgs []string
+	var (
+		b    *guard.PRBoundsReport
+		bErr error
+	)
 	if opts.Staged {
-		boundsArgs = []string{"--cached", "HEAD"}
+		b, bErr = guard.EvaluatePRBounds(ctx, git, "--cached", "HEAD")
 	} else {
-		boundsArgs = []string{rangeSpec}
+		b, bErr = guard.EvaluateRangeBounds(ctx, git, report.BaseRef, report.HeadRef)
 	}
-	if b, bErr := guard.EvaluatePRBounds(ctx, git, boundsArgs...); bErr == nil && b != nil {
+	if bErr == nil && b != nil {
 		report.BlastRadius = *b
 	} else {
 		report.BlastRadius = guard.PRBoundsReport{
