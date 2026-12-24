@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/brontesiastudio/galdra/internal/diag"
 )
 
 func TestValidateMarkdownTreeZoneIsolation(t *testing.T) {
@@ -185,5 +187,81 @@ func TestBackmatterBrokenLinkRejected(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected backmatter.broken_link violation, got %+v", rep.Violations)
+	}
+}
+
+func TestSkillMissingFrontmatterGuard(t *testing.T) {
+	t.Parallel()
+
+	writeFile := func(root, rel, content string) {
+		t.Helper()
+		full := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Happy path: single-line quoted description, folded block-scalar description,
+	// and a kebab-case non-SKILL.md support reference doc under skills/.
+	validDir := t.TempDir()
+	writeFile(validDir, "skills/delivery/sample-inline/SKILL.md",
+		"---\nname: delivery-sample-inline\ndescription: \"Valid inline description.\"\n---\n\n# Sample Inline Skill\n")
+	writeFile(validDir, "skills/delivery/sample-folded/SKILL.md",
+		"---\nname: delivery-sample-folded\ndescription: >-\n  Valid folded multi-line description.\n---\n\n# Sample Folded Skill\n")
+	writeFile(validDir, "skills/delivery/sample-inline/reference-notes.md",
+		"# Reference Notes\n\nSupport doc without frontmatter.\n")
+
+	validRep, err := ValidateMarkdownTree(validDir)
+	if err != nil {
+		t.Fatalf("ValidateMarkdownTree(validDir) error = %v", err)
+	}
+	if len(validRep.Violations) != 0 {
+		t.Fatalf("expected 0 violations on valid skills tree, got: %+v", validRep.Violations)
+	}
+
+	// Adversarial negative controls:
+	// 1. Legacy # H1 SKILL.md without Line-1 --- YAML frontmatter.
+	// 2. Leading blank line before --- (defeats Line-1 Progressive Disclosure).
+	// 3. Line-1 --- frontmatter missing both name: and description:.
+	// 4. Empty folded block-scalar description (description: >- with no indented body).
+	badDir := t.TempDir()
+	writeFile(badDir, "skills/legacy-no-fm/SKILL.md",
+		"# Legacy Skill Without Frontmatter\n\nBody.\n")
+	writeFile(badDir, "skills/leading-blank/SKILL.md",
+		"\n---\nname: leading-blank\ndescription: \"Shifted off Line 1.\"\n---\n\n# Leading Blank\n")
+	writeFile(badDir, "skills/empty-fields/SKILL.md",
+		"---\ntitle: wrong-keys-only\n---\n\n# Missing Name And Description\n")
+	writeFile(badDir, "skills/empty-block-desc/SKILL.md",
+		"---\nname: empty-block-desc\ndescription: >-\n---\n\n# Empty Folded Description\n")
+
+	badRep, err := ValidateMarkdownTree(badDir)
+	if err != nil {
+		t.Fatalf("ValidateMarkdownTree(badDir) error = %v", err)
+	}
+
+	type wantKey struct {
+		path   string
+		rule   string
+		reason string
+	}
+	got := make(map[wantKey]bool)
+	for _, v := range badRep.Violations {
+		got[wantKey{path: v.Path, rule: v.Rule, reason: v.Reason}] = true
+	}
+
+	expected := []wantKey{
+		{path: "skills/legacy-no-fm/SKILL.md", rule: "skill.missing_frontmatter", reason: diag.ReasonZoneViolation},
+		{path: "skills/leading-blank/SKILL.md", rule: "skill.missing_frontmatter", reason: diag.ReasonZoneViolation},
+		{path: "skills/empty-fields/SKILL.md", rule: "skill.frontmatter_name", reason: diag.ReasonZoneViolation},
+		{path: "skills/empty-fields/SKILL.md", rule: "skill.frontmatter_description", reason: diag.ReasonZoneViolation},
+		{path: "skills/empty-block-desc/SKILL.md", rule: "skill.frontmatter_description", reason: diag.ReasonZoneViolation},
+	}
+	for _, want := range expected {
+		if !got[want] {
+			t.Errorf("missing expected violation %+v; got violations: %+v", want, badRep.Violations)
+		}
 	}
 }

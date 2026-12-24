@@ -1,3 +1,8 @@
+---
+name: delivery-ci
+description: "Governs repository-native CI pipelines, Local == CI mechanical parity, SHA-40 pinned GitHub Actions, deadlock-free DeltaSigma Security Gate activation, Day-1 OPSEC scanning, and reproducible double-build SHA-256 verification. Activate when authoring, hardening, or auditing GitHub Actions workflows, Makefile recipes, pre-commit hooks, CODEOWNERS, or scripts/check-invariants.sh."
+---
+
 # Delivery CI Skill — Local == CI Parity & Deadlock-Free Security Gate
 
 > Scope: Canonical operational skill governing repository-native CI pipelines (`.github/workflows/ci.yml`, `Makefile`, `scripts/check-invariants.sh`, `.githooks/pre-commit`, `.github/CODEOWNERS`) across Galdra and Output A child projects, enforcing Local == CI mechanical parity, SHA-40 pinned Actions, deadlock-free `Security Gate (sec)` activation on $\Delta\Sigma$, Day-1 public-repo OPSEC scanning, and reproducible double-build SHA-256 verification.

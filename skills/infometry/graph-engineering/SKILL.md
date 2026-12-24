@@ -1,3 +1,8 @@
+---
+name: infometry-graph-engineering
+description: "Synthesizes Dual-Graph topology (timeless infometry versus chronological execution odometer), epistemic immutability, isomorphic (a, b, c, d) naming, blocking health hard gates, inductive intent-to-class mapping, and the Gate A -> Gate B -> Gate C empirical synthesis pipeline. Activate when scaffolding engineering knowledge graphs, auditing topology and link integrity, or running normative synthesis."
+---
+
 # Graph Engineering Skill — Dual-Graph Architecture & Normative Synthesis
 
 > Scope: Unified graph-engineering skill synthesizing Dual-Graph topology, epistemic immutability, isomorphic `(a, b, c, d)` odometer naming, blocking health hard gates, inductive intent-to-class mapping, and the three-gate empirical synthesis pipeline (`Gate A -> Gate B -> Gate C`).

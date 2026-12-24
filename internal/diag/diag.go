@@ -64,6 +64,7 @@ const (
 	ReasonPhaseAlreadyExists   = "err_phase_already_exists"
 	ReasonTreeAbbreviated      = "err_tree_abbreviated"
 	ReasonOperationPurity      = "err_operation_purity_violation"
+	ReasonZoneViolation        = "err_zone_violation"
 )
 
 var reasonPattern = regexp.MustCompile(`^err_[a-z][a-z0-9_]*$`)

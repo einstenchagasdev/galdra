@@ -1,3 +1,8 @@
+---
+name: engagement-sec-supply-chain-and-ci
+description: "Governs independent periodic security engagement (Critic != Sec) covering least-privilege CI/CD workflows, SHA-40 pinned Actions, zero third-party Go dependency enforcement, Day-1 public-repo OPSEC hygiene, Public Surface Graph versus Private CVD separation, actionlint/zizmor/govulncheck auditing, SLSA provenance, and DAG immutability. Activate when auditing trust-boundary deltas (DeltaSigma), CI/CD security posture, CVEs, OPSEC hygiene, or DAG immutability."
+---
+
 # Security & Supply-Chain Engagement Skill
 
 > Scope: Independent periodic security engagement skill (`sec`, `Critic != Sec`) governing least-privilege CI/CD workflows, full-SHA pinned GitHub Actions, zero external Go dependency enforcement, Day-1 public-repository OPSEC hygiene, Public Surface Graph vs. Private CVD separation, deadlock-free CI Security Gates, `actionlint` and two-gear `zizmor` auditing, `govulncheck`, defense-in-depth filesystem confinement, SLSA v1.2 provenance, and DAG immutability enforcement.

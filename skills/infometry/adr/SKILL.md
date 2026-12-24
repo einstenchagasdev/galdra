@@ -1,3 +1,8 @@
+---
+name: infometry-adr
+description: "Governs authoring and auditing of atomic Architecture Decision Records under docs/adr-graph/, enforcing Type 1 versus Type 2 triage, Y-Statement compression, H0 and rival option defeat, negative operational limits, security surface deltas, confirmation fitness checks, and causal supersession graphs. Activate when authoring, refining, dissolving a Day-0 umbrella, superseding, or auditing an ADR."
+---
+
 # ADR Protocol Skill — Causal Architecture Decision Records
 
 > Scope: Canonical authoring and audit skill for Architecture Decision Records (`docs/adr-graph/`, `layer: infometria`, `node_type: adr`), governing atomic architecturally significant decisions, Type 1 vs. Type 2 triage, Y-Statement compression, defeated alternatives ($H_0$ + rivals), negative operational limits, security surface hooks, confirmation fitness checks, and causal supersession graphs.

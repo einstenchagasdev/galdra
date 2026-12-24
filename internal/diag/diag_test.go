@@ -113,6 +113,7 @@ func TestFrozenReasonCatalog(t *testing.T) {
 		ReasonPhaseAlreadyExists,
 		ReasonTreeAbbreviated,
 		ReasonOperationPurity,
+		ReasonZoneViolation,
 	}
 	for _, r := range valid {
 		if !IsValidReason(r) {

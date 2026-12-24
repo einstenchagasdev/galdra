@@ -1,3 +1,8 @@
+---
+name: engagement-prx-patch
+description: "Governs Plane 2 surgical defect contraction (.c), mandatory read-only pre-contract Diagnostic Probes, the Single-Atom Patch (k=1) fast-path, concurrency ancestry locks, and fail-before-fix regression proofs on sealed main baselines. Activate when triaging, probing, or remediating a production defect or transitive CVE on an already-sealed (a, b, c, 0) baseline."
+---
+
 # Patch Protocol Skill (`.c`) — Surgical Defect Contraction
 
 > Scope: Plane 2 tactical defect-remediation skill governing pre-contract read-only *Diagnostic Probes*, surgical defect contraction (`v<a>/a.b/a.b.c-stg.md`, `c >= 1`), the *Single-Atom Patch* ($k = 1$) fast-path, single production frontier, concurrency ancestry locks, and mandatory fail-before-fix regression proofs.

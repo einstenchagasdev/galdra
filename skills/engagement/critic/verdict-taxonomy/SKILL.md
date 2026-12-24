@@ -1,3 +1,8 @@
+---
+name: engagement-critic-verdict-taxonomy
+description: "Defines the closed four-verdict Judiciary FSM (PASS, FAIL_IMPL, FAIL_SPEC, FAIL_SCOPE), Attempt #2 Anti-Loop Escalation, the zero -crt.md proliferation law, and the append-only Critic Verdict Log schema inside a.b.c.d-prx.md. Activate when emitting a Read-Only Micro-Critic or Macro-Critic ruling or appending a verdict before retry, escalation, or Coordinator seal."
+---
+
 # Verdict Taxonomy & Verdict Log Contract Skill
 
 > Scope: Judiciary verdict contract defining the closed four-verdict FSM (`PASS`, `FAIL_IMPL`, `FAIL_SPEC`, `FAIL_SCOPE`), Attempt `#2` Anti-Loop Escalation, the `0` `-crt.md` file proliferation law, and the append-only `## Critic Verdict Log` schema persisted inside `a.b.c.d-prx.md`.

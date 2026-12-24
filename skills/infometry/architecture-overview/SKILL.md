@@ -1,3 +1,8 @@
+---
+name: infometry-architecture-overview
+description: "Governs authoring and auditing of living present-tense system maps (ARCHITECTURE.md), enforcing Spatial Class A anchoring, Topology-versus-Prose separation, subsystem boundaries, architectural invariants, and anti-drift propagation triggers. Activate when authoring, refreshing, or auditing a system's foundational Architecture Overview hub."
+---
+
 # Architecture Overview Protocol Skill
 
 > Scope: Canonical authoring and audit skill for living present-tense system maps (`ARCHITECTURE.md`, `layer: infometria`, `node_type: hub`, `mutability: living`, Spatial Class: **Class A — Mandatory Spatial Anchor**), governing dual-regime lifecycle, isolated visual-only Spatial Floorplan staging (Gate 0A.5), Topology-vs-Prose separation, subsystem boundaries, architectural invariants, and anti-drift propagation.
