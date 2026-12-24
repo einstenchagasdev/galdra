@@ -133,7 +133,7 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 			report.Violations = append(report.Violations, evaluateBoundsViolations(ctx, git, label, priorRef, newRef, diffArgs)...)
 			report.Violations = append(report.Violations, checkAntiDilution(ctx, git, label, entries, diffArgs)...)
 			if curBr, brErr := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); brErr == nil {
-				report.Violations = append(report.Violations, ValidateCommitOperationPurity(strings.TrimSpace(curBr), label, entries)...)
+				report.Violations = append(report.Violations, checkSubbranchOperationPurity(ctx, git, strings.TrimSpace(curBr), label, newRef, entries)...)
 			}
 		}
 		for _, entry := range entries {

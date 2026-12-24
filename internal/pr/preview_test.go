@@ -244,3 +244,46 @@ func TestPreviewReleaseBranchPerCommitBoundsParity(t *testing.T) {
 		t.Fatalf("expected release/1.2 with bounded 250-SLOC commits to pass Preview, got %+v", repRel.BlastRadius)
 	}
 }
+
+func TestPreviewSemVerContractOrderAndMergeDCO(t *testing.T) {
+	t.Parallel()
+	repo := createFixtureRepo(t)
+	runFixtureGit(t, repo, "checkout", "-q", "-b", "release/1.2")
+
+	stg9 := "# Step 1.2.0.9\n\n## 1. Objective\n\nOlder nine contract objective.\n"
+	stg14 := "# Step 1.2.0.14\n\n## 1. Objective\n\nNewer fourteen contract objective.\n"
+	writeFixtureFile(t, repo, "stg-prx-graphs/v1/1.2/1.2.0.9-stg.md", stg9)
+	runFixtureGit(t, repo, "add", "stg-prx-graphs/v1/1.2/1.2.0.9-stg.md")
+	runFixtureGit(t, repo, "commit", "-q", "-m", "feat: step 9\n\nSigned-off-by: T <t@example.invalid>")
+
+	runFixtureGit(t, repo, "checkout", "-q", "-b", "sub/release-1.2/c/1.2.0.14-fix")
+	writeFixtureFile(t, repo, "stg-prx-graphs/v1/1.2/1.2.0.14-stg.md", stg14)
+	runFixtureGit(t, repo, "add", "stg-prx-graphs/v1/1.2/1.2.0.14-stg.md")
+	runFixtureGit(t, repo, "commit", "-q", "-m", "fix: step 14\n\nSigned-off-by: T <t@example.invalid>")
+
+	runFixtureGit(t, repo, "checkout", "-q", "release/1.2")
+	runFixtureGit(t, repo, "merge", "-q", "--no-ff", "sub/release-1.2/c/1.2.0.14-fix", "-m", "Merge grandchild sub/release-1.2/c/1.2.0.14-fix into release/1.2")
+
+	rep, err := Preview(context.Background(), PreviewOptions{RepoDir: repo, Base: "main", Head: "HEAD", Format: "terminal"})
+	if err != nil {
+		t.Fatalf("Preview failed: %v", err)
+	}
+	if rep.ContractRef != "stg-prx-graphs/v1/1.2/1.2.0.14-stg.md" {
+		t.Fatalf("expected highest SemVer contract 1.2.0.14-stg.md over lexicographical 1.2.0.9-stg.md, got %q", rep.ContractRef)
+	}
+	if rep.ProblemSummary != "Newer fourteen contract objective." {
+		t.Fatalf("unexpected ProblemSummary: %q", rep.ProblemSummary)
+	}
+	if len(rep.MissingDCO) != 0 {
+		t.Fatalf("expected merge commit not to trigger false MissingDCO, got %v", rep.MissingDCO)
+	}
+	foundMerge := false
+	for _, c := range rep.Commits {
+		if c.IsMerge {
+			foundMerge = true
+		}
+	}
+	if !foundMerge {
+		t.Fatalf("expected CommitAudit.IsMerge=true for --no-ff merge commit")
+	}
+}

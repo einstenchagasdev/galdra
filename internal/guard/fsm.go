@@ -209,3 +209,23 @@ func ValidateCommitOperationPurity(branch, label string, entries []diffEntry) []
 	}
 	return out
 }
+
+func checkSubbranchOperationPurity(ctx context.Context, git *gitx.GitRunner, branch, label, newRef string, entries []diffEntry) []Violation {
+	parentSlug, op, _, ok := ParseSubbranch(branch)
+	if !ok || op != "c" {
+		return nil
+	}
+	if label == "staged" {
+		return ValidateCommitOperationPurity(branch, label, entries)
+	}
+	if parent := resolveParentBranchName(ctx, git, parentSlug); parent != "" {
+		target := newRef
+		if target == "" || target == "INDEX" {
+			target = "HEAD"
+		}
+		if out, err := git.Run(ctx, "diff", "-M", "--name-status", "-z", parent+".."+target); err == nil {
+			return ValidateCommitOperationPurity(branch, "subbranch("+parent+".."+target+")", parseNameStatusZ(out))
+		}
+	}
+	return ValidateCommitOperationPurity(branch, label, entries)
+}
