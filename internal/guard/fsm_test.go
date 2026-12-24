@@ -1,8 +1,12 @@
 package guard
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
+	"github.com/brontesiastudio/galdra/internal/gitx"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -128,5 +132,58 @@ func TestSubbranchTopologyAndOperationPurity(t *testing.T) {
 	// .d addition branch adding new production Go file MUST pass
 	if vs := ValidateCommitOperationPurity("sub/release-1.2/d/1.2.0.14-tree-hook", "staged", entries); len(vs) != 0 {
 		t.Fatalf("expected .d addition branch to allow new .go, got %+v", vs)
+	}
+}
+
+func TestSubbranchOperationPurityScopedToParentBranch(t *testing.T) {
+	repo := t.TempDir()
+	git := gitx.NewGitRunner(repo)
+	ctx := context.Background()
+	must := func(args ...string) {
+		t.Helper()
+		if _, err := git.Run(ctx, args...); err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+	}
+	write := func(rel, body string) {
+		t.Helper()
+		full := filepath.Join(repo, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	must("init", "-b", "main")
+	must("config", "user.name", "T")
+	must("config", "user.email", "t@example.invalid")
+	write("README.md", "# test\n")
+	must("add", "README.md")
+	must("commit", "-m", "init")
+
+	// Parent PR branch release/1.2 legitimately adds a new production Go file on .d
+	must("checkout", "-b", "release/1.2")
+	write("pkg/feature.go", "package pkg\nfunc F() int { return 1 }\n")
+	must("add", "pkg/feature.go")
+	must("commit", "-m", "feat: parent addition")
+
+	// Grandchild .c branch modifies existing file -> MUST PASS even when range is main..HEAD
+	must("checkout", "-b", "sub/release-1.2/c/1.2.0.15-fix")
+	write("pkg/feature.go", "package pkg\nfunc F() int { return 2 }\n")
+	must("add", "pkg/feature.go")
+	must("commit", "-m", "fix: modify existing file")
+
+	parentEntries := []diffEntry{{Status: "A", NewPath: "pkg/feature.go"}}
+	if vs := checkSubbranchOperationPurity(ctx, git, "sub/release-1.2/c/1.2.0.15-fix", "range(main..HEAD)", "HEAD", parentEntries); len(vs) != 0 {
+		t.Fatalf("expected .c grandchild modifying parent file to pass when scoped to release/1.2..HEAD, got %+v", vs)
+	}
+
+	// Grandchild .c branch adding a brand-new production Go file MUST STILL FAIL CLOSED
+	write("pkg/sneaky.go", "package pkg\nfunc S() int { return 3 }\n")
+	must("add", "pkg/sneaky.go")
+	must("commit", "-m", "feat: sneaky addition on .c")
+	if vs := checkSubbranchOperationPurity(ctx, git, "sub/release-1.2/c/1.2.0.15-fix", "range(main..HEAD)", "HEAD", parentEntries); len(vs) != 1 || vs[0].Rule != "guard.operation_purity" {
+		t.Fatalf("expected .c grandchild adding new production Go file to fail closed, got %+v", vs)
 	}
 }

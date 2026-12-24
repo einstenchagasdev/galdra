@@ -50,6 +50,7 @@ type CommitAudit struct {
 	Author          string `json:"author,omitempty"`
 	SignatureStatus string `json:"signature_status"`
 	HasDCO          bool   `json:"has_dco"`
+	IsMerge         bool   `json:"is_merge,omitempty"`
 	Subject         string `json:"subject"`
 }
 
@@ -225,8 +226,8 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 		report.SurfaceDelta = computeSurfaceDelta(rangePaths)
 
-		// 3. DCO & commit signature audit over range.
-		logOut, logErr := git.Run(ctx, "log", "--format=%H%x1f%an <%ae>%x1f%G?%x1f%s%x1f%B%x1e", rangeSpec)
+		// 3. DCO & commit signature audit over range (merge commits audited for sig, exempt from DCO).
+		logOut, logErr := git.Run(ctx, "log", "--format=%H%x1f%an <%ae>%x1f%G?%x1f%P%x1f%s%x1f%B%x1e", rangeSpec)
 		if logErr != nil {
 			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git log %s: %v", rangeSpec, logErr))
 		}
@@ -235,8 +236,8 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			if rec == "" {
 				continue
 			}
-			parts := strings.SplitN(rec, "\x1f", 5)
-			if len(parts) < 5 {
+			parts := strings.SplitN(rec, "\x1f", 6)
+			if len(parts) < 6 {
 				continue
 			}
 			hash := strings.TrimSpace(parts[0])
@@ -246,8 +247,9 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			}
 			author := strings.TrimSpace(parts[1])
 			sigStatus := strings.TrimSpace(parts[2])
-			subject := strings.TrimSpace(parts[3])
-			body := parts[4]
+			isMerge := len(strings.Fields(strings.TrimSpace(parts[3]))) > 1
+			subject := strings.TrimSpace(parts[4])
+			body := parts[5]
 			hasDCO := hasSignedOffBy(body)
 
 			report.Commits = append(report.Commits, CommitAudit{
@@ -255,9 +257,10 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 				Author:          author,
 				SignatureStatus: sigStatus,
 				HasDCO:          hasDCO,
+				IsMerge:         isMerge,
 				Subject:         subject,
 			})
-			if !hasDCO {
+			if !hasDCO && !isMerge {
 				report.MissingDCO = append(report.MissingDCO, short)
 			}
 			if !isGoodSignatureStatus(sigStatus) {
@@ -535,19 +538,25 @@ func populateIdentityCard(ctx context.Context, git *gitx.GitRunner, baseRef, hea
 			}
 		}
 	}
-	// Layer 2 (Contract-Derived): prefer frozen *-stg.md Objective from the active diff before commit body.
-	for i := len(r.ChangedFiles) - 1; i >= 0; i-- {
-		p := r.ChangedFiles[i].Path
-		if strings.HasPrefix(p, "stg-prx-graphs/") && strings.HasSuffix(p, "-stg.md") && r.ChangedFiles[i].Status != "D" {
-			ref := shaTarget + ":" + p
-			if staged {
-				ref = ":" + p
-			}
-			if stgBody, err := git.Run(ctx, "show", ref); err == nil {
-				if obj := extractStgObjective(stgBody); obj != "" {
-					r.ContractRef, r.ProblemSource, r.ProblemSummary = p, "contract:"+p, obj
-					break
-				}
+	// Layer 2 (Contract-Derived): prefer highest numeric SemVer *-stg.md Objective from active diff.
+	var stgCandidates []string
+	for _, cf := range r.ChangedFiles {
+		if strings.HasPrefix(cf.Path, "stg-prx-graphs/") && strings.HasSuffix(cf.Path, "-stg.md") && cf.Status != "D" {
+			stgCandidates = append(stgCandidates, cf.Path)
+		}
+	}
+	sort.Slice(stgCandidates, func(i, j int) bool {
+		return compareStgPathDesc(stgCandidates[i], stgCandidates[j])
+	})
+	for _, p := range stgCandidates {
+		ref := shaTarget + ":" + p
+		if staged {
+			ref = ":" + p
+		}
+		if stgBody, err := git.Run(ctx, "show", ref); err == nil {
+			if obj := extractStgObjective(stgBody); obj != "" {
+				r.ContractRef, r.ProblemSource, r.ProblemSummary = p, "contract:"+p, obj
+				break
 			}
 		}
 	}
@@ -650,4 +659,40 @@ func writeIdentityCard(b *strings.Builder, r *PreviewReport, md bool) {
 			fmt.Fprintf(b, "  dirstat: %s\n", strings.Join(r.DirStat, "; "))
 		}
 	}
+}
+
+func parseStgCoord(p string) ([4]int, bool) {
+	var coord [4]int
+	base := p
+	if idx := strings.LastIndexByte(base, '/'); idx >= 0 {
+		base = base[idx+1:]
+	}
+	stem := strings.TrimSuffix(base, "-stg.md")
+	parts := strings.Split(stem, ".")
+	if len(parts) == 0 || len(parts) > 4 {
+		return coord, false
+	}
+	for i, part := range parts {
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 0 {
+			return [4]int{}, false
+		}
+		coord[i] = n
+	}
+	return coord, true
+}
+
+func compareStgPathDesc(a, b string) bool {
+	ca, oka := parseStgCoord(a)
+	cb, okb := parseStgCoord(b)
+	if oka && okb {
+		for i := 0; i < 4; i++ {
+			if ca[i] != cb[i] {
+				return ca[i] > cb[i]
+			}
+		}
+	} else if oka != okb {
+		return oka
+	}
+	return a > b
 }
