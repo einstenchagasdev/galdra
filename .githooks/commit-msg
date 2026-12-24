@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Nephele / Galdra hardened mechanical commit-msg sensor (5-dimension Staff DAG contract + DCO 1.1).
-# Anti-bypass guarantees:
-#   1. Only exempts Merge/Revert when real .git/MERGE_HEAD or .git/REVERT_HEAD exists.
-#   2. Requires non-empty substantive body content (>=5 non-space chars) under each of the 5 sections.
-#   3. Requires valid DCO trailer format: Signed-off-by: Name <email@domain>.
+# Galdra hardened mechanical commit-msg sensor:
+#   1. 5-dimension Staff DAG contract + Operation: (modification (.c) | addition (.d)) + DCO 1.1.
+#   2. Mandatory .c (a.b.c) or .d (a.b.c.d) odometer coordinate in commit subject.
+#   3. Zero-Abbreviation Blast-Radius Tree & Artifact Delta Inventory enforcement (tree-no-abbrev.sh).
+#   4. Merge/Revert exemption ONLY when real .git/MERGE_HEAD or .git/REVERT_HEAD exists.
 set -euo pipefail
 
 MSG_FILE="${1:-}"
 [ -f "${MSG_FILE}" ] || { echo "[FAIL] commit-msg hook requires commit message file path" >&2; exit 2; }
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GIT_DIR_PATH="$(git rev-parse --git-dir 2>/dev/null || echo .git)"
 FIRST_LINE="$(grep -v "^#" "${MSG_FILE}" | head -n 1 || true)"
 
@@ -25,15 +26,29 @@ CLEAN_FILE="$(mktemp)"
 trap 'rm -f "${CLEAN_FILE}"' EXIT
 awk '/^# ------------------------ >8 ------------------------$/ { exit } !/^#/ { print }' "${MSG_FILE}" > "${CLEAN_FILE}"
 
-# 2. Verify all 5 required sections exist AND each has substantive non-empty body content
 FAIL=0
+
+# 2. Enforce explicit .c (a.b.c) or .d (a.b.c.d) odometer coordinate in commit subject
+if ! printf '%s
+' "${FIRST_LINE}" | grep -Eq '\([0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?\)[[:space:]]*$'; then
+  echo "[FAIL] commit-msg subject must end with an explicit .c (a.b.c) or .d (a.b.c.d) odometer coordinate" >&2
+  FAIL=1
+fi
+
+# 3. Verify explicit Operation: modification (.c) or addition (.d) declaration
+if ! grep -Eq '^Operation:[[:space:]]*(modification[[:space:]]*\(\.c\)|addition[[:space:]]*\(\.d\))[[:space:]]*$' "${CLEAN_FILE}"; then
+  echo "[FAIL] commit-msg must declare 'Operation: modification (.c)' or 'Operation: addition (.d)'" >&2
+  FAIL=1
+fi
+
+# 4. Verify all 5 required sections exist AND each has substantive non-empty body content
 check_section() {
   local header="$1"
   local body_chars
   body_chars="$(awk -v hdr="${header}" '
     BEGIN { in_sec = 0; chars = 0 }
     $0 == hdr { in_sec = 1; next }
-    in_sec && /^(Problem:|Applied Solution:|Methodology Used:|Empirical Proof:|Artifact Delta Inventory:|Signed-off-by:)/ { in_sec = 0 }
+    in_sec && /^(Operation:|Problem:|Applied Solution:|Methodology Used:|Empirical Proof:|Artifact Delta Inventory:|Signed-off-by:)/ { in_sec = 0 }
     in_sec {
       line = $0
       gsub(/[[:space:]]/, "", line)
@@ -56,7 +71,14 @@ check_section "Methodology Used:"
 check_section "Empirical Proof:"
 check_section "Artifact Delta Inventory:"
 
-# 3. Verify valid DCO Signed-off-by: Name <email@domain>
+# 5. Enforce Zero-Abbreviation Blast-Radius Tree & Artifact Delta Inventory
+if [ -x "${SCRIPT_DIR}/tree-no-abbrev.sh" ]; then
+  if ! "${SCRIPT_DIR}/tree-no-abbrev.sh" "${CLEAN_FILE}"; then
+    FAIL=1
+  fi
+fi
+
+# 6. Verify valid DCO Signed-off-by: Name <email@domain>
 if ! grep -Eq '^Signed-off-by:[[:space:]]+[^<>]+[[:space:]]+<[^[:space:]<>@]+@[^[:space:]<>@]+\.[^[:space:]<>@]+>[[:space:]]*$' "${CLEAN_FILE}"; then
   echo "[FAIL] commit-msg missing valid DCO trailer (Signed-off-by: Name <email@domain>)" >&2
   FAIL=1

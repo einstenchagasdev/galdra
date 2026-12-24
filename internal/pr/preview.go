@@ -89,6 +89,8 @@ type PreviewReport struct {
 	Commits         []CommitAudit     `json:"commits,omitempty"`
 	MissingDCO      []string          `json:"missing_dco,omitempty"`
 	UnsignedCommits []string          `json:"unsigned_commits,omitempty"`
+	Additions       int               `json:"additions"`
+	Modifications   int               `json:"modifications"`
 	SurfaceDelta    SurfaceDelta      `json:"surface_delta"`
 	BlastRadius     BlastRadiusBudget `json:"blast_radius"`
 	ChangedFiles    []ChangedFile     `json:"changed_files,omitempty"`
@@ -166,6 +168,7 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 		report.ChangedFiles = enrichChangedFiles(ctx, git, baseForStaged, "INDEX", true, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)))
 		populateIdentityCard(ctx, git, baseForStaged, "INDEX", true, report)
+		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
 		var stagedPaths []string
 		for _, cf := range report.ChangedFiles {
@@ -214,6 +217,7 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 		report.ChangedFiles = enrichChangedFiles(ctx, git, compareBase, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)))
 		populateIdentityCard(ctx, git, baseRef, headRef, false, report)
+		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
 		var rangePaths []string
 		for _, cf := range report.ChangedFiles {
@@ -333,6 +337,7 @@ func renderTerminal(r *PreviewReport) string {
 			len(r.Commits), len(r.MissingDCO), len(r.UnsignedCommits))
 	}
 
+	fmt.Fprintf(&b, "  operations: additions([A])=%d, modifications([M/D/R])=%d\n", r.Additions, r.Modifications)
 	fmt.Fprintf(&b, "  surface delta: %d changed, %d sensitive\n",
 		r.SurfaceDelta.TotalChanged, len(r.SurfaceDelta.SensitiveFiles))
 	if len(r.SurfaceDelta.BySurface) > 0 {
@@ -372,6 +377,7 @@ func renderGitHubSummary(r *PreviewReport) string {
 		fmt.Fprintf(&b, "- **Commits Audited:** %d (Missing DCO: %d, Unsigned: %d)\n",
 			len(r.Commits), len(r.MissingDCO), len(r.UnsignedCommits))
 	}
+	fmt.Fprintf(&b, "- **Operations Partition:** additions (`[A]`): %d, modifications (`[M/D/R]`): %d\n", r.Additions, r.Modifications)
 	fmt.Fprintf(&b, "- **Surface Delta:** %d changed file(s), %d sensitive\n",
 		r.SurfaceDelta.TotalChanged, len(r.SurfaceDelta.SensitiveFiles))
 	if len(r.SurfaceDelta.SensitiveFiles) > 0 {

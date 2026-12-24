@@ -249,15 +249,22 @@ do_install_hooks() {
   command -v git >/dev/null 2>&1 || die "git is required for --install-hooks"
   git -C "${target_repo}" rev-parse --git-dir >/dev/null 2>&1 || die "not a git repository: ${target_repo}"
 
+  local src_tree_hook="${REPO_ROOT}/.githooks/tree-no-abbrev.sh"
+  [[ -f "${src_tree_hook}" ]] || die "source tree-no-abbrev.sh hook not found: ${src_tree_hook}"
+
   mkdir -p "${target_repo}/.githooks"
   TMP_HOOK="$(mktemp "${target_repo}/.githooks/.commit-msg.tmp.XXXXXX")"
   cp "${src_hook}" "${TMP_HOOK}"
   chmod 0755 "${TMP_HOOK}"
   mv -f "${TMP_HOOK}" "${target_repo}/.githooks/commit-msg"
+  TMP_HOOK="$(mktemp "${target_repo}/.githooks/.tree-no-abbrev.tmp.XXXXXX")"
+  cp "${src_tree_hook}" "${TMP_HOOK}"
+  chmod 0755 "${TMP_HOOK}"
+  mv -f "${TMP_HOOK}" "${target_repo}/.githooks/tree-no-abbrev.sh"
   TMP_HOOK=""
 
   git -C "${target_repo}" config --local core.hooksPath .githooks
-  printf 'Installed commit-msg hook into %s/.githooks/commit-msg and set core.hooksPath=.githooks\n' \
+  printf 'Installed commit-msg + tree-no-abbrev.sh hooks into %s/.githooks and set core.hooksPath=.githooks\n' \
     "${target_repo}"
 }
 

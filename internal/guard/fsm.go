@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -116,6 +118,93 @@ func validateStgPrxFSM(label, relPath, prxContent, stgContent string, stgExists 
 			if _, err := hex.DecodeString(d); len(d) == 64 && err == nil && actualHex != "" && d != actualHex {
 				addV(fmt.Sprintf("%s: receipt %q stg_sha256=%s does not match sibling contract sha256=%s", label, relPath, d, actualHex))
 			}
+		}
+	}
+	return out
+}
+
+var subbranchRe = regexp.MustCompile(`^sub/([a-z0-9][a-z0-9._-]*)/(c|d)/([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)-[a-z0-9][a-z0-9-]*$`)
+
+// ParseSubbranch parses a canonical grandchild subbranch name:
+// sub/<parent-slug>/<c|d>/<coord>-<slug> (e.g. sub/release-1.2/d/1.2.0.14-tree-hook).
+func ParseSubbranch(branch string) (parentSlug, op, coord string, ok bool) {
+	m := subbranchRe.FindStringSubmatch(strings.TrimSpace(branch))
+	if len(m) != 4 {
+		return "", "", "", false
+	}
+	return m[1], m[2], m[3], true
+}
+
+func resolveParentBranchName(ctx context.Context, git *gitx.GitRunner, parentSlug string) string {
+	candidates := []string{parentSlug}
+	if strings.HasPrefix(parentSlug, "release-") {
+		candidates = append([]string{"release/" + strings.TrimPrefix(parentSlug, "release-")}, candidates...)
+	} else if strings.HasPrefix(parentSlug, "pr-") {
+		candidates = append([]string{"pr/" + strings.TrimPrefix(parentSlug, "pr-")}, candidates...)
+	}
+	for _, c := range candidates {
+		if _, err := git.Run(ctx, "rev-parse", "--verify", "--quiet", "refs/heads/"+c); err == nil {
+			return c
+		}
+	}
+	return ""
+}
+
+// ValidateSubbranchTopology enforces 3-generation Grandparent (main) -> Parent (PR branch)
+// -> Grandchild (sub/<parent>/<c|d>/<coord>-<slug>) branch integrity.
+func ValidateSubbranchTopology(ctx context.Context, git *gitx.GitRunner, branch string) []Violation {
+	if !strings.HasPrefix(branch, "sub/") {
+		return nil
+	}
+	parentSlug, op, coord, ok := ParseSubbranch(branch)
+	if !ok {
+		return []Violation{{
+			Rule:    "guard.subbranch_topology",
+			Reason:  diag.ReasonDAGAncestry,
+			Message: fmt.Sprintf("subbranch %q must match sub/<parent-slug>/<c|d>/<a.b.c[.d]>-<slug>", branch),
+		}}
+	}
+	parts := strings.Count(coord, ".") + 1
+	if op == "d" && parts != 4 {
+		return []Violation{{
+			Rule:    "guard.subbranch_topology",
+			Reason:  diag.ReasonFSMTransitionInvalid,
+			Message: fmt.Sprintf("addition subbranch %q (.d) requires 4-part coordinate a.b.c.d, got %q", branch, coord),
+		}}
+	}
+	if parent := resolveParentBranchName(ctx, git, parentSlug); parent != "" {
+		if _, err := git.Run(ctx, "merge-base", "--is-ancestor", parent, "HEAD"); err != nil {
+			return []Violation{{
+				Rule:    "guard.subbranch_topology",
+				Reason:  diag.ReasonDAGAncestry,
+				Message: fmt.Sprintf("grandchild subbranch %q does not descend from PR parent branch %q", branch, parent),
+			}}
+		}
+	}
+	return nil
+}
+
+// ValidateCommitOperationPurity enforces strict separation between .c (modification)
+// and .d (addition) subbranches: a .c modification subbranch MUST NOT add net-new
+// production Go source files outside *_test.go.
+func ValidateCommitOperationPurity(branch, label string, entries []diffEntry) []Violation {
+	_, op, _, ok := ParseSubbranch(branch)
+	if !ok || op != "c" {
+		return nil
+	}
+	var out []Violation
+	for _, e := range entries {
+		if !strings.HasPrefix(e.Status, "A") {
+			continue
+		}
+		p := filepath.ToSlash(e.NewPath)
+		if strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {
+			out = append(out, Violation{
+				Rule:    "guard.operation_purity",
+				Reason:  diag.ReasonOperationPurity,
+				Path:    p,
+				Message: fmt.Sprintf("%s: modification (.c) subbranch %q cannot add new production Go file %q (use a .d addition subbranch)", label, branch, p),
+			})
 		}
 	}
 	return out

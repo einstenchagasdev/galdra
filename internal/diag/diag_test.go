@@ -111,6 +111,8 @@ func TestFrozenReasonCatalog(t *testing.T) {
 		ReasonFSMTransitionInvalid,
 		ReasonPathEscape,
 		ReasonPhaseAlreadyExists,
+		ReasonTreeAbbreviated,
+		ReasonOperationPurity,
 	}
 	for _, r := range valid {
 		if !IsValidReason(r) {

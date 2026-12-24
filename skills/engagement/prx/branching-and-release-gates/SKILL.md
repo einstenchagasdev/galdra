@@ -13,6 +13,10 @@ cognitive_scope: "Coordinator Release Gatekeeper — enforce branch protection, 
 exit_gate: "Signed public v<a.b.c> tag strictly on main (or stage/<a.b.c.d> on release/*), 0 4-part SemVer leaks in public manifests, 0 unverified UNCERTIFIED remote checks on public promotion, and terminal -prx.md sealed"
 ```
 
+## 0. Three-Generation Subbranch DAG (`main` -> PR Parent -> `.c`/`.d` Grandchild)
+
+- Every `.c` (modification) or `.d` (addition) commit develops on a grandchild subbranch `sub/<parent-slug>/<c|d>/<coord>-<slug>` descending from its PR parent branch (e.g., `release/1.2`), verified by `ValidateSubbranchTopology` and `ValidateCommitOperationPurity`, and merges back into its PR parent via `--no-ff` before the PR parent promotes to `main` (`docs/adr-graph/unabbreviated-trees-operation-purity-and-subbranch-dag.md`).
+
 ## 1. Protected Branch Topology & Tag Isolation
 
 1. **Server-Side Branch Protection (`main` & `release/*`):** In Git-backed repositories, both `main` and `release/*` enforce PR-only merges, green Tier 1 CI (`make verify`), signed commits and tags (`commit.gpgsign=true`, `tag.gpgsign=true`, DCO 1.1 `Signed-off-by:`), and disabled force-pushes. Once a staging branch is certified by a terminal `v<a>/a.b/a.b.c.d-prx.md` Tier 2 closure, its history is NEVER rebased or amended. (In uninitialized `GIT=NO` workspaces, the Coordinator enforces strictly serial wave locks and pre/post file-tree `sha256sum` manifest parity per `constitution/engagement/prx/development/SKILL.md`.)
