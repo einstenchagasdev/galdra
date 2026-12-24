@@ -132,6 +132,9 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 		if label != "working-tree" {
 			report.Violations = append(report.Violations, evaluateBoundsViolations(ctx, git, label, priorRef, newRef, diffArgs)...)
 			report.Violations = append(report.Violations, checkAntiDilution(ctx, git, label, entries, diffArgs)...)
+			if curBr, brErr := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); brErr == nil {
+				report.Violations = append(report.Violations, ValidateCommitOperationPurity(strings.TrimSpace(curBr), label, entries)...)
+			}
 		}
 		for _, entry := range entries {
 			if label != "working-tree" && !strings.HasPrefix(entry.Status, "D") && isOPSECPrivatePath(entry.NewPath) {
@@ -237,6 +240,7 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 		// 3. main hotfix ancestry check on release/* branches
 		if branchRaw, brErr := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); brErr == nil {
 			branch := strings.TrimSpace(branchRaw)
+			report.Violations = append(report.Violations, ValidateSubbranchTopology(ctx, git, branch)...)
 			if strings.HasPrefix(branch, "release/") {
 				if _, mainErr := git.Run(ctx, "rev-parse", "--verify", "main"); mainErr == nil {
 					if _, ancErr := git.Run(ctx, "merge-base", "--is-ancestor", "main", "HEAD"); ancErr != nil {

@@ -42,7 +42,7 @@ Every error emitted by Galdra maps to a registered `snake_case` identifier in `i
 - **CLI & Dispatch (`KindContract`, `exit 2`):** `err_unknown_command`, `err_invalid_flag`, `err_missing_required_arg`, `err_unexpected_arg`.
 - **Compiler & Syntax (`KindContract`, `exit 2` — additive `internal/interpreter`):** `err_syntax_invalid`, `err_cycle_detected`, `err_undefined_symbol`, `err_invalid_template_arg`, `err_unknown_phase`.
 - **Runtime & Policy (`KindContract`, `exit 2` — additive `internal/engine`):** `err_phase_already_exists`, `err_not_initialized`, `err_path_escape`, `err_policy_violation`.
-- **Governance, Judiciary & Anti-Dilution (`KindContract`, `exit 2` — `internal/guard`):** `err_dag_immutability_violation`, `err_dag_ancestry_violation`, `err_topology_mismatch`, `err_airgap_violation`, `err_constitution_duplication`, `err_backmatter_invalid`, `err_blast_radius_exceeded`, `err_opsec_leak`, `err_critic_seal_invalid`, `err_arch_cycle`, `err_anti_dilution`, `err_fsm_transition_invalid`.
+- **Governance, Judiciary & Anti-Dilution (`KindContract`, `exit 2` — `internal/guard`):** `err_dag_immutability_violation`, `err_dag_ancestry_violation`, `err_topology_mismatch`, `err_airgap_violation`, `err_constitution_duplication`, `err_backmatter_invalid`, `err_blast_radius_exceeded`, `err_opsec_leak`, `err_critic_seal_invalid`, `err_arch_cycle`, `err_anti_dilution`, `err_fsm_transition_invalid`, `err_tree_abbreviated`, `err_operation_purity_violation`.
 - **Infrastructure & Environment (`KindRuntime`, `exit 1`):** `err_io`, `err_network`, `err_rate_limit`, `err_substrate_missing`, `err_substrate_failed`, `err_internal`.
 
 ## 5. Single-Registry `Help == Dispatch` Contract (`internal/cli`)

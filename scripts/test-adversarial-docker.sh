@@ -237,9 +237,63 @@ set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC11C=$?
 [ "$RC11C" -eq 2 ] && pass_block "Probe 11c (P-18 silent Go TestXxx deletion blocked, rc=$RC11C)" || breach "Probe 11c failed to block silent test deletion (rc=$RC11C)"
 git reset --hard HEAD >/dev/null 2>&1
 
+# Probe 12a: Zero-Abbreviation Tree Hook installed in child repo blocks brace-glob & count collapse in commit-msg (rc=2)
+cd /tmp/rt-repo
+set +e
+git commit -m "fix(docs): abbreviate tree (1.2.1)
+
+Operation: modification (.c)
+
+Problem:
+Testing abbreviation hook.
+
+Applied Solution:
+Attempted abbreviated inventory.
+
+Methodology Used:
+Red-team probe.
+
+Empirical Proof:
+Probe 12a.
+
+Artifact Delta Inventory:
+- [M] docs/{a,b}.md (2 arquivos)
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC12A=$?
+set -e
+[ "$RC12A" -ne 0 ] && pass_block "Probe 12a (commit-msg + tree-no-abbrev.sh blocks abbreviated tree/inventory, rc=$RC12A)" || breach "Probe 12a accepted abbreviated inventory"
+
+# Probe 12b: Standalone tree-no-abbrev.sh rejects ellipsis truncation (rc=2) and accepts unabbreviated tree with Go (*Type) receiver (rc=0)
+set +e
+printf ".
+├── internal/pr/tree.go [M]
+└── ...
+" | /tmp/rt-repo/.githooks/tree-no-abbrev.sh - >/dev/null 2>&1
+RC12B_BAD=$?
+printf ".
+└── internal/pr/tree.go [M] (+10c / -2c)
+    └── ~ func (*Error).WithHint (+10c / -2c)
+" | /tmp/rt-repo/.githooks/tree-no-abbrev.sh - >/dev/null 2>&1
+RC12B_OK=$?
+set -e
+[ "$RC12B_BAD" -eq 2 ] && [ "$RC12B_OK" -eq 0 ] && pass_block "Probe 12b (tree-no-abbrev.sh blocks ellipsis rc=$RC12B_BAD & accepts full tree rc=$RC12B_OK)" || breach "Probe 12b failed (bad=$RC12B_BAD ok=$RC12B_OK)"
+
+# Probe 12c: Operation Purity on .c grandchild subbranch blocks adding net-new production Go file (rc=2)
+cd /tmp/rt-galdra
+git checkout -q -b sub/release-1.2/c/1.2.1-probe-purity
+printf "package diag
+func UnauthorizedNew() {}
+" > /tmp/rt-galdra/internal/diag/unauthorized.go
+git add internal/diag/unauthorized.go
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC12C=$?; set -e
+[ "$RC12C" -eq 2 ] && pass_block "Probe 12c (.c modification subbranch blocks new production Go file, rc=$RC12C)" || breach "Probe 12c failed to block new Go file on .c subbranch (rc=$RC12C)"
+git reset --hard HEAD >/dev/null 2>&1
+rm -f /tmp/rt-galdra/internal/diag/unauthorized.go
+
 if [ "$FAIL" -ne 0 ]; then
   echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2
   exit 2
 fi
-echo "=== ALL 18 ADVERSARIAL PROBES VERIFIED (100% PASS) ==="
+echo "=== ALL 21 ADVERSARIAL PROBES VERIFIED (100% PASS) ==="
 '

@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/brontesiastudio/galdra/internal/diag"
 )
 
 // ChangedFile records a repository-relative path, its Git change status (A, M, D, R, C, T),
@@ -223,4 +226,47 @@ func renderTreeChildren(b *strings.Builder, node *treeNode, prefix string) {
 			}
 		}
 	}
+}
+
+var (
+	treeBraceGlobRe = regexp.MustCompile(`\{[^}]*,[^}]*\}`)
+	treeWildcardRe  = regexp.MustCompile(`(^|[\s/])\*([./[:alnum:]_-]|$)|[./[:alnum:]_-]\*`)
+	treeEllipsisRe  = regexp.MustCompile(`(├──|└──|[\s-])\.\.\.|\.\.\.\s*$`)
+	treeAggCountRe  = regexp.MustCompile(`(?i)\([0-9]+\s+(files?|arquivos?|more|itens?)\)|\betc\.`)
+	treePtrRecvRe   = regexp.MustCompile(`\(\*[A-Za-z0-9_]+\)`)
+	treeCommentRe   = regexp.MustCompile(`\s{2,}#.*$`)
+)
+
+// CountOperations partitions changed files into pure additions ([A]) vs modifications ([M/D/R/C]).
+func CountOperations(files []ChangedFile) (additions, modifications int) {
+	for _, f := range files {
+		if strings.HasPrefix(f.Status, "A") {
+			additions++
+		} else {
+			modifications++
+		}
+	}
+	return additions, modifications
+}
+
+// ValidateUnabbreviatedTree verifies that an ASCII Blast-Radius Tree contains zero
+// brace-glob, wildcard, ellipsis, or count-aggregation abbreviations and includes
+// every expected file verbatim.
+func ValidateUnabbreviatedTree(tree string, expected []ChangedFile) error {
+	for i, raw := range strings.Split(strings.ReplaceAll(tree, "\r\n", "\n"), "\n") {
+		if !strings.Contains(raw, "├──") && !strings.Contains(raw, "└──") {
+			continue
+		}
+		check := treePtrRecvRe.ReplaceAllString(treeCommentRe.ReplaceAllString(raw, ""), "(PTR)")
+		if treeBraceGlobRe.MatchString(check) || treeWildcardRe.MatchString(check) || treeEllipsisRe.MatchString(check) || treeAggCountRe.MatchString(check) {
+			return diag.Contract("pr tree", diag.ReasonTreeAbbreviated, fmt.Sprintf("line %d abbreviates blast-radius tree: %s", i+1, strings.TrimSpace(raw)))
+		}
+	}
+	for _, f := range expected {
+		base := filepath.Base(filepath.FromSlash(f.Path))
+		if base != "" && !strings.Contains(tree, base) {
+			return diag.Contract("pr tree", diag.ReasonTreeAbbreviated, fmt.Sprintf("blast-radius tree omits changed file %q", f.Path))
+		}
+	}
+	return nil
 }

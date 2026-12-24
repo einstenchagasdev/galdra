@@ -62,6 +62,8 @@ const (
 	ReasonFSMTransitionInvalid = "err_fsm_transition_invalid"
 	ReasonPathEscape           = "err_path_escape"
 	ReasonPhaseAlreadyExists   = "err_phase_already_exists"
+	ReasonTreeAbbreviated      = "err_tree_abbreviated"
+	ReasonOperationPurity      = "err_operation_purity_violation"
 )
 
 var reasonPattern = regexp.MustCompile(`^err_[a-z][a-z0-9_]*$`)

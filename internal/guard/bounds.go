@@ -184,12 +184,13 @@ func extractInternalImportPkg(trimmed string) string {
 // isReleaseBranchRef reports whether the inspected head belongs to a release/*
 // accumulation branch where Empirical PR Bounds are enforced per individual commit.
 func isReleaseBranchRef(ctx context.Context, git *gitx.GitRunner, headRef string) bool {
-	if strings.HasPrefix(headRef, "release/") || strings.HasPrefix(os.Getenv("GITHUB_HEAD_REF"), "release/") {
+	if strings.HasPrefix(headRef, "release/") || strings.HasPrefix(headRef, "sub/release-") || strings.HasPrefix(os.Getenv("GITHUB_HEAD_REF"), "release/") || strings.HasPrefix(os.Getenv("GITHUB_HEAD_REF"), "sub/release-") {
 		return true
 	}
 	if headRef == "" || headRef == "HEAD" {
 		if br, err := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); err == nil {
-			return strings.HasPrefix(strings.TrimSpace(br), "release/")
+			b := strings.TrimSpace(br)
+			return strings.HasPrefix(b, "release/") || strings.HasPrefix(b, "sub/release-")
 		}
 	}
 	return false

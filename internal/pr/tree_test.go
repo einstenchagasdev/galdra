@@ -52,3 +52,29 @@ func TestParseNameStatusZHandlesRenames(t *testing.T) {
 		t.Fatalf("expected renamed path new/b.md [R], got %+v", got[2])
 	}
 }
+
+func TestValidateUnabbreviatedTreeAndOperationCounts(t *testing.T) {
+	files := []ChangedFile{
+		{Path: "internal/pr/leafdiff.go", Status: "A"},
+		{Path: "internal/pr/tree.go", Status: "M", Leaves: []SemanticLeaf{{Kind: "func", Name: "(*Error).WithHint", Status: "~", AddedChars: 10, RemovedChars: 5}}},
+	}
+	add, mod := CountOperations(files)
+	if add != 1 || mod != 1 {
+		t.Fatalf("CountOperations = (%d,%d), want (1,1)", add, mod)
+	}
+	tree := BuildBlastRadiusTree(files)
+	if err := ValidateUnabbreviatedTree(tree, files); err != nil {
+		t.Fatalf("expected valid unabbreviated tree with (*Error).WithHint to pass, got %v", err)
+	}
+	for _, bad := range []string{
+		".\n└── docs/{a,b}.md [M]\n",
+		".\n└── skills/* [M]\n",
+		".\n├── internal/pr/tree.go [M]\n└── ...\n",
+		".\n└── skills/ (10 arquivos [M])\n",
+		".\n└── internal/pr/tree.go [M]\n", // omits leafdiff.go
+	} {
+		if err := ValidateUnabbreviatedTree(bad, files); err == nil {
+			t.Fatalf("expected abbreviated/incomplete tree to fail closed:\n%s", bad)
+		}
+	}
+}

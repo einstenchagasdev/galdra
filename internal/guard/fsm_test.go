@@ -101,3 +101,32 @@ func TestValidateStgPrxFSM(t *testing.T) {
 		t.Error("expected violation when an attempt follows terminal PASS")
 	}
 }
+
+func TestSubbranchTopologyAndOperationPurity(t *testing.T) {
+	parent, op, coord, ok := ParseSubbranch("sub/release-1.2/d/1.2.0.14-tree-no-abbrev")
+	if !ok || parent != "release-1.2" || op != "d" || coord != "1.2.0.14" {
+		t.Fatalf("ParseSubbranch(.d) = (%q,%q,%q,%v)", parent, op, coord, ok)
+	}
+	parentC, opC, coordC, okC := ParseSubbranch("sub/release-1.2/c/1.2.1-fix-fpr")
+	if !okC || parentC != "release-1.2" || opC != "c" || coordC != "1.2.1" {
+		t.Fatalf("ParseSubbranch(.c) = (%q,%q,%q,%v)", parentC, opC, coordC, okC)
+	}
+	if _, _, _, bad := ParseSubbranch("sub/release-1.2/x/1.2.0.1-bad"); bad {
+		t.Fatal("expected invalid op 'x' to fail ParseSubbranch")
+	}
+
+	// .c modification branch adding new production Go file MUST fail closed
+	entries := []diffEntry{{Status: "A", NewPath: "internal/pr/newfeature.go"}}
+	if vs := ValidateCommitOperationPurity("sub/release-1.2/c/1.2.1-fix-fpr", "staged", entries); len(vs) != 1 || vs[0].Rule != "guard.operation_purity" {
+		t.Fatalf("expected operation_purity violation on .c adding new .go, got %+v", vs)
+	}
+	// .c modification branch modifying .go and adding *_test.go MUST pass
+	okEntries := []diffEntry{{Status: "M", NewPath: "internal/pr/preview.go"}, {Status: "A", NewPath: "internal/pr/regression_test.go"}}
+	if vs := ValidateCommitOperationPurity("sub/release-1.2/c/1.2.1-fix-fpr", "staged", okEntries); len(vs) != 0 {
+		t.Fatalf("expected .c modification + test file to pass, got %+v", vs)
+	}
+	// .d addition branch adding new production Go file MUST pass
+	if vs := ValidateCommitOperationPurity("sub/release-1.2/d/1.2.0.14-tree-hook", "staged", entries); len(vs) != 0 {
+		t.Fatalf("expected .d addition branch to allow new .go, got %+v", vs)
+	}
+}
