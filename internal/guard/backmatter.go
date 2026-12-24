@@ -149,7 +149,33 @@ func Mutability(content string) string {
 //  1. Civic Root (README/ARCHITECTURE/AGENTS/CONTRIBUTING/SECURITY/CHANGELOG): 0 Backmatter, 0 YAML frontmatter, tables allowed.
 //  2. Infometry Graphs (docs/**): Line-1 # H1, 0 frontmatter, 0 tables, footer Backmatter, 0 temporal (-stg/-prx/-crt) leakage.
 //  3. Temporal Graphs (stg-prx-graphs/**): Line-1 # H1, 0 frontmatter, 0 tables, footer Backmatter, goals.md or odometer stg/prx, 0 -crt.md.
-//  4. Behavioral Skills (skills/**): Antigravity-native YAML frontmatter (name + description) OR legacy # H1 + Backmatter, 0 tables, 0 temporal leakage.
+//  4. Behavioral Skills (skills/**): Mandatory Line-1 YAML frontmatter (name + description) for SKILL.md, 0 tables, 0 temporal leakage.
+func frontmatterScalarNonEmpty(body, key, parsedVal string) bool {
+	val := strings.TrimSpace(parsedVal)
+	if val == "" {
+		return false
+	}
+	if val != ">" && val != ">-" && val != "|" && val != "|-" {
+		return true
+	}
+	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
+	for i, raw := range lines {
+		m := yamlKVRe.FindStringSubmatch(strings.TrimSpace(raw))
+		if m == nil || m[1] != key {
+			continue
+		}
+		for j := i + 1; j < len(lines); j++ {
+			next := lines[j]
+			if strings.TrimSpace(next) == "" {
+				continue
+			}
+			return strings.HasPrefix(next, " ") || strings.HasPrefix(next, "\t")
+		}
+		return false
+	}
+	return false
+}
+
 func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 	report := &SubstrateReport{}
 	seenIDs := make(map[string]string)
@@ -292,34 +318,46 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 			if strings.HasSuffix(stem, "-stg") || strings.HasSuffix(stem, "-prx") || strings.HasSuffix(stem, "-crt") {
 				report.Violations = append(report.Violations, Violation{
 					Rule:    "zone.skill_no_temporal_leak",
+					Reason:  diag.ReasonZoneViolation,
 					Path:    rel,
 					Message: "temporal stg/prx/crt artifacts are forbidden inside skills/",
 				})
 			}
 			checkNoTables(rel, lines)
-			if base == "SKILL.md" && hasFrontmatter {
+			if base == "SKILL.md" {
+				if !hasFrontmatter {
+					report.Violations = append(report.Violations, Violation{
+						Rule:    "skill.missing_frontmatter",
+						Reason:  diag.ReasonZoneViolation,
+						Path:    rel,
+						Message: "SKILL.md must open at Line 1 with YAML frontmatter ('---', name:, description:, '---') for Progressive Disclosure",
+					})
+					return nil
+				}
 				report.GovernedCount++
 				m := frontmatterRe.FindStringSubmatch(norm)
 				afterFM := strings.TrimLeft(norm[len(m[0]):], "\n")
 				if frontmatterRe.MatchString(afterFM) {
 					report.Violations = append(report.Violations, Violation{
 						Rule:    "skill.duplicate_frontmatter",
+						Reason:  diag.ReasonZoneViolation,
 						Path:    rel,
 						Message: "SKILL.md contains duplicate YAML frontmatter block",
 					})
 				}
 				fm := parseBackmatterBody(m[1])
 				name := strings.TrimSpace(fm.Fields["name"])
-				desc := strings.TrimSpace(fm.Fields["description"])
 				if name == "" || !skillNameRe.MatchString(name) {
 					report.Violations = append(report.Violations, Violation{
 						Rule:    "skill.frontmatter_name",
+						Reason:  diag.ReasonZoneViolation,
 						Path:    rel,
 						Message: fmt.Sprintf("SKILL.md frontmatter requires lowercase hyphenated name, got %q", name),
 					})
 				} else if prev, dup := seenIDs["SKILL:"+name]; dup {
 					report.Violations = append(report.Violations, Violation{
 						Rule:    "skill.unique_name",
+						Reason:  diag.ReasonZoneViolation,
 						Path:    rel,
 						Message: fmt.Sprintf("duplicate skill name %q (already declared in %s)", name, prev),
 					})
@@ -328,14 +366,16 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 					if strings.HasPrefix(name, "galdra-") {
 						report.Violations = append(report.Violations, Violation{
 							Rule:    "skill.redundant_namespace_prefix",
+							Reason:  diag.ReasonZoneViolation,
 							Path:    rel,
 							Message: fmt.Sprintf("SKILL.md name %q redundantly repeats the galdra- plugin namespace prefix", name),
 						})
 					}
 				}
-				if desc == "" {
+				if !frontmatterScalarNonEmpty(m[1], "description", fm.Fields["description"]) {
 					report.Violations = append(report.Violations, Violation{
 						Rule:    "skill.frontmatter_description",
+						Reason:  diag.ReasonZoneViolation,
 						Path:    rel,
 						Message: "SKILL.md frontmatter requires non-empty description for Progressive Disclosure",
 					})
@@ -345,26 +385,20 @@ func ValidateMarkdownTree(repoDir string) (*SubstrateReport, error) {
 				}
 				return nil
 			}
-			// Legacy Galdra SKILL.md format (Line-1 # H1 + footer Backmatter) remains valid during migration
-			var h1Title string
+			// Non-SKILL.md support files under skills/ require Line-1 # H1 and strict kebab-case.
 			if len(lines) == 0 || !strings.HasPrefix(lines[0], "# ") || strings.TrimSpace(lines[0][2:]) == "" {
 				report.Violations = append(report.Violations, Violation{
 					Rule:    "backmatter.h1",
 					Path:    rel,
-					Message: "line 1 must open with '# <Title>' heading or valid YAML frontmatter",
+					Message: "line 1 must open with '# <Title>' heading",
 				})
-			} else {
-				h1Title = strings.TrimSpace(lines[0][2:])
 			}
-			if base != "SKILL.md" && (!kebabStemRe.MatchString(stem) || versionSuffixRe.MatchString(stem)) {
+			if !kebabStemRe.MatchString(stem) || versionSuffixRe.MatchString(stem) {
 				report.Violations = append(report.Violations, Violation{
 					Rule:    "backmatter.kebab_case",
 					Path:    rel,
 					Message: "skill support file must use strict kebab-case without -vN suffix",
 				})
-			}
-			if base == "SKILL.md" {
-				checkFooterBackmatter(rel, text, h1Title)
 			}
 			return nil
 

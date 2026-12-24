@@ -1,3 +1,8 @@
+---
+name: infometry-srs
+description: "Governs authoring and auditing of Software Requirements Specifications (Spatial Class C — zero directory trees), enforcing black-box observable behavior, EARS constrained syntax, quantified Fit Criteria, ISO/IEC 25010 quality attributes, Requirements-versus-Assumptions separation, and orthogonal spec offloading. Activate when authoring, refreshing, or auditing a system's SRS."
+---
+
 # SRS Protocol Skill — Verifiable Software Requirements
 
 > Scope: Canonical authoring and audit skill for Software Requirements Specifications (`layer: infometria`, `node_type: leaf`, `mutability: living`, Spatial Class: **Class C — Spatial-Exempt**), governing implementation-agnostic black-box behavior, EARS constrained syntax, quantified Fit Criteria, ISO/IEC 25010:2023 quality attributes, strict Requirements-vs-Assumptions separation, and orthogonal spec offloading.

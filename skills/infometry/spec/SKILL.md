@@ -1,3 +1,8 @@
+---
+name: infometry-spec
+description: "Governs authoring and auditing of orthogonal technical specifications (docs/spec-graph/<dimension>.md, Spatial Class B), enforcing concrete CLI/API contracts, wire schemas, deterministic error taxonomies, child-system output topologies, causal substrate flows, and executable conformance test vectors. Activate when authoring, revising, or auditing any orthogonal technical specification."
+---
+
 # Spec Protocol — Orthogonal Technical Specification & Interface Contract Standard
 
 > Upward: [[00 - HUB|Engagement Infometria Hub]] · Scope: canonical authoring and audit protocol (v1.0.0, alias: spec) for `spec/<dimension>.md` leaf artifacts (`layer: infometria`, `node_type: leaf`, `mutability: living`, Spatial Class: **Class B — Bounded Concrete Surface**), governing concrete CLI/API contracts, wire formats, deterministic error taxonomies, output directory topologies for child systems, causal substrate flows, and executable conformance test vectors—with inherited Agentic Execution & Context-Update Hard Gates and hard separation from `prd.md`, `srs.md`, `ARCHITECTURE.md`, and `adr/`.

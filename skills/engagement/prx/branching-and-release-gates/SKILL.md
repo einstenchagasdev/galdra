@@ -1,3 +1,8 @@
+---
+name: engagement-prx-branching-and-release-gates
+description: "Governs protected main and release/* branch topology, the 3-generation grandchild subbranch DAG, Tier 1 to Tier 3 promotion gates, remote CI UNCERTIFIED blocking, surgical .c hotfix exemptions, and stage/<a.b.c.d> versus v<a.b.c> tag isolation. Activate when creating release or hotfix branches, tagging stage anchors, gating PR merges, or promoting sealed releases to main."
+---
+
 # Branching & Release Gates Skill
 
 > Scope: Praxiology release-engineering skill governing protected `main` and `release/*` branch topology, Tier 1 -> Tier 2 -> Tier 3 promotion gates, remote CI/CD `UNCERTIFIED` promotion blocking, surgical `.c` hotfix exemptions, and `stage/<a.b.c.d>` vs. `v<a.b.c>` tag isolation.

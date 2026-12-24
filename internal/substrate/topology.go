@@ -356,9 +356,13 @@ func auditMarkdown(absDir string, report *AuditReport) {
 	}
 	report.FilesChecked += subRep.CheckedFiles
 	for _, v := range subRep.Violations {
+		reason := v.Reason
+		if reason == "" {
+			reason = diag.ReasonBackmatterInvalid
+		}
 		report.Violations = append(report.Violations, AuditViolation{
 			Rule:    v.Rule,
-			Reason:  diag.ReasonBackmatterInvalid,
+			Reason:  reason,
 			Path:    v.Path,
 			Message: v.Message,
 		})

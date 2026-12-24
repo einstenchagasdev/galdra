@@ -53,13 +53,13 @@
   state: in-progress
   depends: 1.1.0
   open: Refracted galdra rec/hrc/eng/full operational pipeline slices after release/1.2 promotion
-  d_pulse: 1.2.0.1-1.2.0.5 on main; 1.2.0.6-1.2.0.11 accumulated on release/1.2 (Judiciary seal, Empirical Bounds, DSM, Lean 4 8/8, P-18 anti-dilution, FSM, Semantic Leaf Diff, pr review, universal -h/--help, P-07 sync, Backmatter link guard)
+  d_pulse: 1.2.0.1-1.2.0.5 on main; 1.2.0.6-1.2.0.22 accumulated on release/1.2 (Judiciary seal, Empirical Bounds, DSM, Lean 4 14/14, P-18 anti-dilution, FlowFSM Q0..Q7, Adaptive <=5L/>5L Semantic Leaf Diff, micro ANSI color, delivery-pr-review skill+hook, causal commit-msg, intermediate-branch CI, 25/25 SKILL.md frontmatter guard)
   path: stg-prx-graphs/v1/1.2/
 ```
 
 ## 4. Promotion Blockers & House Handoff
 
-- **Blocker for `v1.2.0` Seal:** Promote `release/1.2` (`1.2.0.6`..`1.2.0.11`) to `main` and deliver orthogonally refracted `.d` slices for `rec`, `hrc`, `eng`, and `full` under `skills/engagement/prx/development/SKILL.md` with Read-Only Critic `PASS` (`skills/engagement/critic/read-only-audit/SKILL.md`).
+- **Blocker for `v1.2.0` Seal:** Promote `release/1.2` (`1.2.0.6`..`1.2.0.22`) to `main` and deliver orthogonally refracted `.d` slices for `rec`, `hrc`, `eng`, and `full` under `skills/engagement/prx/development/SKILL.md` with Read-Only Critic `PASS` (`skills/engagement/critic/read-only-audit/SKILL.md`).
 - **House Handoff:** New Minor planning delegates to `skills/engagement/stg/minor/SKILL.md`; production defects on `main` delegate to `skills/engagement/prx/patch/SKILL.md`; `.d` slices delegate to `skills/engagement/prx/development/SKILL.md`.
 
 ## 5. Explicit Non-Goals & Reconsideration Triggers
@@ -86,6 +86,7 @@ governed_by:
   - "docs/adr-graph/judiciary-seal-integrity-and-remote-only-uncertified.md"
   - "docs/adr-graph/semantic-leaf-diff-and-pr-review-contract.md"
   - "docs/adr-graph/branch-only-engineering-and-personal-features-isolation.md"
+  - "docs/adr-graph/intermediate-branch-ci-flow-fsm-and-isolated-test-profiles.md"
 status: active
 ```
 <!-- meta:end -->
