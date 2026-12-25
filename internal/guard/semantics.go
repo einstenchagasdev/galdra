@@ -242,3 +242,33 @@ func normalizeRelPath(p string) string {
 	}
 	return path.Clean(filepath.ToSlash(trimmed))
 }
+
+// extractStgWriteScope parses concrete repository-relative paths declared under a
+// fenced `write_scope:` block inside a frozen step contract (-stg.md). Returns ok=false
+// when no write_scope section is present or when wildcard globs defer containment.
+func extractStgWriteScope(content string) (paths []string, hasConcrete bool) {
+	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+	inWrite := false
+	for _, raw := range lines {
+		trimmed := strings.TrimSpace(raw)
+		if !inWrite {
+			if trimmed == "write_scope:" {
+				inWrite = true
+			}
+			continue
+		}
+		if trimmed == "" || strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "## ") || strings.HasSuffix(trimmed, ":") {
+			break
+		}
+		trimmed = strings.TrimPrefix(trimmed, "- ")
+		trimmed = strings.Trim(strings.TrimSpace(trimmed), "`\"'")
+		if trimmed == "" {
+			continue
+		}
+		if strings.ContainsAny(trimmed, "*?[") {
+			return nil, false
+		}
+		paths = append(paths, normalizeRelPath(trimmed))
+	}
+	return paths, len(paths) > 0
+}

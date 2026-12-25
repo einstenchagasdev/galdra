@@ -133,7 +133,36 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 			report.Violations = append(report.Violations, evaluateBoundsViolations(ctx, git, label, priorRef, newRef, diffArgs)...)
 			report.Violations = append(report.Violations, checkAntiDilution(ctx, git, label, entries, diffArgs)...)
 			if curBr, brErr := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); brErr == nil {
-				report.Violations = append(report.Violations, checkSubbranchOperationPurity(ctx, git, strings.TrimSpace(curBr), label, newRef, entries)...)
+				br := strings.TrimSpace(curBr)
+				report.Violations = append(report.Violations, checkSubbranchOperationPurity(ctx, git, br, label, newRef, entries)...)
+				if _, op, _, isSub := ParseSubbranch(br); isSub && op == "c" {
+					for _, e := range entries {
+						if strings.HasPrefix(e.Status, "M") && strings.HasSuffix(e.NewPath, ".go") && !strings.HasSuffix(e.NewPath, "_test.go") {
+							oldSrc, errOld := git.Run(ctx, "show", fmt.Sprintf("%s:%s", priorRef, e.PriorPath))
+							newSrc, errNew := readTargetContent(ctx, git, repoDir, newRef, e.NewPath)
+							if errOld == nil && errNew == nil {
+								report.Violations = append(report.Violations, VerifyPatchSurfaceConservation(oldSrc, newSrc, e.NewPath)...)
+							}
+						}
+					}
+				}
+			}
+			var allowedUnion, touchedNonDel []string
+			for _, e := range entries {
+				if strings.HasPrefix(e.Status, "D") {
+					continue
+				}
+				touchedNonDel = append(touchedNonDel, e.NewPath)
+				if strings.HasPrefix(e.NewPath, "stg-prx-graphs/") && strings.HasSuffix(e.NewPath, "-stg.md") {
+					if stgBlob, rErr := readTargetContent(ctx, git, repoDir, newRef, e.NewPath); rErr == nil {
+						if ws, ok := extractStgWriteScope(stgBlob); ok {
+							allowedUnion = append(allowedUnion, ws...)
+						}
+					}
+				}
+			}
+			if len(allowedUnion) > 0 {
+				report.Violations = append(report.Violations, VerifyWriteScopeContainment(allowedUnion, touchedNonDel)...)
 			}
 		}
 		for _, entry := range entries {
@@ -242,8 +271,10 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 			branch := strings.TrimSpace(branchRaw)
 			report.Violations = append(report.Violations, ValidateSubbranchTopology(ctx, git, branch)...)
 			if strings.HasPrefix(branch, "release/") {
-				if _, mainErr := git.Run(ctx, "rev-parse", "--verify", "main"); mainErr == nil {
-					if _, ancErr := git.Run(ctx, "merge-base", "--is-ancestor", "main", "HEAD"); ancErr != nil {
+				if mainSHA, mainErr := git.Run(ctx, "rev-parse", "--verify", "main"); mainErr == nil {
+					headSHA, _ := git.Run(ctx, "rev-parse", "--verify", "HEAD")
+					mbSHA, mbErr := git.Run(ctx, "merge-base", "main", "HEAD")
+					if mbErr != nil || VerifyStaleBaseCAS(strings.TrimSpace(mainSHA), strings.TrimSpace(mbSHA), strings.TrimSpace(headSHA), strings.TrimSpace(headSHA)) != nil {
 						report.Violations = append(report.Violations, Violation{
 							Rule:    "dag.release_ancestry",
 							Reason:  diag.ReasonDAGAncestry,

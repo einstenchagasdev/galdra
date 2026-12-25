@@ -215,6 +215,9 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		report.Formal = ExtractFormalSummary(repoDir, report.ContractRef)
 		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
+		if err := ValidateUnabbreviatedTree(report.BlastRadiusTree, report.ChangedFiles); err != nil {
+			return nil, err
+		}
 		if layout == "cards" {
 			report.CompactTree = BuildCompactIndexedTree(report.ChangedFiles, 52, false)
 			report.LeafCards = RenderAdaptiveLeafCards(report.ChangedFiles, false)

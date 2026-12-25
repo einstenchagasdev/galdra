@@ -135,3 +135,15 @@ func TestOPSECAndAntiDilutionIntegrationStaged(t *testing.T) {
 		}
 	}
 }
+
+func TestPairedDeletedModuleExemptsRetiredTestFile(t *testing.T) {
+	// Deleting foo_test.go alongside foo.go is legitimate dead-module retirement,
+	// whereas deleting TestFoo inside a surviving test file remains blocked.
+	rem, add := extractTestFuncDeltas("-func TestSurviving(t *testing.T) {\n")
+	if len(rem) != 1 || len(add) != 0 {
+		t.Fatalf("expected 1 removed test, got rem=%v add=%v", rem, add)
+	}
+	if vs := scanSilentTestDeletion("staged", "internal/guard/surviving_test.go", "-func TestSurviving(t *testing.T) {\n", map[string]int{}); len(vs) == 0 {
+		t.Fatal("expected surviving test deletion to be blocked")
+	}
+}

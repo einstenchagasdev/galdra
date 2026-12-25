@@ -75,25 +75,6 @@ func ValidateOdometerTransition(from, to SemVer4, kind OdometerKind) error {
 	return nil
 }
 
-// PhiInput holds Smith-Reinertsen WSJF/CD3 parameters for dynamic queue scheduling.
-type PhiInput struct {
-	Value, Urgency, RiskReduction, Effort float64
-	DAGReady                              bool
-}
-
-// PhiScore returns (Value + Urgency + RiskReduction) / Effort, or 0 if Effort <= 0.
-func PhiScore(x PhiInput) float64 {
-	if x.Effort <= 0 {
-		return 0
-	}
-	return (x.Value + x.Urgency + x.RiskReduction) / x.Effort
-}
-
-// ShouldPreempt reports whether DAG-ready candidate x strictly beats y by positive hysteresis h.
-func ShouldPreempt(x, y PhiInput, hysteresis float64) bool {
-	return x.DAGReady && hysteresis > 0 && PhiScore(x) > PhiScore(y)+hysteresis
-}
-
 // checkStgPrxFSM verifies the stg -> prx dyad, frozen contract mutability, SHA-256 receipt
 // binding, and monotonic Critic Verdict Log attempt progression (1..3, no attempts after PASS).
 func checkStgPrxFSM(ctx context.Context, git *gitx.GitRunner, repoDir, newRef, label, relPath, prxContent string) []Violation {
@@ -192,14 +173,30 @@ func ValidateSubbranchTopology(ctx context.Context, git *gitx.GitRunner, branch 
 			Message: fmt.Sprintf("addition subbranch %q (.d) requires 4-part coordinate a.b.c.d, got %q", branch, coord),
 		}}
 	}
-	if op == "c" {
-		if sv, err := ParseSemVer4(coord); err != nil || sv.C < 1 {
-			return []Violation{{
-				Rule:    "guard.odometer_2d_coupling",
-				Reason:  diag.ReasonFSMTransitionInvalid,
-				Message: fmt.Sprintf("modification subbranch %q (.c) must increment the 3rd odometer digit c >= 1 (2D product odometer), got %q", branch, coord),
-			}}
+	if sv, err := ParseSemVer4(coord); err == nil {
+		if op == "c" {
+			if sv.C < 1 || ValidateOdometerTransition(SemVer4{sv.A, sv.B, sv.C - 1, sv.D}, sv, OdometerStepC) != nil {
+				return []Violation{{
+					Rule:    "guard.odometer_2d_coupling",
+					Reason:  diag.ReasonFSMTransitionInvalid,
+					Message: fmt.Sprintf("modification subbranch %q (.c) must increment the 3rd odometer digit c >= 1 (2D product odometer), got %q", branch, coord),
+				}}
+			}
+		} else if op == "d" && sv.D >= 1 {
+			if err := ValidateOdometerTransition(SemVer4{sv.A, sv.B, sv.C, sv.D - 1}, sv, OdometerStepD); err != nil {
+				return []Violation{{
+					Rule:    "guard.odometer_2d_coupling",
+					Reason:  diag.ReasonFSMTransitionInvalid,
+					Message: fmt.Sprintf("addition subbranch %q (.d) failed odometer transition check: %v", branch, err),
+				}}
+			}
 		}
+	} else if op == "c" {
+		return []Violation{{
+			Rule:    "guard.odometer_2d_coupling",
+			Reason:  diag.ReasonFSMTransitionInvalid,
+			Message: fmt.Sprintf("modification subbranch %q (.c) requires valid odometer coordinate, got %q", branch, coord),
+		}}
 	}
 	if parent := resolveParentBranchName(ctx, git, parentSlug); parent != "" {
 		if _, err := git.Run(ctx, "merge-base", "--is-ancestor", parent, "HEAD"); err != nil {
