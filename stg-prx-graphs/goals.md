@@ -4,8 +4,8 @@
 
 ## 1. Epoch Baseline & Concurrency State
 
-- **Sealed Main Baseline:** `1.1.0` (Published public release `v1.1.0` at `a0dae5e`, GitHub Actions Run `50931112667` PASS, double-build SHA-256 verified)
-- **Active Minor In Flight:** `1.2.0` (Merged: PR #4 `1.2.0.1` Annotated PR Blast-Radius Tree & ADRs 0002/0003; PR #5 `1.2.0.2` `galdra init` with Go 1.27 `os.OpenRoot`, atomic preflight, `--dry-run`, and DAG budget caps; PR #7 Strategic Refraction ADR)
+- **Sealed Main Baseline:** `1.1.0` (Published public release `v1.1.0` at `a0dae5e`, GitHub Actions Run `50931112667` PASS, double-build SHA-256 verified; patches `1.1.1`..`1.1.4` subsequently merged on `main` via PR #10..#13)
+- **Active Minor In Flight:** `1.2.0` (Merged on `main @ c37fea9`: PR #4 `1.2.0.1`, PR #5 `1.2.0.2`, PR #7 Strategic Refraction ADR, PR #8 `1.2.0.3`, PR #9 `1.2.0.4`, PR #14 `1.2.0.5`, PR #16 `1.2.0.6`..`1.2.0.24`, and PR #17 `1.2.0.25`..`1.2.8.32`)
 - **Versioning & PR Law (ADR 0002 + Empirical PR Bounds):** Every Pull Request represents 1 orthogonally refracted (or causally coupled summed) problem satisfying Empirical SmartBear/Google PR Bounds (`<= 10` semantic code files AND `<= 400` executable production SLOC, with typed `google_lsc_mechanical_refactor` and `lean4_machine_checked_proof` exceptions) and displays its Canonical PR Identity Card, Semantic Leaf Diff, and Annotated Blast-Radius Tree (`galdra pr preview` / `galdra pr review`) for Human Sovereign Approval (`alakazam`).
 - **Anti-Vulgarization & Math Law (ADR 0003):** Invariant-first reuse, categorical grouping once `internal/` exceeds 12 packages (currently `10` flat packages), pragmatic minimum math (Boolean/FSM/order invariants, optional Lean 4 on VPS), and explicit `[EMPIRICAL]` vs `[AUTHORIAL HYPOTHESIS]` separation.
 - **Active WIP Lock:** `WIP = 1` (Nephele child fabrication paused until further notice).
@@ -40,7 +40,7 @@
   state: sealed
   depends: 1.0.0
   open: none
-  d_pulse: v1.1.0 sealed, tagged, published, and installed on host
+  d_pulse: v1.1.0 sealed, tagged, published, and installed on host; patches 1.1.1..1.1.4 merged on main (PR #10..#13)
   path: stg-prx-graphs/v1/1.1/
 
 - G-03: Establish Strategic Refraction Governance & Restore Operational Pipeline (v1.2.0)
@@ -49,23 +49,23 @@
   baseline: 2026-12-22 — v1.1.0 sealed on main; PR #4 (1.2.0.1), PR #5 (1.2.0.2 init), and PR #7 (Strategic Refraction ADR) merged
   kpi: 100% pass on go test -race and galdra ci per .d slice, <= 10 semantic files & <= 400 executable SLOC per PR (with typed LSC/Lean exceptions), Read-Only Critic PASS per slice, and full Conservation of Intent upon v1.2.0 seal
   guardrail: 0 third-party Go deps, <= 12 flat packages in internal/ before categorical grouping, 0 speculative unused dependencies per PR
-  appetite: Orthogonally refracted Dev Odometer .d slices (1.2.0.1..1.2.0.k)
+  appetite: Orthogonally refracted Dev Odometer .d slices (1.2.0.1..1.2.8.32+)
   state: in-progress
   depends: 1.1.0
-  open: Refracted galdra rec/hrc/eng/full operational pipeline slices after release/1.2 promotion
-  d_pulse: 1.2.0.1-1.2.0.24 on main (PR #16 merged at a819f07); 1.2.0.25-1.2.8.31 accumulated on release/1.2 (Semantic Conservation + Lean 4 19/19, causal box-drawing map, <5s pr short + [FORMAL] + go/scanner micro color + robotic receipt, pure-projection scoreboard + zero-DB adopter ledger, native Go hook kernel + dual-schema Gaia-inspired hook doctor + security-surfaces.md OPSEC quarantine + Syncthing .stignore mobile-sync check, zero-duplicate CI concurrency, and 34/34 clean-room Docker probes)
+  open: Frontier roadmap slices (galdra lease + AST lock, go/types apidiff, local merge queue bisection, SLSA v1.2) and refracted galdra rec/hrc/eng/full operational pipeline slices (or seal v1.2.0 Governance Foundation and open v1.3.0)
+  d_pulse: 1.2.0.1-1.2.0.24 (PR #16 @ a819f07) and 1.2.0.25-1.2.8.32 (PR #17 @ c37fea9) merged on main: Semantic Conservation + 2D Product Odometer + 21/21 Lean 4.37.1 theorems, <5s pr short + [FORMAL] + micro color + robotic receipt, scoreboard + zero-DB adopter ledger, native Go PreInvocation/Stop/Sec/Doctor/Install hooks, guarded galdra dag prune, 3 Uranus Gate C ADRs, 37/37 Clean-Room Adversarial Docker probes, and 9/9 External OSS DAG Docker checks on tailscale/golink; 1.2.9.32 pins Actions v7 and syncs radar
   path: stg-prx-graphs/v1/1.2/
 ```
 
 ## 4. Promotion Blockers & House Handoff
 
-- **Blocker for `v1.2.0` Seal:** Promote `release/1.2` (`1.2.0.25`..`1.2.8.31`) to `main` and deliver orthogonally refracted `.d` slices for `rec`, `hrc`, `eng`, and `full` under `skills/engagement/prx/development/SKILL.md` with Read-Only Critic `PASS` (`skills/engagement/critic/read-only-audit/SKILL.md`).
+- **Blocker for `v1.2.0` Seal:** Either seal `v1.2.0` as the completed Governance, Formal Proofs & Native Hooks Foundation (opening `v1.3.0` for `rec`/`hrc`/`eng`/`full` + Frontier Roadmap) or continue delivering orthogonally refracted `.d` slices on `release/1.2` under `skills/engagement/prx/development/SKILL.md` with Read-Only Critic `PASS` (`skills/engagement/critic/read-only-audit/SKILL.md`).
 - **House Handoff:** New Minor planning delegates to `skills/engagement/stg/minor/SKILL.md`; production defects on `main` delegate to `skills/engagement/prx/patch/SKILL.md`; `.d` slices delegate to `skills/engagement/prx/development/SKILL.md`.
 
 ## 5. Explicit Non-Goals & Reconsideration Triggers
 
 - **No Nephele Child Fabrication During `v1.2.0`:** Paused until the user explicitly lifts the WIP lock after `galdra` operational commands stabilize.
-- **No Premature Multi-Harness Propagation or Post-`v1.2.0` Mathematical Engines:** Deferred to post-`v1.2.0` Minors once `rec`, `hrc`, `eng`, and `full` are sealed on `main`.
+- **No Premature Multi-Harness Propagation Without Lease Isolation:** Coordinate multi-harness work after cross-harness `galdra lease` + AST Diff Intent Lock lands.
 
 <!-- meta:start -->
 ```yaml
@@ -76,7 +76,7 @@ layer: estratografia
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-25T05:24:00Z
+updated_at_utc: 2026-12-25T15:10:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/adr-graph/0002-pr-minimal-dependency-closure-and-blast-radius.md"
