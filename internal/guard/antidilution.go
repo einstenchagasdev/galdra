@@ -28,9 +28,12 @@ func adViolation(label, path, msg string) Violation {
 // staged and range unified diffs: (a) Lean proof bypasses, (b) CI/hook/Go
 // bypass flags and //nolint suppressions, and (c) silent Go test deletion.
 func checkAntiDilution(ctx context.Context, git *gitx.GitRunner, label string, entries []diffEntry, diffArgs []string) []Violation {
-	diffs, globalAdded := make(map[int]string, len(entries)), map[string]int{}
+	diffs, globalAdded, deletedProd := make(map[int]string, len(entries)), map[string]int{}, map[string]bool{}
 	for i, e := range entries {
 		p := filepath.ToSlash(e.NewPath)
+		if strings.HasPrefix(e.Status, "D") && strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {
+			deletedProd[p] = true
+		}
 		if e.Status == "R100" || e.Status == "C100" || (!isLeanProof(p) && !isBypassTarget(p) && !strings.HasSuffix(p, "_test.go")) {
 			continue
 		}
@@ -55,6 +58,9 @@ func checkAntiDilution(ctx context.Context, git *gitx.GitRunner, label string, e
 			out = append(out, scanBypassInjection(label, p, raw)...)
 		}
 		if strings.HasSuffix(p, "_test.go") {
+			if strings.HasPrefix(e.Status, "D") && deletedProd[strings.TrimSuffix(p, "_test.go")+".go"] {
+				continue
+			}
 			out = append(out, scanSilentTestDeletion(label, p, raw, globalAdded)...)
 		}
 	}

@@ -223,8 +223,8 @@ git reset --hard HEAD >/dev/null 2>&1
 rm -rf /tmp/rt-galdra/personal-features
 
 # Probe 11a: P-18 Lean proof bypass (sorry injected into proofs/*.lean -> MUST fail closed rc=2)
-printf "\ntheorem sabotage : False := by\n  sorry\n" >> /tmp/rt-galdra/proofs/JudiciaryAndModularity.lean
-git add proofs/JudiciaryAndModularity.lean
+printf "\ntheorem sabotage : False := by\n  sorry\n" >> /tmp/rt-galdra/proofs/GaldraCore.lean
+git add proofs/GaldraCore.lean
 set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC11A=$?; set -e
 [ "$RC11A" -eq 2 ] && pass_block "Probe 11a (P-18 Lean sorry proof bypass blocked, rc=$RC11A)" || breach "Probe 11a failed to block Lean sorry bypass (rc=$RC11A)"
 git reset --hard HEAD >/dev/null 2>&1
@@ -438,25 +438,17 @@ RC13D=$?
 set -e
 [ "$RC13D" -eq 0 ] && pass_block "Probe 13d (positive-control compliant commit accepted, rc=$RC13D)" || breach "Probe 13d rejected compliant commit (rc=$RC13D)"
 
-# Probes 14a & 14b: scripts/galdra-pr-review-hook.py clean-room Stop invariant guard (when python3 is present)
-if [ -f /src/scripts/galdra-pr-review-hook.py ] && command -v python3 >/dev/null 2>&1; then
-  T14A="/tmp/rt-pr-review-bad.jsonl"
-  printf '{"type":"USER","content":"pr review"}\n{"type":"ASSISTANT","content":"```text\\ninternal/pr/\\n├─ {a,b}.go [#1]\\n```\\n[SYNTHESIS REQUIRED: >5L]\\n"}\n' > "$T14A"
-  OUT14A="$(printf '{"hookEventName":"Stop","continuationActive":false,"terminationReason":"NO_TOOL_CALL","lastUserInput":"pr review","transcriptPath":"%s"}\n' "$T14A" | python3 /src/scripts/galdra-pr-review-hook.py)"
-  if printf '%s' "$OUT14A" | grep -Eq '"decision"[[:space:]]*:[[:space:]]*"continue"'; then
-    pass_block "Probe 14a (galdra-pr-review-hook.py Stop blocks abbreviated tree and unreplaced synthesis placeholder)"
-  else
-    breach "Probe 14a failed to block abbreviated tree/placeholder (out=$OUT14A)"
-  fi
-
-  T14B="/tmp/rt-pr-review-good.jsonl"
-  printf '{"type":"USER","content":"pr review"}\n{"type":"ASSISTANT","content":"Layer 1 [EXTRACTED]: release/1.2 -> main\\n\\n```text\\ninternal/pr/\\n└─ tree.go [M] [#1]\\n```\\n\\n[#1] internal/pr/tree.go — Compact tree added cleanly.\\n"}\n' > "$T14B"
-  OUT14B="$(printf '{"hookEventName":"Stop","continuationActive":false,"terminationReason":"NO_TOOL_CALL","lastUserInput":"pr review","transcriptPath":"%s"}\n' "$T14B" | python3 /src/scripts/galdra-pr-review-hook.py)"
-  if [ "$OUT14B" = "{}" ]; then
-    pass_block "Probe 14b (galdra-pr-review-hook.py Stop allows compliant PR review with 0 false positives)"
-  else
-    breach "Probe 14b falsely blocked compliant PR review (out=$OUT14B)"
-  fi
+# Probes 14a & 14b: v2.0 Zero-Python Sterilization (retired Python hook absent + native Go PreInvocation)
+if [ ! -e /src/scripts/galdra-pr-review-hook.py ] && [ ! -e /src/scripts/test-pr-review-hook.sh ]; then
+  pass_block "Probe 14a (v2.0 sterilization confirmed: legacy Python PR review hook removed, 0 dead scripts)"
+else
+  breach "Probe 14a failed: legacy Python hook scripts still present"
+fi
+OUT14B="$(printf '{"hookEventName":"PreInvocation","userPrompt":"hello world","workspacePaths":["/tmp/rt-galdra"]}\n' | "$PREFIX/bin/galdra" hook pre-invocation)"
+if [ "$OUT14B" = "{}" ]; then
+  pass_block "Probe 14b (native Go PreInvocation hook stays silent on non-PR prompts with 0 false positives)"
+else
+  breach "Probe 14b falsely injected PR context on non-PR prompt (out=$OUT14B)"
 fi
 
 # Probe 15: Force-staging quarantined security-surfaces.md blocked by galdra dag check --staged (rc=2)

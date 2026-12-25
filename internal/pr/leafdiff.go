@@ -67,7 +67,11 @@ func enrichChangedFiles(ctx context.Context, git *gitx.GitRunner, baseRef, headR
 		}
 		cf.AddedChars, cf.RemovedChars = charDelta(baseSrc, headSrc)
 		if shouldExtractLeaves(cf.Path, cf.Status, leafMode) {
-			cf.Leaves = DiffSemanticLeavesWithOptions(cf.Path, baseSrc, headSrc, literalMax)
+			if literalMax == DefaultLeafLiteralMax {
+				cf.Leaves = DiffSemanticLeaves(cf.Path, baseSrc, headSrc)
+			} else {
+				cf.Leaves = DiffSemanticLeavesWithOptions(cf.Path, baseSrc, headSrc, literalMax)
+			}
 		}
 	}
 	return files
