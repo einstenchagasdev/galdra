@@ -57,11 +57,11 @@ Every error emitted by Galdra maps to a registered `snake_case` identifier in `i
   - `galdra audit [dir] [--mode normative] [--json]` — Runs 4-zone Markdown/Backmatter, skill-namespace, and DSM modularity checks.
   - `galdra ci [--base <ref>] [--head <ref>] [--skip <stage,...>] [--proceed-anyway] [--json]` — Executes the local-==CI verification microkernel.
   - `galdra cd [--json]` — Emits the CD promotion readiness boundary contract.
-  - `galdra dag` (`galdra dag check`, `galdra dag graph`) — Enforces DAG immutability, OPSEC quarantine, P-18 anti-dilution, `stg -> prx` FSM, Empirical PR Bounds, and Mermaid/DOT commit graph rendering.
+  - `galdra dag` (`galdra dag check`, `galdra dag graph`, `galdra dag prune`) — Enforces DAG immutability, OPSEC quarantine, P-18 anti-dilution, `stg -> prx` FSM, Empirical PR Bounds, and Mermaid/DOT commit graph rendering.
   - `galdra pr` (`galdra pr preview`, `galdra pr review`, `galdra pr short`, `galdra pr scoreboard`) — Renders the Canonical PR Identity Card, Adaptive Bimodal Semantic Leaf Diff (`--leaf-literal-max`, default `5` lines literal vs. `> 5` lines synthesis, `--leaf-mode`), zero-wrap compact indexed tree + zero-indent leaf cards (`--layout cards|inline`), `no-color.org`/`clig.dev` `micro`-style ANSI semantic type palette (`--color auto|always|never`), `[FORMAL]` equations/theorems block, Empirical PR Bounds verdict, optional `git range-diff`, offline-safe `gh pr view` metadata, `--out <path>` export, `< 5s` executive `galdra pr short` cards with `<= 50`-col box-drawing DAGs, and pure-projection `galdra pr scoreboard` with optional `--sync-pendences`.
   - `galdra update [--check|--prompt|--apply] [--force-check] [--api-url <url>] [--prefix <dir>] [--json]` — Checks releases with 24h TTL and applies SHA-256 verified upgrades.
   - `galdra adopter [--ledger <path>] [--config <path>] [--online] [--api-url <url>] [--json]` — Reads the zero-DB sovereign `adopters.jsonl` ledger and local adopter config, with optional passive GitHub Releases `download_count` aggregation.
-  - `galdra hook` (`galdra hook pre-invocation`, `galdra hook stop`, `galdra hook sec-surfaces`, `galdra hook doctor`) — Executes native Go harness PreInvocation/Stop hooks over stdin/stdout JSON, updates local `.gitignore`-quarantined `security-surfaces.md` while verifying Syncthing `.stignore` Critical Off-Git Mobile Sync safety, and cryptographically verifies installed Antigravity/Claude `hooks.json` against `manifest.sha256` (`exit 2` fail-closed on tampering).
+  - `galdra hook` (`galdra hook pre-invocation`, `galdra hook stop`, `galdra hook sec-surfaces`, `galdra hook doctor`, `galdra hook install`) — Executes native Go harness PreInvocation/Stop hooks over stdin/stdout JSON, updates local `.gitignore`-quarantined `security-surfaces.md` while verifying Syncthing `.stignore` Critical Off-Git Mobile Sync safety, and cryptographically verifies installed Antigravity/Claude `hooks.json` against `manifest.sha256` (`exit 2` fail-closed on tampering).
 - **Causal Flow & Feature Map:** End-to-end downward causal spine, lateral `[FALLBACK]` anti-happy-path edges, and full feature map are formalized in `docs/spec-graph/causal-flow-and-feature-map.md`.
 - **Additive Future Surface (`[AUTHORIAL]` Planned Minors):** `compile`, `init`, `update` (and subsequent `audit`, `ingest`) register additively into the same `internal/cli` registry without modifying existing exit codes, JSON envelopes, or help generation mechanics.
 - **Parity Fitness Check:** Automated unit tests in `internal/cli` and `cmd/galdra` MUST verify that every dispatched command appears in `galdra help --json`, every documented command dispatches cleanly, unknown commands/flags fail closed with `exit 2` and zero `stdout` bytes, and `grep` across `internal/` confirms zero `os.Exit` calls.
@@ -75,7 +75,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-25T04:10:00Z
+updated_at_utc: 2026-12-25T05:24:00Z
 governed_by:
   - "skills/infometry/error-protocol/SKILL.md"
   - "docs/axioms-graph/document-substrate.md"

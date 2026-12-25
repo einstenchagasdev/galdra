@@ -20,6 +20,7 @@ trigger: "Partitioning commits, authoring commit messages, opening Pull Requests
 galdra_primitives:
   - "galdra ci"
   - "galdra dag check"
+  - "galdra dag prune"
   - "galdra pr preview"
   - "galdra pr review"
 cognitive_scope: "Staff Delivery Architect — enforce Commit-as-Bisectable-Mechanism and PR-as-Problem-Algorithm-Proof-Manifest with mandatory 5-dimension evidence and concrete methodology grounding; zero decorative acronym lists"

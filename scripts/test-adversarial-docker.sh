@@ -508,9 +508,43 @@ else
   breach "Probe 17b falsely blocked compliant PR review (out=$OUT17B)"
 fi
 
+# Probe 18a: galdra dag prune MUST refuse protected trunk branch 'main' (rc=2)
+cd /tmp/rt-galdra
+set +e
+"$PREFIX/bin/galdra" dag prune --branch main --reset-to HEAD --json >/dev/null 2>&1
+RC18A=$?
+set -e
+[ "$RC18A" -eq 2 ] && pass_block "Probe 18a (galdra dag prune refuses immutable trunk main, rc=$RC18A)" || breach "Probe 18a allowed pruning main (rc=$RC18A)"
+
+# Probe 18b: Positive control — pre-main branch prune creates backup ref and restores cleanly (rc=0)
+git checkout -q -b exp/prune-probe
+printf 'exp\n' > /tmp/rt-galdra/exp-prune.tmp
+git add exp-prune.tmp
+git commit -q -m "exp: temp"
+EXP_SHA="$(git rev-parse HEAD)"
+git checkout -q -
+OUT18B="$("$PREFIX/bin/galdra" dag prune --branch exp/prune-probe --trunk main --json 2>/dev/null || true)"
+BREF18B="$(printf '%s' "$OUT18B" | sed -n 's/.*"backup_ref":"\([^"]*\)".*/\1/p')"
+if [ -n "$BREF18B" ] && "$PREFIX/bin/galdra" dag prune --branch exp/prune-probe --restore "$BREF18B" --json >/dev/null 2>&1 && [ "$(git rev-parse exp/prune-probe)" = "$EXP_SHA" ]; then
+  git branch -q -D exp/prune-probe
+  pass_block "Probe 18b (pre-main galdra dag prune + backup restore zero-loss verified, rc=0)"
+else
+  breach "Probe 18b failed pre-main prune/restore (out=$OUT18B)"
+fi
+
+# Probe 19: 2D Product Odometer coupling blocks .c modification subbranch with c=0 (rc=2)
+git checkout -q -b sub/release-1.2/c/1.2.0.99-bad-zero-c
+set +e
+"$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1
+RC19=$?
+set -e
+git checkout -q -
+git branch -q -D sub/release-1.2/c/1.2.0.99-bad-zero-c
+[ "$RC19" -eq 2 ] && pass_block "Probe 19 (2D odometer guard blocks .c subbranch with c=0, rc=$RC19)" || breach "Probe 19 failed to block .c subbranch with c=0 (rc=$RC19)"
+
 if [ "$FAIL" -ne 0 ]; then
   echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2
   exit 2
 fi
-echo "=== ALL 34 ADVERSARIAL CHECKS VERIFIED (27 ATTACKS + 7 POSITIVE CONTROLS, 100% PASS) ==="
+echo "=== ALL 37 ADVERSARIAL CHECKS VERIFIED (29 ATTACKS + 8 POSITIVE CONTROLS, 100% PASS) ==="
 GALDRA_REDTEAM_EOF

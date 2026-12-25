@@ -53,13 +53,13 @@
   state: in-progress
   depends: 1.1.0
   open: Refracted galdra rec/hrc/eng/full operational pipeline slices after release/1.2 promotion
-  d_pulse: 1.2.0.1-1.2.0.24 on main (PR #16 merged at a819f07); 1.2.0.25-1.2.2.29 accumulated on release/1.2 (Semantic Conservation + Lean 4 19/19, causal box-drawing map, <5s pr short + [FORMAL] + go/scanner micro color + robotic receipt, pure-projection scoreboard + zero-DB adopter ledger, native Go hook kernel + dual-schema Gaia-inspired hook doctor + security-surfaces.md OPSEC quarantine + Syncthing .stignore mobile-sync check, zero-duplicate CI concurrency, and 34/34 clean-room Docker probes)
+  d_pulse: 1.2.0.1-1.2.0.24 on main (PR #16 merged at a819f07); 1.2.0.25-1.2.4.30 accumulated on release/1.2 (Semantic Conservation + Lean 4 19/19, causal box-drawing map, <5s pr short + [FORMAL] + go/scanner micro color + robotic receipt, pure-projection scoreboard + zero-DB adopter ledger, native Go hook kernel + dual-schema Gaia-inspired hook doctor + security-surfaces.md OPSEC quarantine + Syncthing .stignore mobile-sync check, zero-duplicate CI concurrency, and 34/34 clean-room Docker probes)
   path: stg-prx-graphs/v1/1.2/
 ```
 
 ## 4. Promotion Blockers & House Handoff
 
-- **Blocker for `v1.2.0` Seal:** Promote `release/1.2` (`1.2.0.25`..`1.2.2.29`) to `main` and deliver orthogonally refracted `.d` slices for `rec`, `hrc`, `eng`, and `full` under `skills/engagement/prx/development/SKILL.md` with Read-Only Critic `PASS` (`skills/engagement/critic/read-only-audit/SKILL.md`).
+- **Blocker for `v1.2.0` Seal:** Promote `release/1.2` (`1.2.0.25`..`1.2.4.30`) to `main` and deliver orthogonally refracted `.d` slices for `rec`, `hrc`, `eng`, and `full` under `skills/engagement/prx/development/SKILL.md` with Read-Only Critic `PASS` (`skills/engagement/critic/read-only-audit/SKILL.md`).
 - **House Handoff:** New Minor planning delegates to `skills/engagement/stg/minor/SKILL.md`; production defects on `main` delegate to `skills/engagement/prx/patch/SKILL.md`; `.d` slices delegate to `skills/engagement/prx/development/SKILL.md`.
 
 ## 5. Explicit Non-Goals & Reconsideration Triggers
@@ -76,7 +76,7 @@ layer: estratografia
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-25T04:12:00Z
+updated_at_utc: 2026-12-25T05:24:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/adr-graph/0002-pr-minimal-dependency-closure-and-blast-radius.md"
@@ -91,6 +91,9 @@ governed_by:
   - "docs/adr-graph/legislative-mode-and-phi-scheduling.md"
   - "docs/adr-graph/semantic-conservation-pr-as-approval-and-stale-base.md"
   - "docs/adr-graph/git-native-zero-db-adopter-ledger.md"
+  - "docs/adr-graph/algorithmic-epistemology-uncertainty-to-verifiable-proof.md"
+  - "docs/adr-graph/pre-main-reversible-dag-pruning-and-2d-odometer.md"
+  - "docs/adr-graph/quota-aware-multi-account-fallback-and-low-cost-test-cascade.md"
 status: active
 ```
 <!-- meta:end -->
