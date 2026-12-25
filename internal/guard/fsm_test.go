@@ -57,18 +57,20 @@ func TestValidateOdometerTransition(t *testing.T) {
 	}
 }
 
-func TestPhiScoreAndShouldPreempt(t *testing.T) {
-	if got := PhiScore(PhiInput{Value: 10, Effort: 0}); got != 0 {
-		t.Fatalf("expected 0 for zero effort, got %v", got)
+func TestExtractStgWriteScopeContainment(t *testing.T) {
+	stg := "# Step\n```text\nread_scope:\n  a.go\nwrite_scope:\n  internal/guard/guard.go\n  stg-prx-graphs/v2/2.0/2.0.0.3-stg.md\n```\n"
+	ws, ok := extractStgWriteScope(stg)
+	if !ok || len(ws) != 2 {
+		t.Fatalf("expected 2 concrete write_scope paths, got ok=%v ws=%v", ok, ws)
 	}
-	high := PhiInput{Value: 12, Urgency: 6, RiskReduction: 2, Effort: 2, DAGReady: true}
-	low := PhiInput{Value: 4, Urgency: 2, RiskReduction: 2, Effort: 2, DAGReady: true}
-	blocked := PhiInput{Value: 50, Urgency: 10, Effort: 1, DAGReady: false}
-	if !ShouldPreempt(high, low, 1.5) {
-		t.Error("expected high to preempt low")
+	if vs := VerifyWriteScopeContainment(ws, []string{"internal/guard/guard.go"}); len(vs) != 0 {
+		t.Fatalf("expected contained path to pass, got %v", vs)
 	}
-	if ShouldPreempt(low, high, 1.5) || ShouldPreempt(high, high, 0.1) || ShouldPreempt(high, low, 0) || ShouldPreempt(blocked, low, 1.0) {
-		t.Error("hysteresis / DAGReady / asymmetry invariant violated")
+	if vs := VerifyWriteScopeContainment(ws, []string{"internal/guard/guard.go", "cmd/galdra/main.go"}); len(vs) == 0 {
+		t.Fatal("expected out-of-scope file to be rejected")
+	}
+	if _, okGlob := extractStgWriteScope("write_scope:\n  internal/guard/*.go\n"); okGlob {
+		t.Fatal("expected wildcard glob write_scope to defer concrete containment")
 	}
 }
 

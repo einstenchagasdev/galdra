@@ -303,6 +303,14 @@ func auditGoCore(absDir string, report *AuditReport) {
 				Message: fmt.Sprintf("circular internal/ package dependency detected: %s", strings.Join(modRep.CyclePackages, ", ")),
 			})
 		}
+		if modRep.PackageCount > guard.MaxInternalFlatPackages {
+			report.Violations = append(report.Violations, AuditViolation{
+				Rule:    "arch.internal_package_cap",
+				Reason:  diag.ReasonTopologyMismatch,
+				Path:    "internal/",
+				Message: fmt.Sprintf("flat internal/ package count %d exceeds ADR 0003 ceiling %d (apply categorical grouping)", modRep.PackageCount, guard.MaxInternalFlatPackages),
+			})
+		}
 		if modRep.PackageCount >= 4 && modRep.PropagationCost > guard.MaxPropagationCost {
 			report.Violations = append(report.Violations, AuditViolation{
 				Rule:    "arch.high_propagation_cost",

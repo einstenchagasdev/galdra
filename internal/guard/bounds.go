@@ -118,6 +118,70 @@ func countAddedSLOC(unified string) int {
 	return n
 }
 
+// countExecutableSLOC counts executable Go lines in a complete source file
+// (excluding blank lines, comments, and pure closing delimiters).
+func countExecutableSLOC(src string) int {
+	n := 0
+	for _, line := range strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n") {
+		t := strings.TrimSpace(line)
+		if t == "" || strings.HasPrefix(t, "//") || strings.HasPrefix(t, "/*") || strings.HasPrefix(t, "*") {
+			continue
+		}
+		if t == "{" || t == "}" || t == ");" || t == ")," {
+			continue
+		}
+		n++
+	}
+	return n
+}
+
+// checkMonotonicFileSizeRatchet enforces the Google Tricorder monotonic ratchet:
+// newly added production .go files must stay <= MaxSemanticCodeLOC executable SLOC,
+// and grandfathered files already > MaxSemanticCodeLOC may shrink or hold steady but never grow.
+func checkMonotonicFileSizeRatchet(ctx context.Context, git *gitx.GitRunner, repoDir, label, priorRef, newRef string, entries []diffEntry) []Violation {
+	var out []Violation
+	for _, e := range entries {
+		if strings.HasPrefix(e.Status, "D") || e.Status == "R100" || e.Status == "C100" {
+			continue
+		}
+		p := filepath.ToSlash(e.NewPath)
+		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			continue
+		}
+		newSrc, err := readTargetContent(ctx, git, repoDir, newRef, e.NewPath)
+		if err != nil {
+			continue
+		}
+		newSLOC := countExecutableSLOC(newSrc)
+		if newSLOC <= MaxSemanticCodeLOC {
+			continue
+		}
+		if strings.HasPrefix(e.Status, "A") {
+			out = append(out, Violation{
+				Rule:    "guard.monotonic_file_ratchet",
+				Reason:  diag.ReasonBlastRadiusExceeded,
+				Path:    p,
+				Message: fmt.Sprintf("%s: new production file %q has %d executable SLOC (exceeds ceiling %d)", label, p, newSLOC, MaxSemanticCodeLOC),
+			})
+			continue
+		}
+		oldSrc, errOld := git.Run(ctx, "show", fmt.Sprintf("%s:%s", priorRef, e.PriorPath))
+		if errOld != nil {
+			continue
+		}
+		oldSLOC := countExecutableSLOC(oldSrc)
+		if newSLOC > oldSLOC {
+			out = append(out, Violation{
+				Rule:    "guard.monotonic_file_ratchet",
+				Reason:  diag.ReasonBlastRadiusExceeded,
+				Path:    p,
+				Message: fmt.Sprintf("%s: grandfathered monolith %q grew from %d to %d executable SLOC (ceiling %d; monotonic ratchet forbids growth)", label, p, oldSLOC, newSLOC, MaxSemanticCodeLOC),
+			})
+		}
+	}
+	return out
+}
+
 func isMechanicalGoUnifiedDiff(unified string) bool {
 	var removed, added []string
 	pkgs := map[string]bool{}

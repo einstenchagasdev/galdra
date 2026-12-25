@@ -11,7 +11,10 @@ import (
 	"strings"
 )
 
-const MaxPropagationCost = 0.70
+const (
+	MaxPropagationCost      = 0.70
+	MaxInternalFlatPackages = 12 // ADR 0003 categorical grouping ceiling
+)
 
 // PackageMetric captures Robert C. Martin coupling & instability (I = Ce/(Ca+Ce)).
 type PackageMetric struct {

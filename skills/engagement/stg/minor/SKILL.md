@@ -23,7 +23,7 @@ exit_gate: "Open(Delta) == empty, Closed(Delta) and Irreducible(Delta) proven, O
 The Minor Protocol is the **SOTA Hypothesis & Contract Factory** for a single planned `.b` release:
 
 - **Artifact Path:** `stg-prx-graphs/v<a>/a.b/a.b-stg.md` (`node_type: stg`, `layer: estratografia`, `mutability: frozen` upon `GO`).
-- **Single-Minor Focus & Strategic Refraction:** Takes strictly **one** `.b` candidate from `stg-prx-graphs/goals.md` and outputs **one** frozen contract ready for **Strategic Refraction** ($M = \sum c_i e_i$, validated by Conservation of Intent per `docs/adr-graph/strategic-refraction-over-minor-atomization.md`) into orthogonal `.d` slices (`<= 8` code/test files ideal, hard cap `<= 12`) under `skills/engagement/prx/development/SKILL.md`.
+- **Single-Minor Focus & Strategic Refraction:** Takes strictly **one** `.b` candidate from `stg-prx-graphs/goals.md` and outputs **one** frozen contract ready for **Strategic Refraction** (validated by Conservation of Intent per `docs/adr-graph/strategic-refraction-over-minor-atomization.md` and `docs/adr-graph/empirical-pr-bounds-and-mechanical-exceptions.md`) into orthogonal `.d` slices obeying Empirical SmartBear/Google PR Bounds (`<= 10` semantic code files and `<= 400` executable added SLOC, plus monotonic file-size ratchet) under `skills/engagement/prx/development/SKILL.md`.
 - **Zero Code Mutation:** Authoring `a.b-stg.md` NEVER modifies source code.
 
 ## 2. Layer 1 — SOTA, Conceptual & Economic Gate
@@ -60,7 +60,7 @@ $$(S(v') \neq S(v) \;\lor\; L(v') \neq L(v)) \;\land\; \text{Closed}(\Delta) \;\
 - **Irreducible ($\text{Irreducible}(\Delta)$):** Cannot be partitioned into $\Delta = \Delta_1 \sqcup \Delta_2$ where both halves are independently $\text{Closed}$. Split orthogonal capabilities into separate `.b` releases.
 - **Deterministic Sizing:** Domain Genesis = minimum closed operational loop; Sealed Domain Expansion = strictly 1 orthogonal verb/wave (or 1 inseparable pair); Transversal Law = strictly 1 global contract change with zero piggybacked features.
 - **Zero Bugfix Smuggling:** Defects in already-sealed behavior ($\tau(\Delta) = .c$) MUST route to `skills/engagement/prx/patch/SKILL.md`, never bundled into a Minor.
-- **Pre-Code Strategic Refraction Gate:** After freezing `a.b-stg.md` and before writing any source code, refract the Minor into orthogonal `.d` slices ($M = \sum c_i e_i$) each bounded by the weighted norm $W(\Delta) = 2|A| + 1|M \cup D \cup R| \le 16$ (verified by `galdra dag check` and `galdra pr preview`) and validated by Conservation of Intent.
+- **Pre-Code Strategic Refraction Gate:** After freezing `a.b-stg.md` and before writing any source code, refract the Minor into orthogonal `.d` slices obeying Empirical PR Bounds (`<= 10` semantic code files, `<= 400` executable added SLOC, and the monotonic total file-size ratchet, verified by `galdra dag check` and `galdra pr preview`) and validated by Conservation of Intent.
 
 ## 5. Live Grounding, Freeze & Canonical Anatomy (`v<a>/a.b/a.b-stg.md`)
 

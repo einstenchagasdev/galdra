@@ -880,3 +880,72 @@ func TestIsReleaseBranchRefEnvPrecedence(t *testing.T) {
 		t.Fatalf("detached HEAD with empty GITHUB_HEAD_REF must not be classified as release branch")
 	}
 }
+
+func TestMonotonicFileSizeRatchet(t *testing.T) {
+	dir := createFixtureRepo(t)
+	runFixtureGit(t, dir, "checkout", "-b", "release/2.0")
+
+	makeGo := func(lines int) string {
+		var b strings.Builder
+		b.WriteString("package sample\n\nfunc f() int {\n\tx := 0\n")
+		for i := 0; i < lines; i++ {
+			b.WriteString("\tx++\n")
+		}
+		b.WriteString("\treturn x\n}\n")
+		return b.String()
+	}
+
+	// Commit a grandfathered 420-SLOC file initially (bypassing hooks via direct git commit in temp fixture).
+	writeFixtureFile(t, dir, "legacy.go", makeGo(420))
+	runFixtureGit(t, dir, "add", "legacy.go")
+	runFixtureGit(t, dir, "commit", "-m", "init legacy")
+
+	// Case 1: Growing grandfathered >400 SLOC file MUST be blocked.
+	writeFixtureFile(t, dir, "legacy.go", makeGo(425))
+	runFixtureGit(t, dir, "add", "legacy.go")
+	repGrow, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil {
+		t.Fatalf("Check grow failed: %v", err)
+	}
+	foundRatchet := false
+	for _, v := range repGrow.Violations {
+		if v.Rule == "guard.monotonic_file_ratchet" {
+			foundRatchet = true
+		}
+	}
+	if !foundRatchet {
+		t.Fatalf("expected guard.monotonic_file_ratchet on growing monolith, got %+v", repGrow.Violations)
+	}
+
+	// Case 2: Shrinking grandfathered >400 SLOC file MUST pass ratchet.
+	writeFixtureFile(t, dir, "legacy.go", makeGo(410))
+	runFixtureGit(t, dir, "add", "legacy.go")
+	repShrink, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil {
+		t.Fatalf("Check shrink failed: %v", err)
+	}
+	for _, v := range repShrink.Violations {
+		if v.Rule == "guard.monotonic_file_ratchet" {
+			t.Fatalf("shrinking grandfathered monolith should pass ratchet, got %+v", v)
+		}
+	}
+	runFixtureGit(t, dir, "reset", "-q", "HEAD", "legacy.go")
+	runFixtureGit(t, dir, "checkout", "--", "legacy.go")
+
+	// Case 3: Newly added file > 400 SLOC MUST be blocked.
+	writeFixtureFile(t, dir, "fresh_big.go", makeGo(405))
+	runFixtureGit(t, dir, "add", "fresh_big.go")
+	repNewBig, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil {
+		t.Fatalf("Check new big failed: %v", err)
+	}
+	foundNew := false
+	for _, v := range repNewBig.Violations {
+		if v.Rule == "guard.monotonic_file_ratchet" {
+			foundNew = true
+		}
+	}
+	if !foundNew {
+		t.Fatalf("expected guard.monotonic_file_ratchet on new >400 SLOC file, got %+v", repNewBig.Violations)
+	}
+}
