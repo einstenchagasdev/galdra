@@ -96,9 +96,17 @@ structure SemVer4 where
   d : Nat
   deriving Repr, DecidableEq
 
-/-- Step .d transition: (a, b, c, d) -> (a, b, c, d + 1). -/
+/-- Step .d addition transition: (a, b, c, d) -> (a, b, c, d + 1). -/
 def stepD (v : SemVer4) : SemVer4 :=
   { v with d := v.d + 1 }
+
+/-- Step .c modification transition (2D Product Odometer): (a, b, c, d) -> (a, b, c + 1, d). -/
+def stepC (v : SemVer4) : SemVer4 :=
+  { v with c := v.c + 1 }
+
+/-- L1 norm of pre-seal work coordinates: c + d. -/
+def l1Work (v : SemVer4) : Nat :=
+  v.c + v.d
 
 /-- Seal transition: (a, b, c, d) -> (a, b, c, 0) when d > 0. -/
 def sealD (v : SemVer4) : SemVer4 :=
@@ -131,7 +139,22 @@ theorem phi_hysteresis_irreflexive_and_asymmetric (x y h : Nat) (hh : h > 0) :
   · intro hxy hyx
     omega
 
+/-- Theorem 9 (2D Product Odometer .c Step Preservation):
+    A .c modification step strictly preserves (a, b, d) and increments c by 1. -/
+theorem odometer_step_c_preserves_abd (v : SemVer4) :
+    (stepC v).a = v.a ∧ (stepC v).b = v.b ∧ (stepC v).c = v.c + 1 ∧ (stepC v).d = v.d := by
+  simp [stepC]
+
+/-- Theorem 10 (2D Odometer L1 Strict Monotonicity):
+    Both stepC and stepD strictly advance l1Work (c + d) by exactly +1, guaranteeing zero collision. -/
+theorem odometer_l1_strict_monotonic (v : SemVer4) :
+    l1Work (stepC v) = l1Work v + 1 ∧ l1Work (stepD v) = l1Work v + 1 := by
+  simp [l1Work, stepC, stepD]
+  omega
+
 #print axioms odometer_step_d_preserves_abc
+#print axioms odometer_step_c_preserves_abd
+#print axioms odometer_l1_strict_monotonic
 #print axioms odometer_seal_resets_d
 #print axioms phi_hysteresis_irreflexive_and_asymmetric
 

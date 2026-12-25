@@ -1,0 +1,64 @@
+name: Adopter Registry
+
+on:
+  issues:
+    types:
+      - opened
+
+permissions: {}
+
+concurrency:
+  group: adopter-registry
+  cancel-in-progress: false
+
+jobs:
+  register:
+    name: Register Adopter
+    if: contains(github.event.issue.labels.*.name, 'adopter-registration')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # push hash-only entry to orphan registry/adopters branch
+      issues: write # post Galdra Adopter #N confirmation comment
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Register adopter and comment number
+        env:
+          SENDER_ID: ${{ github.event.sender.id }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${SENDER_ID}" =~ ^[0-9]+$ ]] || [[ ! "${ISSUE_NUM}" =~ ^[0-9]+$ ]]; then
+            echo "invalid numeric sender or issue id" >&2
+            exit 1
+          fi
+          ID_HASH="$(printf '%s' "galdra-adopter-v1:${SENDER_ID}" | sha256sum | awk '{print $1}')"
+          NOW_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin registry/adopters 2>/dev/null; then
+            git checkout -B registry/adopters FETCH_HEAD
+          else
+            git checkout --orphan registry/adopters
+            git rm -rf --ignore-unmatch -- . >/dev/null 2>&1 || true
+          fi
+          touch adopters.jsonl
+          EXISTING_NUM="$(jq -r --arg h "${ID_HASH}" 'select(.id_hash == $h) | .user_number' adopters.jsonl | head -n 1 || true)"
+          if [ -n "${EXISTING_NUM}" ]; then
+            USER_NUM="${EXISTING_NUM}"
+          else
+            COUNT="$(grep -c '[^[:space:]]' adopters.jsonl || true)"
+            USER_NUM=$((COUNT + 1))
+            jq -nc --argjson n "${USER_NUM}" --arg h "${ID_HASH}" --arg t "${NOW_UTC}" '{user_number: $n, id_hash: $h, registered_at: $t}' >> adopters.jsonl
+            git add adopters.jsonl
+            git commit -m "registry: register Galdra Adopter #${USER_NUM}"
+            git push origin registry/adopters
+          fi
+          gh issue comment "${ISSUE_NUM}" --body "Registered as **Galdra Adopter #${USER_NUM}** (ledger: \`registry/adopters\`, hash-only identity, zero PII)."

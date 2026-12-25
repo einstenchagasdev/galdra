@@ -1,0 +1,25 @@
+name: Register as a Galdra Adopter
+description: Opt-in zero-DB registration to receive a monotonic Galdra Adopter #<N> number.
+title: "adopter: register"
+labels: ["adopter-registration"]
+body:
+  - type: markdown
+    attributes:
+      value: "Submitting this issue records only a salted SHA-256 hash of your numeric GitHub account ID on the orphan `registry/adopters` branch. Zero PII is stored."
+  - type: dropdown
+    id: visibility
+    attributes:
+      label: Visibility preference (informational)
+      options:
+        - "Anonymous (hash-only ledger entry)"
+        - "Public (display adopter badge in profile)"
+      default: 0
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Galdra version (optional)
+      placeholder: "v1.2.0"
+    validations:
+      required: false

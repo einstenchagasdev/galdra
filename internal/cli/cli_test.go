@@ -376,3 +376,88 @@ func TestCommandToDocsAndSkillsSync(t *testing.T) {
 		t.Fatalf("walk skills err=%v checked=%d", err, checked)
 	}
 }
+
+func TestWave30CommandsHelpDispatchAndContracts(t *testing.T) {
+	helpPaths := [][]string{
+		{"pr", "short"},
+		{"pr", "scoreboard"},
+		{"adopter"},
+		{"hook"},
+		{"hook", "pre-invocation"},
+		{"hook", "stop"},
+		{"hook", "sec-surfaces"},
+		{"dag", "prune"},
+		{"hook", "doctor"},
+		{"hook", "install"},
+	}
+	for _, path := range helpPaths {
+		for _, suffix := range [][]string{{"--help"}, {"--help", "--json"}} {
+			args := append(append([]string(nil), path...), suffix...)
+			var buf bytes.Buffer
+			if err := Run(args, &buf); err != nil {
+				t.Fatalf("Run(%v) unexpected error: %v", args, err)
+			}
+			if strings.Contains(strings.Join(suffix, " "), "--json") {
+				var p struct {
+					OK      bool    `json:"ok"`
+					Command Command `json:"command"`
+				}
+				if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &p); err != nil || !p.OK || p.Command.Name != path[len(path)-1] {
+					t.Fatalf("Run(%v) unexpected JSON help: %q (%v)", args, buf.String(), err)
+				}
+			} else if !strings.Contains(buf.String(), path[len(path)-1]) {
+				t.Fatalf("Run(%v) human help missing command name: %q", args, buf.String())
+			}
+		}
+	}
+
+	cases := []struct {
+		args       []string
+		wantReason string
+	}{
+		{args: []string{"pr", "short", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"pr", "short", "--pr", "notanumber"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"pr", "short", "--base"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"pr", "short", "extra"}, wantReason: diag.ReasonUnexpectedArg},
+		{args: []string{"pr", "scoreboard", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"pr", "scoreboard", "--sync-pendences"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"pr", "scoreboard", "extra"}, wantReason: diag.ReasonUnexpectedArg},
+		{args: []string{"adopter", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"adopter", "--ledger"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"adopter", "extra"}, wantReason: diag.ReasonUnexpectedArg},
+		{args: []string{"hook"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"hook", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"hook", "nonexistent"}, wantReason: diag.ReasonUnknownCommand},
+		{args: []string{"hook", "pre-invocation", "extra"}, wantReason: diag.ReasonUnexpectedArg},
+		{args: []string{"hook", "stop", "extra"}, wantReason: diag.ReasonUnexpectedArg},
+		{args: []string{"hook", "sec-surfaces", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"hook", "sec-surfaces", "extra"}, wantReason: diag.ReasonUnexpectedArg},
+		{args: []string{"hook", "doctor", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"hook", "doctor", "--hooks-file"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"dag", "prune"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"dag", "prune", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
+		{args: []string{"hook", "doctor", "extra"}, wantReason: diag.ReasonUnexpectedArg},
+		{args: []string{"hook", "install"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"hook", "install", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
+	}
+	for _, tc := range cases {
+		var stdout bytes.Buffer
+		err := Run(tc.args, &stdout)
+		if err == nil || stdout.Len() != 0 {
+			t.Fatalf("Run(%v) want contract error with 0 stdout bytes, got err=%v stdout=%q", tc.args, err, stdout.String())
+		}
+		if code := diag.ExitCodeOf(err); code != diag.ExitContract {
+			t.Fatalf("Run(%v) exit code = %d, want %d", tc.args, code, diag.ExitContract)
+		}
+		derr := diag.FromError("", err)
+		if derr.Reason != tc.wantReason || strings.TrimSpace(derr.Hint) == "" {
+			t.Fatalf("Run(%v) reason=%q hint=%q, want reason=%q + non-empty hint", tc.args, derr.Reason, derr.Hint, tc.wantReason)
+		}
+	}
+
+	var doctorBuf bytes.Buffer
+	missingPath := filepath.Join(t.TempDir(), "missing-hooks.json")
+	if err := Run([]string{"hook", "doctor", "--hooks-file", missingPath, "--json"}, &doctorBuf); err == nil || diag.ExitCodeOf(err) != diag.ExitContract || doctorBuf.Len() != 0 {
+		t.Fatalf("hook doctor on missing file must fail closed (exit 2, 0 stdout), got err=%v code=%d stdout=%q", err, diag.ExitCodeOf(err), doctorBuf.String())
+	}
+}

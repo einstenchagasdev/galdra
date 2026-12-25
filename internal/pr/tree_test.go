@@ -153,7 +153,7 @@ func TestCompactIndexedTreeAndAdaptiveLeafCards(t *testing.T) {
 	}
 
 	coloredCards := RenderAdaptiveLeafCards(files, true)
-	if !strings.Contains(coloredCards, "\x1b[32m+ return extractFallbackHunk") || !strings.Contains(coloredCards, "\x1b[31m- return nil") {
+	if !strings.Contains(coloredCards, "\x1b[32m+\x1b[0m \x1b[35mreturn\x1b[0m extractFallbackHunk") || !strings.Contains(coloredCards, "\x1b[31m-\x1b[0m \x1b[35mreturn\x1b[0m nil") {
 		t.Fatalf("colored leaf cards missing ANSI green/red literal diff:\n%q", coloredCards)
 	}
 }

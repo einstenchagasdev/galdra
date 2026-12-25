@@ -676,7 +676,7 @@ func TestCheckOPSECPrivateFileBlocked(t *testing.T) {
 	mustGit("add", "README.md")
 	mustGit("commit", "-m", "base")
 
-	for _, name := range []string{"PENDENCES.md", "notes.local.md", "roadmap.private.md"} {
+	for _, name := range []string{"PENDENCES.md", "security-surfaces.md", "notes.local.md", "roadmap.private.md"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("# Private\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}

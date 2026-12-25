@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if command -v galdra >/dev/null 2>&1; then
+  galdra hook sec-surfaces --update >/dev/null 2>&1 || true
+fi

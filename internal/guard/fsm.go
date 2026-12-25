@@ -22,11 +22,29 @@ type OdometerKind string
 
 const (
 	OdometerStepD  OdometerKind = "step_d"
+	OdometerStepC  OdometerKind = "step_c"
 	OdometerSealD  OdometerKind = "seal_d"
 	OdometerPatchC OdometerKind = "patch_c"
 	OdometerMinorB OdometerKind = "minor_b"
 	OdometerMajorA OdometerKind = "major_a"
 )
+
+// ParseSemVer4 parses a 3-part (a.b.c -> d=0) or 4-part (a.b.c.d) coordinate.
+func ParseSemVer4(raw string) (SemVer4, error) {
+	parts := strings.Split(strings.TrimSpace(raw), ".")
+	if len(parts) != 3 && len(parts) != 4 {
+		return SemVer4{}, fmt.Errorf("invalid odometer coordinate %q", raw)
+	}
+	var vals [4]int
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 {
+			return SemVer4{}, fmt.Errorf("invalid odometer digit %q in %q", p, raw)
+		}
+		vals[i] = n
+	}
+	return SemVer4{A: vals[0], B: vals[1], C: vals[2], D: vals[3]}, nil
+}
 
 // ValidateOdometerTransition verifies that (from -> to) obeys the deterministic
 // 4-part SemVer odometer state machine for the declared transition kind.
@@ -38,6 +56,8 @@ func ValidateOdometerTransition(from, to SemVer4, kind OdometerKind) error {
 	switch kind {
 	case OdometerStepD:
 		ok = to == SemVer4{from.A, from.B, from.C, from.D + 1}
+	case OdometerStepC:
+		ok = to == SemVer4{from.A, from.B, from.C + 1, from.D}
 	case OdometerSealD:
 		ok = from.D >= 1 && to == SemVer4{from.A, from.B, from.C, 0}
 	case OdometerPatchC:
@@ -171,6 +191,15 @@ func ValidateSubbranchTopology(ctx context.Context, git *gitx.GitRunner, branch 
 			Reason:  diag.ReasonFSMTransitionInvalid,
 			Message: fmt.Sprintf("addition subbranch %q (.d) requires 4-part coordinate a.b.c.d, got %q", branch, coord),
 		}}
+	}
+	if op == "c" {
+		if sv, err := ParseSemVer4(coord); err != nil || sv.C < 1 {
+			return []Violation{{
+				Rule:    "guard.odometer_2d_coupling",
+				Reason:  diag.ReasonFSMTransitionInvalid,
+				Message: fmt.Sprintf("modification subbranch %q (.c) must increment the 3rd odometer digit c >= 1 (2D product odometer), got %q", branch, coord),
+			}}
+		}
 	}
 	if parent := resolveParentBranchName(ctx, git, parentSlug); parent != "" {
 		if _, err := git.Run(ctx, "merge-base", "--is-ancestor", parent, "HEAD"); err != nil {

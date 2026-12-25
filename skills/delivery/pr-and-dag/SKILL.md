@@ -20,6 +20,7 @@ trigger: "Partitioning commits, authoring commit messages, opening Pull Requests
 galdra_primitives:
   - "galdra ci"
   - "galdra dag check"
+  - "galdra dag prune"
   - "galdra pr preview"
   - "galdra pr review"
 cognitive_scope: "Staff Delivery Architect — enforce Commit-as-Bisectable-Mechanism and PR-as-Problem-Algorithm-Proof-Manifest with mandatory 5-dimension evidence and concrete methodology grounding; zero decorative acronym lists"
@@ -36,6 +37,13 @@ Every atomic commit, Pull Request, and agent handoff summary MUST explicitly rep
 4. **Empirical Proof & Verification Locations:** Exact commands run, observed exit codes, test/artifact file paths, cryptographic digests (`sha256_body`, `pack_digest`), or CI run URLs proving effectiveness (`UNCERTIFIED: <reason>` verbatim for any unexecuted remote or scanner check).
 5. **Three-Layer PR Identity Card & Review Presentation Delegation:** Never emit a bare PR number or URL summary. Delegate PR presentation, `<= 52`-col unabbreviated anchor trees, Adaptive Bimodal Leaf Diff cards (`<= 5L` literal vs `> 5L` 1-paragraph prose), and `galdra pr review` / `git range-diff` workflows to `skills/delivery/pr-review/SKILL.md` (`delivery-pr-review`).
 6. **Dual-Track Handoff Continuity (`.d` vs. `.c`):** Every operational handoff MUST close with at least 1 concrete planned next action separated into **(1) `.d` Track (Scheduled / Deterministic)** from the active $\Phi(x)$-ordered queue and **(2) `.c` Track (Proactive / Silicon Awareness)** issuing a decisive, non-neutral recommendation on whether an emergent defect or high-leverage gap justifies preempting the queue (escalating to `skills/engagement/stg/legislative/SKILL.md` if `>= 2` strategic waves compete).
+
+## 1.1 Ontological PR & Commit Law (Closed Dichotomy & Stale-Base CAS)
+
+- **Ontological Law (`Commit = 1 problem`, `PR = 1 sovereign approval to main`):** Every atomic commit resolves one isolated problem in its scoped algorithmic radius on a `.c`/`.d` grandchild subbranch (`Operation: modification (.c)` vs `Operation: addition (.d)`); a Pull Request accumulates verified commits on the single locked intermediate branch (`release/<a.b>`) for one sovereign `alakazam` promotion to `main` (`docs/adr-graph/semantic-conservation-pr-as-approval-and-stale-base.md`).
+- **Closed Dichotomy When a PR Is Already Open:** Never open competing parallel PRs for the same wave. Either append verified commits directly onto the active intermediate branch (re-running CI so `sha_ci == sha_head`) or explicitly close and supersede the open PR before starting another.
+- **Stale-Base Forbidden (Compare-And-Swap):** Promotion onto `main` requires `merge_base(HEAD, origin/main) == sha(origin/main)` (`err_stale_base`, `exit 2` on drift).
+- **Robotic `alakazam` Receipt & REST Merge/Update:** Upon explicit human `alakazam`, execute fast `< 10s` CAS push/merge (`gh api -X PUT`/`PATCH` REST) and emit the pragmatic robotic receipt (`pr_number`, `merge_sha`, `head_sha`, `base_sha`, `ci_run_id`, `commits`).
 
 ## 2. Paired Guide + Sensor Enforcement
 
@@ -57,7 +65,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-21T18:39:00Z
-updated_at_utc: 2026-12-24T17:45:00Z
+updated_at_utc: 2026-12-25T04:10:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/spec-graph/distribution-and-ci.md"

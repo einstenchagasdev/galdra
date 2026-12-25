@@ -19,6 +19,8 @@ func TestValidateOdometerTransition(t *testing.T) {
 	}{
 		{"step_d_from_0", SemVer4{1, 2, 0, 0}, SemVer4{1, 2, 0, 1}, OdometerStepD},
 		{"step_d_inc", SemVer4{1, 2, 0, 7}, SemVer4{1, 2, 0, 8}, OdometerStepD},
+		{"step_c_2d_preserves_d", SemVer4{1, 2, 0, 29}, SemVer4{1, 2, 1, 29}, OdometerStepC},
+		{"step_c_2d_next", SemVer4{1, 2, 3, 29}, SemVer4{1, 2, 4, 29}, OdometerStepC},
 		{"seal_d", SemVer4{1, 2, 0, 8}, SemVer4{1, 2, 0, 0}, OdometerSealD},
 		{"patch_c_zero", SemVer4{1, 2, 0, 0}, SemVer4{1, 2, 1, 0}, OdometerPatchC},
 		{"patch_c_hotfix_slice", SemVer4{1, 2, 0, 0}, SemVer4{1, 2, 1, 1}, OdometerPatchC},
@@ -38,6 +40,8 @@ func TestValidateOdometerTransition(t *testing.T) {
 		kind     OdometerKind
 	}{
 		{"step_d_skip", SemVer4{1, 2, 0, 1}, SemVer4{1, 2, 0, 3}, OdometerStepD},
+		{"step_c_mutates_d_forbidden", SemVer4{1, 2, 0, 29}, SemVer4{1, 2, 0, 30}, OdometerStepC},
+		{"step_c_skips_c", SemVer4{1, 2, 0, 29}, SemVer4{1, 2, 2, 29}, OdometerStepC},
 		{"step_d_mutates_b", SemVer4{1, 2, 0, 1}, SemVer4{1, 3, 0, 2}, OdometerStepD},
 		{"seal_d_from_zero", SemVer4{1, 2, 0, 0}, SemVer4{1, 2, 0, 0}, OdometerSealD},
 		{"patch_c_unsealed", SemVer4{1, 2, 0, 2}, SemVer4{1, 2, 1, 0}, OdometerPatchC},
@@ -169,13 +173,13 @@ func TestSubbranchOperationPurityScopedToParentBranch(t *testing.T) {
 	must("commit", "-m", "feat: parent addition")
 
 	// Grandchild .c branch modifies existing file -> MUST PASS even when range is main..HEAD
-	must("checkout", "-b", "sub/release-1.2/c/1.2.0.15-fix")
+	must("checkout", "-b", "sub/release-1.2/c/1.2.1.14-fix")
 	write("pkg/feature.go", "package pkg\nfunc F() int { return 2 }\n")
 	must("add", "pkg/feature.go")
 	must("commit", "-m", "fix: modify existing file")
 
 	parentEntries := []diffEntry{{Status: "A", NewPath: "pkg/feature.go"}}
-	if vs := checkSubbranchOperationPurity(ctx, git, "sub/release-1.2/c/1.2.0.15-fix", "range(main..HEAD)", "HEAD", parentEntries); len(vs) != 0 {
+	if vs := checkSubbranchOperationPurity(ctx, git, "sub/release-1.2/c/1.2.1.14-fix", "range(main..HEAD)", "HEAD", parentEntries); len(vs) != 0 {
 		t.Fatalf("expected .c grandchild modifying parent file to pass when scoped to release/1.2..HEAD, got %+v", vs)
 	}
 
@@ -183,7 +187,22 @@ func TestSubbranchOperationPurityScopedToParentBranch(t *testing.T) {
 	write("pkg/sneaky.go", "package pkg\nfunc S() int { return 3 }\n")
 	must("add", "pkg/sneaky.go")
 	must("commit", "-m", "feat: sneaky addition on .c")
-	if vs := checkSubbranchOperationPurity(ctx, git, "sub/release-1.2/c/1.2.0.15-fix", "range(main..HEAD)", "HEAD", parentEntries); len(vs) != 1 || vs[0].Rule != "guard.operation_purity" {
+	if vs := checkSubbranchOperationPurity(ctx, git, "sub/release-1.2/c/1.2.1.14-fix", "range(main..HEAD)", "HEAD", parentEntries); len(vs) != 1 || vs[0].Rule != "guard.operation_purity" {
 		t.Fatalf("expected .c grandchild adding new production Go file to fail closed, got %+v", vs)
+	}
+}
+
+func TestSubbranch2DOdometerCouplingBlocksZeroCOnPatchBranch(t *testing.T) {
+	repo := t.TempDir()
+	git := gitx.NewGitRunner(repo)
+	ctx := context.Background()
+	if _, err := git.Run(ctx, "init", "-b", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if vs := ValidateSubbranchTopology(ctx, git, "sub/release-1.2/c/1.2.0.33-wrong-zero-c"); len(vs) != 1 || vs[0].Rule != "guard.odometer_2d_coupling" {
+		t.Fatalf("expected guard.odometer_2d_coupling violation for .c branch with c=0, got %+v", vs)
+	}
+	if vs := ValidateSubbranchTopology(ctx, git, "sub/release-1.2/c/1.2.1.29-valid-c"); len(vs) != 0 {
+		t.Fatalf("expected valid 2D .c branch 1.2.1.29 to pass topology check, got %+v", vs)
 	}
 }
