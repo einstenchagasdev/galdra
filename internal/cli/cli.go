@@ -1,16 +1,19 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/brontesiastudio/galdra/internal/diag"
 	"github.com/brontesiastudio/galdra/internal/guard"
+	"github.com/brontesiastudio/galdra/internal/hook"
 	"github.com/brontesiastudio/galdra/internal/pr"
 	"github.com/brontesiastudio/galdra/internal/substrate"
 	"github.com/brontesiastudio/galdra/internal/updater"
@@ -191,8 +194,8 @@ func Commands() []Command {
 		},
 		{
 			Name:         "pr",
-			Summary:      "Run pre-commit, pull-request preview, and PR review dossier audits.",
-			Usage:        "galdra pr <preview|review> [flags]",
+			Summary:      "Run pre-commit, PR preview, review dossier, <5s short card, and problem scoreboard audits.",
+			Usage:        "galdra pr <preview|review|short|scoreboard> [flags]",
 			RequiresArgs: true,
 			Subcommands: []Command{
 				{
@@ -231,6 +234,32 @@ func Commands() []Command {
 					},
 					run: runPRReview,
 				},
+				{
+					Name:    "short",
+					Summary: "Render a <5s executive PR short card with <=50-col box-drawing DAG, [FORMAL] layer, and unabbreviated tree.",
+					Usage:   "galdra pr short [--base <ref>] [--head <ref>] [--pr <num>] [--url <url>] [--color auto|always|never] [--offline] [--json]",
+					Flags: []FlagSpec{
+						{Name: "--base", Description: "Base Git revision for short diff."},
+						{Name: "--head", Description: "Head Git revision for short diff."},
+						{Name: "--pr", Description: "Pull request number override."},
+						{Name: "--url", Description: "Explicit Pull Request URL override."},
+						{Name: "--color", Description: "ANSI color mode: auto (default), always, or never."},
+						{Name: "--offline", Description: "Skip remote gh lookup cleanly."},
+						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+					},
+					run: runPRShort,
+				},
+				{
+					Name:    "scoreboard",
+					Summary: "Compute pure-projection problem scoreboard (Own vs Third-Party vs Upstream) with optional PENDENCES.md sync.",
+					Usage:   "galdra pr scoreboard [--sync-pendences <path>] [--maintainers <csv>] [--json]",
+					Flags: []FlagSpec{
+						{Name: "--sync-pendences", Description: "Sync rendered scoreboard into local quarantined PENDENCES.md."},
+						{Name: "--maintainers", Description: "Comma-separated list of maintainer emails or handles."},
+						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+					},
+					run: runPRScoreboard,
+				},
 			},
 			run: runPR,
 		},
@@ -248,6 +277,62 @@ func Commands() []Command {
 				{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
 			},
 			run: runUpdate,
+		},
+		{
+			Name:    "adopter",
+			Summary: "Inspect zero-DB sovereign adopter ledger, local adopter config, and optional GitHub Releases download telemetry.",
+			Usage:   "galdra adopter [--ledger <path>] [--config <path>] [--online] [--api-url <url>] [--json]",
+			Flags: []FlagSpec{
+				{Name: "--ledger", Description: "Path to adopters.jsonl ledger file."},
+				{Name: "--config", Description: "Path to local adopter JSON config file."},
+				{Name: "--online", Description: "Fetch release download count from GitHub Releases API."},
+				{Name: "--api-url", Description: "Override GitHub Releases API URL."},
+				{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+			},
+			run: runAdopter,
+		},
+		{
+			Name:         "hook",
+			Summary:      "Execute native Go harness hooks, security-surface Syncthing sync, and fail-closed hook doctor verification.",
+			Usage:        "galdra hook <pre-invocation|stop|sec-surfaces|doctor> [flags]",
+			RequiresArgs: true,
+			Subcommands: []Command{
+				{
+					Name:    "pre-invocation",
+					Summary: "Process harness PreInvocation JSON from stdin and emit camelCase protojson decision on stdout.",
+					Usage:   "galdra hook pre-invocation",
+					run:     runHookPreInvocation,
+				},
+				{
+					Name:    "stop",
+					Summary: "Audit harness Stop transcript from stdin against all 6 PR review invariants.",
+					Usage:   "galdra hook stop",
+					run:     runHookStop,
+				},
+				{
+					Name:    "sec-surfaces",
+					Summary: "Inventory DeltaSigma security surfaces, verify .gitignore + Syncthing .stignore safety, and optionally update security-surfaces.md.",
+					Usage:   "galdra hook sec-surfaces [--update] [--json]",
+					Flags: []FlagSpec{
+						{Name: "--update", Description: "Atomically update local quarantined security-surfaces.md."},
+						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+					},
+					run: runHookSecSurfaces,
+				},
+				{
+					Name:    "doctor",
+					Summary: "Programmatically verify installed hooks.json (Antigravity/Claude), executable bits, manifest.sha256, and live dry-run probe.",
+					Usage:   "galdra hook doctor [--client <name>] [--hooks-file <path>] [--manifest <path>] [--json]",
+					Flags: []FlagSpec{
+						{Name: "--client", Description: "Expected harness client hint (default: antigravity)."},
+						{Name: "--hooks-file", Description: "Path to hooks.json file to verify."},
+						{Name: "--manifest", Description: "Path to manifest.sha256 for SHA-256 verification."},
+						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+					},
+					run: runHookDoctor,
+				},
+			},
+			run: runHook,
 		},
 	}
 }
@@ -611,7 +696,7 @@ func runPR(args []string, initialJSON bool, stdout io.Writer) error {
 		return diag.Contract("pr", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx]))
 	}
 	if idx >= len(args) {
-		return diag.Contract("pr", diag.ReasonMissingRequiredArg, "missing pr subcommand (expected 'preview' or 'review')").
+		return diag.Contract("pr", diag.ReasonMissingRequiredArg, "missing pr subcommand (expected 'preview', 'review', 'short', or 'scoreboard')").
 			WithHint("Run 'galdra pr --help' to list available pr subcommands.")
 	}
 	prCmd, _ := findCommand("pr")
@@ -1049,12 +1134,13 @@ func renderCommandHelp(cmd Command) string {
 }
 
 func writeJSONLine(command string, w io.Writer, payload any) error {
-	raw, err := json.Marshal(payload)
-	if err != nil {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(payload); err != nil {
 		return diag.Runtime(command, diag.ReasonInternal, fmt.Sprintf("failed to encode JSON output: %v", err))
 	}
-	raw = append(raw, '\n')
-	return writeBytes(command, w, raw)
+	return writeBytes(command, w, buf.Bytes())
 }
 
 func writeBytes(command string, w io.Writer, data []byte) error {
@@ -1170,4 +1256,334 @@ func isTerminal(f *os.File) bool {
 		return false
 	}
 	return (fi.Mode() & os.ModeCharDevice) != 0
+}
+
+func runPRShort(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "pr short"
+	jsonOutput := initialJSON
+	cwd, _ := os.Getwd()
+	opts := pr.ShortOptions{RepoDir: cwd, Color: string(pr.ColorAuto), IsTTY: isTerminal(os.Stdout)}
+	parsePR := func(raw string) error {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n <= 0 {
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("invalid --pr value %q (must be positive integer)", raw)).WithHint("Pass a positive integer, e.g. '--pr 16'.")
+		}
+		opts.PRNumber = n
+		return nil
+	}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		var err error
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--offline":
+			opts.Offline = true
+		case arg == "--base":
+			opts.Base, err = nextFlagVal(args, &i, cmdName, "--base")
+		case strings.HasPrefix(arg, "--base="):
+			opts.Base = strings.TrimPrefix(arg, "--base=")
+		case arg == "--head":
+			opts.Head, err = nextFlagVal(args, &i, cmdName, "--head")
+		case strings.HasPrefix(arg, "--head="):
+			opts.Head = strings.TrimPrefix(arg, "--head=")
+		case arg == "--url":
+			opts.PRURL, err = nextFlagVal(args, &i, cmdName, "--url")
+		case strings.HasPrefix(arg, "--url="):
+			opts.PRURL = strings.TrimPrefix(arg, "--url=")
+		case arg == "--color":
+			opts.Color, err = nextFlagVal(args, &i, cmdName, "--color")
+		case strings.HasPrefix(arg, "--color="):
+			opts.Color = strings.TrimPrefix(arg, "--color=")
+		case arg == "--pr":
+			var raw string
+			if raw, err = nextFlagVal(args, &i, cmdName, "--pr"); err == nil {
+				err = parsePR(raw)
+			}
+		case strings.HasPrefix(arg, "--pr="):
+			err = parsePR(strings.TrimPrefix(arg, "--pr="))
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg)).WithHint("Run 'galdra pr short --help' to see valid flags.")
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg)).WithHint("Run 'galdra pr short --help' for usage.")
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if _, err := pr.ValidateColorMode(opts.Color); err != nil {
+		return err
+	}
+	if jsonOutput {
+		opts.Color = string(pr.ColorNever)
+	}
+	report, err := pr.BuildShort(context.Background(), opts)
+	if err != nil {
+		return err
+	}
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, report)
+	}
+	return writeBytes(cmdName, stdout, []byte(pr.RenderShort(report, pr.ResolveColorEnabled(opts.Color, opts.IsTTY, os.LookupEnv))))
+}
+
+func runPRScoreboard(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "pr scoreboard"
+	jsonOutput, syncPath := initialJSON, ""
+	var maintainers []string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		var err error
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--sync-pendences":
+			syncPath, err = nextFlagVal(args, &i, cmdName, "--sync-pendences")
+		case strings.HasPrefix(arg, "--sync-pendences="):
+			syncPath = strings.TrimPrefix(arg, "--sync-pendences=")
+		case arg == "--maintainers":
+			var raw string
+			if raw, err = nextFlagVal(args, &i, cmdName, "--maintainers"); err == nil {
+				maintainers = splitCSV(raw)
+			}
+		case strings.HasPrefix(arg, "--maintainers="):
+			maintainers = splitCSV(strings.TrimPrefix(arg, "--maintainers="))
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg)).WithHint("Run 'galdra pr scoreboard --help' to see valid flags.")
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg)).WithHint("Run 'galdra pr scoreboard --help' for usage.")
+		}
+		if err != nil {
+			return err
+		}
+	}
+	cwd, _ := os.Getwd()
+	report, err := pr.BuildScoreboard(cwd, maintainers)
+	if err != nil {
+		return err
+	}
+	if syncPath != "" {
+		if err := pr.SyncPendencesScoreboard(syncPath, report); err != nil {
+			return err
+		}
+	}
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, report)
+	}
+	return writeBytes(cmdName, stdout, []byte(pr.RenderScoreboard(report)))
+}
+
+func runAdopter(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "adopter"
+	jsonOutput, online := initialJSON, false
+	ledgerPath, configPath, apiURL := "", "", os.Getenv("GALDRA_ADOPTER_API_URL")
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		var err error
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--online":
+			online = true
+		case arg == "--ledger":
+			ledgerPath, err = nextFlagVal(args, &i, cmdName, "--ledger")
+		case strings.HasPrefix(arg, "--ledger="):
+			ledgerPath = strings.TrimPrefix(arg, "--ledger=")
+		case arg == "--config":
+			configPath, err = nextFlagVal(args, &i, cmdName, "--config")
+		case strings.HasPrefix(arg, "--config="):
+			configPath = strings.TrimPrefix(arg, "--config=")
+		case arg == "--api-url":
+			apiURL, err = nextFlagVal(args, &i, cmdName, "--api-url")
+		case strings.HasPrefix(arg, "--api-url="):
+			apiURL = strings.TrimPrefix(arg, "--api-url=")
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg)).WithHint("Run 'galdra adopter --help' to see valid flags.")
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg)).WithHint("Run 'galdra adopter --help' for usage.")
+		}
+		if err != nil {
+			return err
+		}
+	}
+	stats := pr.AdopterStats{OK: true, Command: "galdra adopter"}
+	if ledgerPath != "" {
+		raw, err := os.ReadFile(ledgerPath)
+		if err != nil {
+			return diag.Runtime(cmdName, diag.ReasonIO, err.Error())
+		}
+		recs, err := pr.ParseAdoptersJSONL(string(raw))
+		if err != nil {
+			return err
+		}
+		stats.TotalAdopters = len(recs)
+		if len(recs) > 0 {
+			stats.LatestNumber = recs[len(recs)-1].UserNumber
+		}
+	}
+	if configPath != "" {
+		rec, err := pr.LoadLocalAdopter(configPath)
+		if err != nil {
+			return err
+		}
+		stats.LocalAdopter = rec
+	}
+	if online {
+		if apiURL == "" {
+			apiURL = "https://api.github.com/repos/einstenchagasdev/galdra/releases?per_page=100"
+		}
+		dl, err := pr.FetchReleaseDownloads(context.Background(), apiURL)
+		if err != nil {
+			return err
+		}
+		stats.ReleaseDownloads, stats.OnlineFetched = dl, true
+	}
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, stats)
+	}
+	return writeBytes(cmdName, stdout, []byte(fmt.Sprintf("adopters: total=%d latest=#%d online=%t downloads=%d\n", stats.TotalAdopters, stats.LatestNumber, stats.OnlineFetched, stats.ReleaseDownloads)))
+}
+
+func runHook(args []string, initialJSON bool, stdout io.Writer) error {
+	jsonOutput, idx := initialJSON, 0
+	for idx < len(args) && strings.HasPrefix(args[idx], "-") {
+		if args[idx] == "--json" {
+			jsonOutput = true
+			idx++
+			continue
+		}
+		return diag.Contract("hook", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx])).WithHint("Run 'galdra hook --help' to list valid hook subcommands.")
+	}
+	if idx >= len(args) {
+		return diag.Contract("hook", diag.ReasonMissingRequiredArg, "missing hook subcommand (expected 'pre-invocation', 'stop', 'sec-surfaces', or 'doctor')").WithHint("Run 'galdra hook --help' to list available hook subcommands.")
+	}
+	hookCmd, _ := findCommand("hook")
+	sub, ok := findSubcommand(hookCmd, args[idx])
+	if !ok {
+		return diag.Contract("hook "+args[idx], diag.ReasonUnknownCommand, fmt.Sprintf("unknown hook subcommand: %s", args[idx])).WithHint("Run 'galdra hook --help' to list available hook subcommands.")
+	}
+	return sub.run(args[idx+1:], jsonOutput, stdout)
+}
+
+func runHookPreInvocation(args []string, _ bool, stdout io.Writer) error {
+	if len(args) > 0 {
+		return diag.Contract("hook pre-invocation", diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", args[0])).WithHint("Pipe PreInvocation JSON payload to stdin: 'galdra hook pre-invocation'.")
+	}
+	in, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return diag.Runtime("hook pre-invocation", diag.ReasonIO, err.Error())
+	}
+	cwd, _ := os.Getwd()
+	exe, _ := os.Executable()
+	out, err := hook.HandlePreInvocation(in, cwd, exe)
+	if err != nil {
+		return err
+	}
+	return writeBytes("hook pre-invocation", stdout, out)
+}
+
+func runHookStop(args []string, _ bool, stdout io.Writer) error {
+	if len(args) > 0 {
+		return diag.Contract("hook stop", diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", args[0])).WithHint("Pipe Stop JSON payload to stdin: 'galdra hook stop'.")
+	}
+	in, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return diag.Runtime("hook stop", diag.ReasonIO, err.Error())
+	}
+	out, err := hook.HandleStop(in)
+	if err != nil {
+		return err
+	}
+	return writeBytes("hook stop", stdout, out)
+}
+
+func runHookSecSurfaces(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "hook sec-surfaces"
+	jsonOutput, update := initialJSON, false
+	for _, arg := range args {
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--update":
+			update = true
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg)).WithHint("Run 'galdra hook sec-surfaces --help' to see valid flags.")
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg)).WithHint("Run 'galdra hook sec-surfaces --help' for usage.")
+		}
+	}
+	cwd, _ := os.Getwd()
+	rep, err := hook.SyncSecuritySurfaces(cwd, update)
+	if err != nil {
+		return diag.Runtime(cmdName, diag.ReasonIO, err.Error())
+	}
+	if !rep.OK {
+		return diag.Contract(cmdName, diag.ReasonSyncDrift, strings.Join(rep.Violations, "; ")).WithHint("Ensure .gitignore quarantines security-surfaces.md and PENDENCES.md and .stignore does not exclude them.")
+	}
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, rep)
+	}
+	return writeBytes(cmdName, stdout, []byte(fmt.Sprintf("security-surfaces: %s (surfaces=%d, git_ignored=%t, mobile_sync_safe=%t)\n", rep.OutputPath, len(rep.Surfaces), rep.GitIgnored, rep.CriticalSyncSafe)))
+}
+
+func runHookDoctor(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "hook doctor"
+	jsonOutput := initialJSON
+	client, hooksFile, manifestPath := "antigravity", "", ""
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		var err error
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--client":
+			client, err = nextFlagVal(args, &i, cmdName, "--client")
+		case strings.HasPrefix(arg, "--client="):
+			client = strings.TrimPrefix(arg, "--client=")
+		case arg == "--hooks-file":
+			hooksFile, err = nextFlagVal(args, &i, cmdName, "--hooks-file")
+		case strings.HasPrefix(arg, "--hooks-file="):
+			hooksFile = strings.TrimPrefix(arg, "--hooks-file=")
+		case arg == "--manifest":
+			manifestPath, err = nextFlagVal(args, &i, cmdName, "--manifest")
+		case strings.HasPrefix(arg, "--manifest="):
+			manifestPath = strings.TrimPrefix(arg, "--manifest=")
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg)).WithHint("Run 'galdra hook doctor --help' to see valid flags.")
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg)).WithHint("Run 'galdra hook doctor --help' for usage.")
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if hooksFile == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			hooksFile = filepath.Join(home, ".local", "share", "galdra", "hooks.json")
+		}
+	}
+	rep, err := hook.VerifyHooksJSON(hooksFile, manifestPath)
+	if err != nil {
+		return diag.Runtime(cmdName, diag.ReasonIO, err.Error())
+	}
+	if !rep.OK {
+		return diag.Contract(cmdName, diag.ReasonHookInstallInvalid, strings.Join(rep.Violations, "; ")).WithHint("Run 'scripts/install.sh --install-harness <dir>' and verify manifest.sha256.")
+	}
+	if client != "" && rep.Client == "" {
+		rep.Client = client
+	}
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, rep)
+	}
+	return writeBytes(cmdName, stdout, []byte(fmt.Sprintf("hook doctor (%s): PASS (%s, checks=%d)\n", rep.Client, rep.HooksFile, len(rep.Checks))))
+}
+
+func splitCSV(raw string) []string {
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
