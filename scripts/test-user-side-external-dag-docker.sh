@@ -106,6 +106,7 @@ git checkout -q -b feat/galdra-exemplary-algorithms
 
 # 3. Exemplary Algorithm A: Tarjan SCC + Kahn Topological Sort + Empirical Log-Log O/Omega Oracle
 mkdir -p algo/dagoracle
+printf 'module example.com/galdra-ext-algo\n\ngo 1.27\n' > algo/go.mod
 cat > algo/dagoracle/dagoracle.go <<'GOA'
 package dagoracle
 
@@ -402,7 +403,7 @@ RACE_FLAG=""
 if command -v cc >/dev/null 2>&1 || command -v gcc >/dev/null 2>&1; then
   RACE_FLAG="-race"
 fi
-if go test ${RACE_FLAG} -v -count=1 ./algo/dagoracle ./algo/pccbayes; then
+if (cd algo && go test ${RACE_FLAG} -v -count=1 ./dagoracle ./pccbayes); then
   pass_check "U4 (external OSS repo go test ${RACE_FLAG:-no-cgo} PASS on Tarjan+AsymptoticOracle & PCC+BayesianIG)"
 else
   fail_check "U4 (external OSS repo algorithmic tests failed)"
@@ -434,6 +435,7 @@ Empirical Proof:
 go test -race -count=1 ./algo/dagoracle ./algo/pccbayes PASS (exit 0).
 
 Artifact Delta Inventory:
+- [A] algo/go.mod
 - [A] algo/dagoracle/dagoracle.go
 - [A] algo/dagoracle/dagoracle_test.go
 - [A] algo/pccbayes/pccbayes.go
