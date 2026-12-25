@@ -42,7 +42,7 @@ Every finite release-driven system state is a lexicographically ordered quadrupl
 $$(a, b, c, d) \longrightarrow (a, b, c, d+1)$$
 
   - Parallel waves ($k \le 4$ write-disjoint workers) reserve $\{d+1, \dots, d+k\}$ under the same $(a, b, c)$.
-  - Pre-seal integration fixes advance `.d` (recording `fixes: a.b.c.d` in Backmatter) and NEVER increment `.c`.
+  - **2D Product Odometer Coupling (`.c` vs. `.d`):** On an active intermediate branch (`release/a.b`), `.d` addition subbranches strictly advance `(a, b, c, d) -> (a, b, c, d+1)` while `.c` modification subbranches strictly advance `(a, b, c, d) -> (a, b, c+1, d)` (`c >= 1`, `L1` norm `c + d` increases by `+1` per slice; enforced by `internal/guard/fsm.go` `guard.odometer_2d_coupling` and Lean 4 `odometer_step_c_preserves_abd`).
 - **Seal / Promotion ($d_{\max} \to 0$, into `main`):**
 
 $$(a, b, c, d_{\max}) \xrightarrow{\text{seal}} (a, b, c, 0)$$
@@ -111,7 +111,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-23T15:40:00Z
+updated_at_utc: 2026-12-25T05:21:00Z
 governed_by:
   - "docs/axioms-graph/epistemic-layers.md"
   - "docs/axioms-graph/document-substrate.md"

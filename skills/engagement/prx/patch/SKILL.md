@@ -26,7 +26,7 @@ House `.c` executes reactive, surgical remediation preserving already-promulgate
 - ***Single-Atom Patch* Fast-Path ($k = 1$) vs. Multi-Step Patch ($k \ge 2$):**
   - **Fast-Path ($k = 1$, default for surgical fixes `<= 4` files in one serial wave):** `v<a>/a.b/a.b.c-stg.md` embeds the atomic step contract directly (`read_scope`, `write_scope` $W(s_1)$, fail-before-fix Tier 1 command), **omitting a redundant `a.b.c.1-stg.md` file**. Execution seals evidence, `## Plan vs. Practice Delta`, `## Critic Verdict Log` (combined Micro/Macro Critic), Tier 2 closure, and `tag_anchor: v<a.b.c>` directly in `v<a>/a.b/a.b.c.1-prx.md` (`plan_ref: "a.b.c-stg.md"`).
   - **Multi-Step DAG ($k \ge 2$):** When remediation spans multiple causally ordered or write-disjoint waves, decompose `a.b.c-stg.md` into `a.b.c.1..k-{stg,prx}.md` under `constitution/engagement/prx/development/SKILL.md`.
-- **Pre-Seal Exclusion:** Defects discovered *during* construction ($d \ge 1$) before sealing on `main` are NEVER `.c` patches; they advance `.d` (`fixes: a.b.c.d` in Backmatter) while keeping `c` locked.
+- **Pre-Seal 2D Product Odometer (`.c` Modification Subbranches):** During construction on an active intermediate branch (`d >= 1`), surgical modification subbranches (`sub/<parent>/c/<a.b.c.d>-<slug>`) strictly increment the 3rd digit `(a, b, c+1, d)` with `c >= 1` while preserving `d`, enforced mechanically by `guard.odometer_2d_coupling` (`exit 2` if `c == 0`) and Lean 4 `odometer_step_c_preserves_abd`.
 
 ## 2. Mathematical Gate ($\tau(\Delta) = .c$)
 
@@ -71,7 +71,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-19T03:05:00Z
+updated_at_utc: 2026-12-25T05:21:00Z
 governed_by:
   - "skills/engagement/stg/goals/SKILL.md"
   - "skills/engagement/prx/branching-and-release-gates/SKILL.md"
