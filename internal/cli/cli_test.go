@@ -386,7 +386,9 @@ func TestWave30CommandsHelpDispatchAndContracts(t *testing.T) {
 		{"hook", "pre-invocation"},
 		{"hook", "stop"},
 		{"hook", "sec-surfaces"},
+		{"dag", "prune"},
 		{"hook", "doctor"},
+		{"hook", "install"},
 	}
 	for _, path := range helpPaths {
 		for _, suffix := range [][]string{{"--help"}, {"--help", "--json"}} {
@@ -432,7 +434,11 @@ func TestWave30CommandsHelpDispatchAndContracts(t *testing.T) {
 		{args: []string{"hook", "sec-surfaces", "extra"}, wantReason: diag.ReasonUnexpectedArg},
 		{args: []string{"hook", "doctor", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
 		{args: []string{"hook", "doctor", "--hooks-file"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"dag", "prune"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"dag", "prune", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
 		{args: []string{"hook", "doctor", "extra"}, wantReason: diag.ReasonUnexpectedArg},
+		{args: []string{"hook", "install"}, wantReason: diag.ReasonMissingRequiredArg},
+		{args: []string{"hook", "install", "--bogus"}, wantReason: diag.ReasonInvalidFlag},
 	}
 	for _, tc := range cases {
 		var stdout bytes.Buffer

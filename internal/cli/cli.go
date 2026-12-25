@@ -161,8 +161,8 @@ func Commands() []Command {
 		},
 		{
 			Name:         "dag",
-			Summary:      "Run Forest Ranger DAG immutability checks and graph projections.",
-			Usage:        "galdra dag <check|graph> [flags]",
+			Summary:      "Run Forest Ranger DAG immutability checks, graph projections, and guarded pre-main pruning.",
+			Usage:        "galdra dag <check|graph|prune> [flags]",
 			RequiresArgs: true,
 			Subcommands: []Command{
 				{
@@ -188,6 +188,19 @@ func Commands() []Command {
 						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
 					},
 					run: runDAGGraph,
+				},
+				{
+					Name:    "prune",
+					Summary: "Safely prune, reset, or restore an unmerged pre-main branch with atomic refs/galdra-backup/* snapshot.",
+					Usage:   "galdra dag prune --branch <name> [--reset-to <ref> | --restore <backup-ref>] [--trunk <ref>] [--json]",
+					Flags: []FlagSpec{
+						{Name: "--branch", Description: "Target unmerged non-trunk branch name."},
+						{Name: "--reset-to", Description: "Reset target branch to a valid ancestor commit descending from trunk."},
+						{Name: "--restore", Description: "Restore branch from an existing refs/galdra-backup/* snapshot."},
+						{Name: "--trunk", Description: "Protected trunk reference override (default: origin/main or main)."},
+						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+					},
+					run: runDAGPrune,
 				},
 			},
 			run: runDAG,
@@ -294,7 +307,7 @@ func Commands() []Command {
 		{
 			Name:         "hook",
 			Summary:      "Execute native Go harness hooks, security-surface Syncthing sync, and fail-closed hook doctor verification.",
-			Usage:        "galdra hook <pre-invocation|stop|sec-surfaces|doctor> [flags]",
+			Usage:        "galdra hook <pre-invocation|stop|sec-surfaces|doctor|install> [flags]",
 			RequiresArgs: true,
 			Subcommands: []Command{
 				{
@@ -330,6 +343,17 @@ func Commands() []Command {
 						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
 					},
 					run: runHookDoctor,
+				},
+				{
+					Name:    "install",
+					Summary: "Non-destructively upsert galdra-pr-review into <dir>/hooks.json (preserving sibling hooks) and verify with hook doctor.",
+					Usage:   "galdra hook install --target <dir> [--bin <path>] [--json]",
+					Flags: []FlagSpec{
+						{Name: "--target", Description: "Directory containing hooks.json to upsert atomically."},
+						{Name: "--bin", Description: "Path to galdra binary written into hooks.json (default: current executable)."},
+						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+					},
+					run: runHookInstall,
 				},
 			},
 			run: runHook,
@@ -525,7 +549,7 @@ func runDAG(args []string, initialJSON bool, stdout io.Writer) error {
 		return diag.Contract("dag", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx]))
 	}
 	if idx >= len(args) {
-		return diag.Contract("dag", diag.ReasonMissingRequiredArg, "missing dag subcommand (expected 'check' or 'graph')")
+		return diag.Contract("dag", diag.ReasonMissingRequiredArg, "missing dag subcommand (expected 'check', 'graph', or 'prune')")
 	}
 	dagCmd, _ := findCommand("dag")
 	subName := args[idx]
@@ -1455,7 +1479,7 @@ func runHook(args []string, initialJSON bool, stdout io.Writer) error {
 		return diag.Contract("hook", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx])).WithHint("Run 'galdra hook --help' to list valid hook subcommands.")
 	}
 	if idx >= len(args) {
-		return diag.Contract("hook", diag.ReasonMissingRequiredArg, "missing hook subcommand (expected 'pre-invocation', 'stop', 'sec-surfaces', or 'doctor')").WithHint("Run 'galdra hook --help' to list available hook subcommands.")
+		return diag.Contract("hook", diag.ReasonMissingRequiredArg, "missing hook subcommand (expected 'pre-invocation', 'stop', 'sec-surfaces', 'doctor', or 'install')").WithHint("Run 'galdra hook --help' to list available hook subcommands.")
 	}
 	hookCmd, _ := findCommand("hook")
 	sub, ok := findSubcommand(hookCmd, args[idx])
@@ -1586,4 +1610,103 @@ func splitCSV(raw string) []string {
 		}
 	}
 	return out
+}
+
+func runDAGPrune(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "dag prune"
+	jsonOutput := initialJSON
+	cwd, _ := os.Getwd()
+	opts := guard.PruneOptions{RepoDir: cwd}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		var err error
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--branch":
+			opts.Branch, err = nextFlagVal(args, &i, cmdName, "--branch")
+		case strings.HasPrefix(arg, "--branch="):
+			opts.Branch = strings.TrimPrefix(arg, "--branch=")
+		case arg == "--reset-to":
+			opts.ResetTo, err = nextFlagVal(args, &i, cmdName, "--reset-to")
+		case strings.HasPrefix(arg, "--reset-to="):
+			opts.ResetTo = strings.TrimPrefix(arg, "--reset-to=")
+		case arg == "--restore":
+			opts.Restore, err = nextFlagVal(args, &i, cmdName, "--restore")
+		case strings.HasPrefix(arg, "--restore="):
+			opts.Restore = strings.TrimPrefix(arg, "--restore=")
+		case arg == "--trunk":
+			opts.TrunkRef, err = nextFlagVal(args, &i, cmdName, "--trunk")
+		case strings.HasPrefix(arg, "--trunk="):
+			opts.TrunkRef = strings.TrimPrefix(arg, "--trunk=")
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg)).WithHint("Run 'galdra dag prune --help' for usage.")
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg)).WithHint("Run 'galdra dag prune --help' for usage.")
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if strings.TrimSpace(opts.Branch) == "" {
+		return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "missing required flag --branch").WithHint("Pass '--branch <non-trunk-branch>'.")
+	}
+	rep, err := guard.PrunePreMainBranch(context.Background(), opts)
+	if err != nil {
+		return err
+	}
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, rep)
+	}
+	return writeBytes(cmdName, stdout, []byte(fmt.Sprintf("dag prune (%s): branch=%s old=%s new=%s backup=%s\n", rep.Action, rep.Branch, rep.OldSHA, rep.NewSHA, rep.BackupRef)))
+}
+
+func runHookInstall(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "hook install"
+	jsonOutput := initialJSON
+	targetDir, binPath := "", ""
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		var err error
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--target":
+			targetDir, err = nextFlagVal(args, &i, cmdName, "--target")
+		case strings.HasPrefix(arg, "--target="):
+			targetDir = strings.TrimPrefix(arg, "--target=")
+		case arg == "--bin":
+			binPath, err = nextFlagVal(args, &i, cmdName, "--bin")
+		case strings.HasPrefix(arg, "--bin="):
+			binPath = strings.TrimPrefix(arg, "--bin=")
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg)).WithHint("Run 'galdra hook install --help' for usage.")
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg)).WithHint("Run 'galdra hook install --help' for usage.")
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if strings.TrimSpace(targetDir) == "" {
+		return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "missing required flag --target").WithHint("Pass '--target <harness-config-dir>'.")
+	}
+	if strings.TrimSpace(binPath) == "" {
+		binPath, _ = os.Executable()
+	}
+	rep, err := hook.UpsertAntigravityHooksJSON(targetDir, binPath)
+	if err != nil {
+		return diag.Contract(cmdName, diag.ReasonHookInstallInvalid, err.Error()).WithHint("Ensure target hooks.json is valid JSON and writable.")
+	}
+	doc, err := hook.VerifyHooksJSON(rep.HooksFile, "")
+	if err != nil {
+		return diag.Runtime(cmdName, diag.ReasonIO, err.Error())
+	}
+	if !doc.OK {
+		return diag.Contract(cmdName, diag.ReasonHookInstallInvalid, strings.Join(doc.Violations, "; ")).WithHint("Verify galdra binary is executable.")
+	}
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, rep)
+	}
+	return writeBytes(cmdName, stdout, []byte(fmt.Sprintf("hook install: PASS (%s, preserved_siblings=%d)\n", rep.HooksFile, len(rep.PreservedSibling))))
 }

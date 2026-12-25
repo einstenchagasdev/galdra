@@ -27,6 +27,7 @@ galdra_primitives:
   - "galdra hook pre-invocation"
   - "galdra hook stop"
   - "galdra hook doctor"
+  - "galdra hook install"
   - "galdra audit"
   - "galdra ci"
 cognitive_scope: "Staff Code Reviewer — maximize human reviewer comprehension per screen column with zero-noise AST/section leaf diffs, explicit epistemic separation, Anti-PM-Blind problem framing, [FORMAL] invariant notation, and mobile-safe Termux typography"

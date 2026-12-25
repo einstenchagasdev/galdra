@@ -255,7 +255,9 @@ do_install_harness() {
   local target_dir="$1"
   [[ -x "${BIN_DIR}/galdra" ]] || die "galdra binary not installed at ${BIN_DIR}/galdra; run install first"
 
-  write_harness_hooks_json "${target_dir}"
+  if ! "${BIN_DIR}/galdra" hook install --target "${target_dir}" --bin "${BIN_DIR}/galdra" >/dev/null; then
+    die "non-destructive hook install verification failed for ${target_dir}/hooks.json"
+  fi
 
   local target_real share_real
   target_real="$(cd "${target_dir}" && pwd -P)"
@@ -264,10 +266,6 @@ do_install_harness() {
   if [[ "${target_real}" == "${share_real}" ]]; then
     write_manifest_sha256
     if ! "${BIN_DIR}/galdra" hook doctor --hooks-file "${target_dir}/hooks.json" --manifest "${SHARE_DIR}/manifest.sha256" >/dev/null; then
-      die "hook doctor verification failed for ${target_dir}/hooks.json"
-    fi
-  else
-    if ! "${BIN_DIR}/galdra" hook doctor --hooks-file "${target_dir}/hooks.json" >/dev/null; then
       die "hook doctor verification failed for ${target_dir}/hooks.json"
     fi
   fi
