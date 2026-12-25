@@ -294,3 +294,44 @@ func TestPRReviewConfusionMatrix26(t *testing.T) {
 		t.Fatalf("confusion matrix mismatch: got TP=%d FP=%d TN=%d FN=%d, want TP=13 FP=0 TN=13 FN=0", tp, fp, tn, fn)
 	}
 }
+
+func TestPreInvocationTriggersOnShortReviewOpenedPR(t *testing.T) {
+	orig := shortPreviewFn
+	t.Cleanup(func() { shortPreviewFn = orig })
+	shortPreviewFn = func(_ context.Context, _ string) (map[string]any, error) {
+		return map[string]any{"branch": "release/1.2", "base_ref": "origin/main", "head_sha": "abcdef123456", "problem_summary": "Verified native hook injection."}, nil
+	}
+	stdin := []byte(`{"hookEventName":"PreInvocation","invocationNum":0,"lastUserInput":"short review opened pr"}`)
+	out, err := HandlePreInvocation(stdin, t.TempDir(), "")
+	if err != nil || !strings.Contains(string(out), ContextTag) {
+		t.Fatalf("expected ContextTag injection for 'short review opened pr', got err=%v out=%q", err, string(out))
+	}
+}
+
+func TestPreInvocationPrefersWorkspacePathsGitRepoOverNonGitCWD(t *testing.T) {
+	nonGitHome := t.TempDir()
+	gitRepo := t.TempDir()
+	if err := os.Mkdir(filepath.Join(gitRepo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	orig := shortPreviewFn
+	t.Cleanup(func() { shortPreviewFn = orig })
+	var calledDir string
+	shortPreviewFn = func(_ context.Context, dir string) (map[string]any, error) {
+		calledDir = dir
+		if dir != gitRepo {
+			return nil, os.ErrNotExist
+		}
+		return map[string]any{"branch": "release/1.2", "base_ref": "origin/main", "head_sha": "abcdef123456", "problem_summary": "Resolved workspacePaths git repo."}, nil
+	}
+	stdin, _ := json.Marshal(map[string]any{
+		"hookEventName":  "PreInvocation",
+		"invocationNum":  0,
+		"lastUserInput":  "short review opened pr",
+		"workspacePaths": []string{gitRepo},
+	})
+	out, err := HandlePreInvocation(stdin, nonGitHome, "")
+	if err != nil || calledDir != gitRepo || !strings.Contains(string(out), ContextTag) {
+		t.Fatalf("want gitRepo=%q called with ContextTag, got called=%q err=%v out=%q", gitRepo, calledDir, err, string(out))
+	}
+}

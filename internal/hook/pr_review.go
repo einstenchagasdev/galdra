@@ -21,7 +21,7 @@ import (
 const ContextTag = "[GALDRA PR REVIEW CONTEXT]"
 
 var (
-	prIntentRe     = regexp.MustCompile(`(?i)(?:\bgaldra\s+pr\s+(?:review|preview|short)\b|\bpr\s+(?:review|preview|short|aberto)\b|\b(?:review|preview|short)\s+(?:the\s+|this\s+|last\s+|latest\s+)?pr\b|\b(?:ultimo|[úu]ltimo|apresentar|revisar|mostrar|mostre)\s+(?:o\s+)?pr\b|\brevis[aã]o\s+(?:de|do)\s+pr\b)`)
+	prIntentRe     = regexp.MustCompile(`(?i)(?:\bgaldra\s+pr\s+(?:review|preview|short)\b|\bpr\s+(?:review|preview|short|aberto)\b|\b(?:short\s+review|review|preview|short)\s+(?:(?:the|this|last|latest|open|opened|current|active)\s+)*pr\b|\b(?:ultimo|[úu]ltimo|apresentar|revisar|mostrar|mostre)\s+(?:o\s+)?pr\b|\brevis[aã]o\s+(?:de|do)\s+pr\b)`)
 	ansiRe         = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
 	treeRe         = regexp.MustCompile(`(?:├─|├──|└─|└──)`)
 	compactBareRe  = regexp.MustCompile(`^[│\s]*(?:├─|└─)\s+[A-Za-z0-9_./-]+(?:\s+\[[AMDR]\])?(?:\s+\[#\d+\])?$`)
@@ -38,7 +38,7 @@ var (
 	formalRe       = regexp.MustCompile(`(?:\[FORMAL\]|\bTheta\(|Θ\(|\bO\(|\btheorem\b|\bLean\b|\bFPR\b|\bFNR\b|<=|>=)`)
 	proseStripRe   = regexp.MustCompile("(?:" + `\[([^\]]+)\]\([^)]+\)` + `|https?://\S+|` + "`[^`]+`)")
 	shortPreviewFn = func(ctx context.Context, dir string) (map[string]any, error) {
-		rep, err := pr.BuildShort(ctx, pr.ShortOptions{RepoDir: dir})
+		rep, err := pr.BuildShort(ctx, pr.ShortOptions{RepoDir: dir, Offline: true})
 		if err != nil {
 			return nil, err
 		}
@@ -58,14 +58,16 @@ func HandlePreInvocation(stdin []byte, repoDir, galdraBin string) ([]byte, error
 	if num, _ := p["invocationNum"].(float64); num != 0 {
 		return []byte("{}\n"), nil
 	}
-	if repoDir = strings.TrimSpace(repoDir); repoDir == "" {
-		repoDir = pickStr(p, "", "cwd")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	cands := resolveHookRepoDirs(p, repoDir)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
-	if st, err := os.Stat(repoDir); repoDir != "" && err == nil && st.IsDir() {
-		data, _ = shortPreviewFn(ctx, repoDir)
-	} else if galdraBin != "" {
+	for _, dir := range cands {
+		if d, err := shortPreviewFn(ctx, dir); err == nil && len(d) > 0 {
+			data = d
+			break
+		}
+	}
+	if len(data) == 0 && galdraBin != "" {
 		if out, err := exec.CommandContext(ctx, galdraBin, "pr", "short", "--offline", "--json").Output(); err == nil {
 			_ = json.Unmarshal(bytes.TrimSpace(out), &data)
 		}
@@ -80,6 +82,43 @@ func HandlePreInvocation(stdin []byte, repoDir, galdraBin string) ([]byte, error
 		pickStr(data, "unknown", "head_sha", "commit_sha", "sha"), pickStr(data, "(untitled)", "title", "subject"), pickStr(data, "Explain resolved problem before tree/DAG.", "problem_summary", "summary"))
 	out, err := json.Marshal(map[string]any{"injectSteps": []map[string]any{{"systemMessage": map[string]string{"systemMessage": msg}}}})
 	return append(out, '\n'), err
+}
+
+func resolveHookRepoDirs(p map[string]any, fallback string) []string {
+	var raw []string
+	if v := strings.TrimSpace(os.Getenv("GALDRA_REPO_DIR")); v != "" {
+		raw = append(raw, v)
+	}
+	if v := pickStr(p, "", "cwd"); v != "" {
+		raw = append(raw, v)
+	}
+	if ws, ok := p["workspacePaths"].([]any); ok {
+		for _, item := range ws {
+			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+				raw = append(raw, strings.TrimSpace(s))
+			}
+		}
+	}
+	if v := strings.TrimSpace(fallback); v != "" {
+		raw = append(raw, v)
+	}
+	seen, gitDirs, otherDirs := map[string]bool{}, []string{}, []string{}
+	for _, d := range raw {
+		if seen[d] {
+			continue
+		}
+		seen[d] = true
+		st, err := os.Stat(d)
+		if err != nil || !st.IsDir() {
+			continue
+		}
+		if _, gErr := os.Stat(filepath.Join(d, ".git")); gErr == nil {
+			gitDirs = append(gitDirs, d)
+		} else {
+			otherDirs = append(otherDirs, d)
+		}
+	}
+	return append(gitDirs, otherDirs...)
 }
 
 func pickStr(m map[string]any, fallback string, keys ...string) string {
