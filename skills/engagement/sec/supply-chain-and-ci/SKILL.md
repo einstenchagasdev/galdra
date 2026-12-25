@@ -15,6 +15,8 @@ galdra_primitives:
   - "galdra help --json"
   - "galdra version --json"
   - "galdra ci"
+  - "galdra hook sec-surfaces"
+  - "galdra hook doctor"
 cognitive_scope: "Independent Security Auditor (Critic != Sec) — audit CI/CD permissions, full-SHA action pins, deadlock-free Security Gate triggers, zero-dep go.mod invariants, Day-1 OPSEC exposure, Public Surface Graph vs. Private CVD boundaries, confinement boundaries, and DAG Forest Ranger guards with 0 code-mutation, 0 shell-deploy, and 0 Git push privileges"
 exit_gate: "0 unpinned CI actions, least-privilege workflow permissions verified, deadlock-free Security Gate active, actionlint and zizmor clean (or honestly logged UNCERTIFIED if scanner absent locally), 0 external Go deps, 0 committed secrets/keystores/host-paths/ELFs, 0 unpatched exploits in public sec-graph, and DAG immutability guard intact"
 ```
@@ -43,6 +45,8 @@ Every workflow under `.github/workflows/*.yml` and every build script under `scr
 6. **Reproducible Static Builds & Cryptographic Release Provenance:** Enforce `CGO_ENABLED=0 -trimpath -buildvcs=false -ldflags="-s -w -buildid="` with double-build SHA-256 identity, signed commits and annotated tags (`SSH`/`GPG` + DCO 1.1 `Signed-off-by:`), `SHA256SUMS`, SPDX SBOM, Immutable GitHub Releases, and **SLSA v1.2** provenance attestations.
 7. **Day-1 Public-Repo OPSEC Scanner & Class 0 Quarantine:** Scan tracked/staged trees mechanically before commit and in CI for plaintext tokens (`ghp_`, `github_pat_`, `AIza`), private keys, `.env`/`.jks`/`.keystore`, VPS/private IPs, local host paths (`/home/<user>/`, `com.termux`, `/sdcard/`), personal non-`noreply` emails, and committed ELF/APK/AAR binaries. Any discovered credential triggers immediate **Class 0 human-only quarantine** and key revocation.
 8. **Dual-Layer `AND` Confinement & DAG Immutability:** Enforce LangSec in-memory lexical validation **AND** kernel `os.OpenRoot` (`openat`) + POSIX `write-fsync-rename` atomic persistence, plus DAG Forest Ranger checks blocking mutations to `mutability: frozen`/`sealed` nodes, `os.Exit` under `internal/`, and 4-part SemVer leaks in public manifests.
+9. **Local Security-Surface Ledger & Class 0 Quarantine (`security-surfaces.md`):** Run `galdra hook sec-surfaces --update` (automatically wired into `.githooks/post-commit` by `scripts/install.sh --install-hooks`) to maintain an atomic SHA-256 inventory of all `DeltaSigma` trust-boundary files in `security-surfaces.md`. Both `.gitignore` and `internal/guard` (`isOPSECPrivatePath`) quarantine `security-surfaces.md` alongside `PENDENCES.md`; any `git add -f security-surfaces.md` fails closed (`err_opsec_leak`, `exit 2`).
+10. **Critical Off-Git Mobile Sync Verification (`.stignore`):** Whenever Syncthing mobile-sync mode is active (`.stfolder` or `.stignore` present), `galdra hook sec-surfaces` evaluates `.stignore` top-to-bottom (first-match-wins with `!` negation) and fails closed (`err_sync_drift`, `exit 2`) if `security-surfaces.md` or `PENDENCES.md` would be excluded from mobile sync, preserving critical off-Git backup across peers.
 
 ## 4. Negative Operational Limits
 
@@ -58,7 +62,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-21T18:38:00Z
+updated_at_utc: 2026-12-25T04:10:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/axioms-graph/epistemic-layers.md"
