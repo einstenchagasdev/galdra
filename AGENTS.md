@@ -20,14 +20,16 @@ Before planning, editing, or auditing any artifact in this repository, read the 
 - **Zero External Go Dependencies & Pure Entrypoint:** Never add third-party `require` directives to `go.mod`, never call `os.Exit` outside `cmd/galdra/`, and never embed or parse `constitution/` Markdown files inside Go packages.
 - **Fail-Closed `0 / 1 / 2` Diagnostics:** Return `exit 0` on success, `exit 1` on unexpected runtime/OS failures (`KindRuntime`), and `exit 2` on deterministic contract/policy violations (`KindContract`), keeping `stdout` and `stderr` JSON pure (`spec/cli-and-errors.md`).
 - **DAG Immutability & Separation of Powers:** Never silently edit `mutability: frozen` or `mutability: sealed` documents, never expand your declared `write_scope`, and never self-certify non-trivial changes without running mechanical verification (`make verify` / `scripts/check-invariants.sh`) and independent read-only review (`constitution/axioms/separation-of-powers.md`).
+- **Zero Local Harness Engineering (Branch-Only Galdra Development):** Never mutate installed local harness plugin files (`~/.gemini/config/plugins/galdra/`, `~/.agy-profiles/*`) directly. Author 100% of Galdra changes strictly on Git branches in `~/galdra` (`docs/adr-graph/branch-only-engineering-and-personal-features-isolation.md`).
+- **`personal-features/` OPSEC Quarantine & Anti-Dilution (`P-18`):** Keep personal or machine-local experiments strictly inside git-ignored `personal-features/`. Never track, force-add, or dilute proofs/CI/tests (enforced fail-closed with `exit 2`, `err_opsec_leak` / `err_anti_dilution`).
 
 ## 3. Verification Before Completion
 
 Every non-trivial change MUST pass local mechanical parity checks before handoff:
 
-```sh
+``sh
 make verify
-```
+``
 
 Do not claim remote CI workflows, attestations, or external host checks as passed until empirically observed; record unexecuted remote checks verbatim as `UNCERTIFIED: <reason>`.
 
@@ -35,5 +37,7 @@ Do not claim remote CI workflows, attestations, or external host checks as passe
 
 - **Strict Methodology Lock & Behavior-First Reporting:** Never deviate from explicitly declared methodologies unless authorized verbatim by the human operator. Frame commits, PRs, approvals, and test proofs around observable behavior, risk reduction, efficiency gains, and pragmatic formal invariants (e.g., finite state machines) rather than raw code jargon.
 - **Legislative Mode & Activation Triggers (`skills/engagement/stg/legislative/SKILL.md`):** Activate read-only Legislative Mode whenever the operator invokes it explicitly (`Legislative Mode` / `modo legislativo`), whenever `>= 2` strategic waves compete, or whenever a high-leverage enabler exceeds the front of the scheduled queue under Smith–Reinertsen Prismatic Leverage (`Phi(x) > Phi(y) + H_switch`). Never issue palliative isolated suggestions when a full projected target tree and non-blind causal verification plan are required.
+- **Zero-Abbreviation Blast-Radius Tree, `.c`/`.d` Operation Purity & Grandchild Subbranch DAG:** NEVER abbreviate any Blast-Radius Tree or `Artifact Delta Inventory:` with `{a,b}`, `*`, `...`, or `(N files)` collapses (enforced by `.githooks/tree-no-abbrev.sh`, `err_tree_abbreviated`). Every non-merge commit MUST declare `.c` (`Operation: modification (.c)`, zero new production `.go` files) or `.d` (`Operation: addition (.d)`) and execute on a grandchild subbranch `sub/<parent-slug>/<c|d>/<coord>-<slug>` descending from its PR parent branch (`docs/adr-graph/unabbreviated-trees-operation-purity-and-subbranch-dag.md`).
 - **Universal & Cumulative Blast-Radius Tree:** Any mutation to ANY filesystem tree (Git repository, harnesses, `~/.gemini/`, `~/.agy-profiles/*`, VPS configs, or private ledgers) MUST report an explicit `[A]`/`[M]`/`[D]` minimal-context ASCII tree (`├──`/`└──`); active Git branches MUST always show the total cumulative `main..HEAD` tree (placed strictly after prose in voice mode).
+- **Canonical PR Identity Card & Semantic Leaf Diff:** Never summarize a Pull Request with a bare PR number or URL. Every PR preview, review, and `alakazam` approval request MUST render the **Three-Layer Epistemic PR Identity Card** (Layer 1: verifiable Git identity `[EXTRACTED]`; Layer 2: contract-derived problem resolved `[CONTRACT-DERIVED]`; Layer 3: local verification evidence noting sample vs. production limits + Semantic Leaf Diff as scope detail + separated remote GitHub checks) via `galdra pr preview` or `galdra pr review` (`docs/adr-graph/semantic-leaf-diff-and-pr-review-contract.md`).
 - **Dual-Track Handoff Continuity (`.d` vs. `.c`):** Always conclude every operational response and agent handoff with an explicit **Dual-Track** closing separating (1) **`.d` Track (Scheduled / Deterministic)** pulled from the active Minor/$\Phi(x)$ queue and (2) **`.c` Track (Proactive / Silicon Awareness)** stating a decisive, non-neutral position on whether any emergent gap warrants preempting the `.d` queue.

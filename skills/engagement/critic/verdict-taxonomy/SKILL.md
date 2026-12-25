@@ -1,3 +1,8 @@
+---
+name: engagement-critic-verdict-taxonomy
+description: "Defines the closed four-verdict Judiciary FSM (PASS, FAIL_IMPL, FAIL_SPEC, FAIL_SCOPE), Attempt #2 Anti-Loop Escalation, the zero -crt.md proliferation law, and the append-only Critic Verdict Log schema inside a.b.c.d-prx.md. Activate when emitting a Read-Only Micro-Critic or Macro-Critic ruling or appending a verdict before retry, escalation, or Coordinator seal."
+---
+
 # Verdict Taxonomy & Verdict Log Contract Skill
 
 > Scope: Judiciary verdict contract defining the closed four-verdict FSM (`PASS`, `FAIL_IMPL`, `FAIL_SPEC`, `FAIL_SCOPE`), Attempt `#2` Anti-Loop Escalation, the `0` `-crt.md` file proliferation law, and the append-only `## Critic Verdict Log` schema persisted inside `a.b.c.d-prx.md`.
@@ -17,7 +22,7 @@ exit_gate: "Closed verdict (PASS, FAIL_IMPL, FAIL_SPEC, or FAIL_SCOPE) appended 
 
 Every Read-Only Critic evaluation emits **exclusively one** of four closed verdicts under the *Blocking-Only* rubric — never soft prose endorsements or conditional *"pass with follow-up fixes"*:
 
-- **`PASS` (Seal Authorized):** Frozen `-stg.md` `sha256sum` matches pre-dispatch baseline, $\Delta W \subseteq W(s_i)$, Out-of-Band Tier 1 (and Tier 2 for Macro-Critic) exited `0`, unexecuted remote checks are honestly marked `UNCERTIFIED`, and 100% of Goal-Backward truths hold. Unlocks Coordinator sealing (`mutability: sealed`, `status: active`).
+- **`PASS` (Seal Authorized — Zero Local `UNCERTIFIED`):** Frozen `-stg.md` `sha256sum` matches pre-dispatch baseline, $\Delta W \subseteq W(s_i)$, Out-of-Band Tier 1 (and Tier 2 for Macro-Critic) exited `0`, **100% of locally executable basal proofs are empirically observed (zero local `UNCERTIFIED` gaps)**, ONLY strictly post-push remote CI/CD checks (GitHub Actions / SLSA) remain under `uncertified:`, and 100% of Goal-Backward truths hold. Mechanically enforced by `guard.critic_seal_integrity` (`err_critic_seal_invalid`, `exit 2`).
 - **`FAIL_SCOPE` (Blast-Radius / Write-Scope Breach — Immediate Revert & Halt):** Touched files breach declared `write_scope` ($\Delta W \setminus W(s_i) \neq \emptyset$) or mutate protected manifests, branches, or `frozen`/`sealed` nodes outside authorization.
   - *Routing:* Coordinator immediately reverts all unauthorized paths outside $W(s_i)$, appends `FAIL_SCOPE` to `## Critic Verdict Log`, and either re-dispatches strictly within $W(s_i)$ or halts for scope review (`0` silent `write_scope` expansion).
 - **`FAIL_IMPL` (Blocking Implementation Defect — Spec Intact, Attempt `#2` Anti-Loop Escalation):** Frozen `-stg.md` contract is sound and $\Delta W \subseteq W(s_i)$, but the Worker introduced a functional defect, omitted a required negative/fail-before-fix test, left a stub/table/Backmatter defect, or left an unwired symbol.
@@ -43,9 +48,9 @@ Every `a.b.c.d-prx.md` contains an **append-only `## Critic Verdict Log`** writt
   write_scope_check: PASS
   tier1_oracle_exit: 0
   verdict: FAIL_IMPL
-  findings:
+  blocking_findings:
     - "internal/cli/dispatch.go:42 — unknown flag returned exit 1 instead of exit 2 (err_invalid_flag)"
-  residual_risks: []
+  uncertified: []
 - attempt: 2
   critic_level: micro
   evaluated_at_utc: 2026-12-19T03:12:00Z
@@ -54,8 +59,8 @@ Every `a.b.c.d-prx.md` contains an **append-only `## Critic Verdict Log`** writt
   write_scope_check: PASS
   tier1_oracle_exit: 0
   verdict: PASS
-  findings: []
-  residual_risks:
+  blocking_findings: []
+  uncertified:
     - "Remote SLSA attestation workflow remains UNCERTIFIED: remote_ci_pending until public v1.0.0"
 ```
 ````
@@ -73,11 +78,11 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-19T03:05:00Z
+updated_at_utc: 2026-12-23T19:40:00Z
 governed_by:
-  - "constitution/engagement/critic/read-only-audit/SKILL.md"
-  - "constitution/axioms/epistemic-layers.md"
-  - "constitution/axioms/separation-of-powers.md"
+  - "skills/engagement/critic/read-only-audit/SKILL.md"
+  - "docs/axioms-graph/epistemic-layers.md"
+  - "docs/axioms-graph/separation-of-powers.md"
 status: active
 ```
 <!-- meta:end -->

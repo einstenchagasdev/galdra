@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 
-	"github.com/brontesiastudio/galdra/internal/dag"
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/gitx"
+	"github.com/brontesiastudio/galdra/internal/guard"
 )
 
 var sensitivePrefixes = []string{
@@ -25,11 +27,16 @@ var sensitivePrefixes = []string{
 
 // PreviewOptions configures a pre-commit (--staged) or range PR preview run.
 type PreviewOptions struct {
-	RepoDir string
-	Staged  bool
-	Base    string
-	Head    string
-	Format  string
+	RepoDir        string
+	Staged         bool
+	Base           string
+	Head           string
+	Format         string
+	Color          string
+	IsTTY          bool
+	Layout         string
+	LeafMode       string
+	LeafLiteralMax int
 }
 
 // SigningReadiness reports local Git identity and signing configuration without
@@ -45,8 +52,10 @@ type SigningReadiness struct {
 // CommitAudit summarizes DCO and cryptographic signature status for a commit.
 type CommitAudit struct {
 	Hash            string `json:"hash"`
+	Author          string `json:"author,omitempty"`
 	SignatureStatus string `json:"signature_status"`
 	HasDCO          bool   `json:"has_dco"`
+	IsMerge         bool   `json:"is_merge,omitempty"`
 	Subject         string `json:"subject"`
 }
 
@@ -57,20 +66,28 @@ type SurfaceDelta struct {
 	BySurface      map[string]int `json:"by_surface,omitempty"`
 }
 
-// BlastRadiusBudget reports the weighted Strategic Refraction budget
-// W(Delta) = 2*|A| + 1*|M/D/R| <= 16 reusing dag constants.
-type BlastRadiusBudget struct {
-	Score    int  `json:"score"`
-	MaxScore int  `json:"max_score"`
-	Added    int  `json:"added"`
-	Other    int  `json:"other"`
-	OK       bool `json:"ok"`
-}
+// BlastRadiusBudget aliases guard.PRBoundsReport so PR preview and guard.Check
+// share one empirical SmartBear/Google source of truth with explicit exceptions.
+type BlastRadiusBudget = guard.PRBoundsReport
 
 // PreviewReport is the structured result of a PR preview audit.
 type PreviewReport struct {
 	OK              bool              `json:"ok"`
 	Mode            string            `json:"mode"`
+	Branch          string            `json:"branch,omitempty"`
+	BaseRef         string            `json:"base_ref,omitempty"`
+	HeadRef         string            `json:"head_ref,omitempty"`
+	HeadSHA         string            `json:"head_sha,omitempty"`
+	Title           string            `json:"title,omitempty"`
+	Decorations     string            `json:"decorations,omitempty"`
+	MergeBase       string            `json:"merge_base,omitempty"`
+	Ahead           int               `json:"ahead,omitempty"`
+	Behind          int               `json:"behind,omitempty"`
+	ContractRef     string            `json:"contract_ref,omitempty"`
+	ProblemSource   string            `json:"problem_source,omitempty"`
+	ProblemSummary  string            `json:"problem_summary,omitempty"`
+	SolutionSummary string            `json:"solution_summary,omitempty"`
+	DirStat         []string          `json:"dir_stat,omitempty"`
 	Format          string            `json:"format"`
 	DiffCheckOK     bool              `json:"diff_check_ok"`
 	DiffCheckIssues []string          `json:"diff_check_issues,omitempty"`
@@ -78,11 +95,17 @@ type PreviewReport struct {
 	Commits         []CommitAudit     `json:"commits,omitempty"`
 	MissingDCO      []string          `json:"missing_dco,omitempty"`
 	UnsignedCommits []string          `json:"unsigned_commits,omitempty"`
+	Additions       int               `json:"additions"`
+	Modifications   int               `json:"modifications"`
 	SurfaceDelta    SurfaceDelta      `json:"surface_delta"`
 	BlastRadius     BlastRadiusBudget `json:"blast_radius"`
 	ChangedFiles    []ChangedFile     `json:"changed_files,omitempty"`
+	Layout          string            `json:"layout,omitempty"`
 	BlastRadiusTree string            `json:"blast_radius_tree,omitempty"`
+	CompactTree     string            `json:"compact_tree,omitempty"`
+	LeafCards       string            `json:"leaf_cards,omitempty"`
 	MermaidDAG      string            `json:"mermaid_dag,omitempty"`
+	ColorEnabled    bool              `json:"-"`
 }
 
 // ValidateFormat checks whether format is supported by pr preview.
@@ -96,6 +119,19 @@ func ValidateFormat(format string) (string, error) {
 	return "", diag.Contract("pr preview", diag.ReasonInvalidFlag, fmt.Sprintf("unsupported preview format %q (expected terminal or github-summary)", format))
 }
 
+// ValidateLayout checks whether layout is supported (cards or inline).
+func ValidateLayout(layout, fallback string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(layout)) {
+	case "":
+		return fallback, nil
+	case "cards", "inline":
+		return strings.ToLower(strings.TrimSpace(layout)), nil
+	default:
+		return "", diag.Contract("pr", diag.ReasonInvalidFlag, fmt.Sprintf("unsupported layout %q (expected cards or inline)", layout)).
+			WithHint("Pass --layout=cards or --layout=inline.")
+	}
+}
+
 // Preview inspects either the staged index (--staged) or a Git revision range
 // (<base>..<head>) for diff hygiene, DCO/signing provenance, sensitive surface
 // delta, and an optional Mermaid DAG slice.
@@ -103,6 +139,24 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 	format, err := ValidateFormat(opts.Format)
 	if err != nil {
 		return nil, err
+	}
+	colorMode, err := ValidateColorMode(opts.Color)
+	if err != nil {
+		return nil, err
+	}
+	layout, err := ValidateLayout(opts.Layout, "inline")
+	if err != nil {
+		return nil, err
+	}
+	leafMode, err := ValidateLeafMode(opts.LeafMode)
+	if err != nil {
+		return nil, err
+	}
+	literalMax := opts.LeafLiteralMax
+	if literalMax == 0 {
+		literalMax = DefaultLeafLiteralMax
+	} else if literalMax < 0 {
+		return nil, diag.Contract("pr", diag.ReasonInvalidFlag, fmt.Sprintf("invalid --leaf-literal-max %d (must be >= 1)", literalMax))
 	}
 
 	repoDir := opts.RepoDir
@@ -120,15 +174,17 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 	}
 
 	report := &PreviewReport{
-		OK:          true,
-		Mode:        mode,
-		Format:      format,
-		DiffCheckOK: true,
+		OK:           true,
+		Mode:         mode,
+		Format:       format,
+		Layout:       layout,
+		DiffCheckOK:  true,
+		ColorEnabled: format == "terminal" && ResolveColorEnabled(string(colorMode), opts.IsTTY, os.LookupEnv),
 	}
 
-	git := dag.NewGitRunner(repoDir)
+	git := gitx.NewGitRunner(repoDir)
 	_, headErr := git.Run(ctx, "rev-parse", "--verify", "HEAD")
-	if dag.IsGitMissing(headErr) {
+	if gitx.IsGitMissing(headErr) {
 		return nil, diag.Runtime("pr preview", diag.ReasonSubstrateMissing, "git executable not found in PATH")
 	}
 
@@ -145,12 +201,22 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 
 		// 2. Changed files for Surface Delta and Annotated Blast-Radius Tree.
-		statusOut, nameErr := git.Run(ctx, "diff", "--cached", "--name-status", "-z")
+		statusOut, nameErr := git.Run(ctx, "diff", "--cached", "-M", "-C", "--name-status", "-z")
 		if nameErr != nil {
 			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --cached --name-status: %v", nameErr))
 		}
-		report.ChangedFiles = annotateChangedFiles(repoDir, parseNameStatusZ(statusOut))
+		baseForStaged := ""
+		if headErr == nil {
+			baseForStaged = "HEAD"
+		}
+		report.ChangedFiles = enrichChangedFiles(ctx, git, baseForStaged, "INDEX", true, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), leafMode, literalMax)
+		populateIdentityCard(ctx, git, baseForStaged, "INDEX", true, report)
+		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
+		if layout == "cards" {
+			report.CompactTree = BuildCompactIndexedTree(report.ChangedFiles, 52, false)
+			report.LeafCards = RenderAdaptiveLeafCards(report.ChangedFiles, false)
+		}
 		var stagedPaths []string
 		for _, cf := range report.ChangedFiles {
 			stagedPaths = append(stagedPaths, cf.Path)
@@ -173,9 +239,16 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			}
 		}
 		rangeSpec = fmt.Sprintf("%s..%s", baseRef, headRef)
+		diffSpec := fmt.Sprintf("%s...%s", baseRef, headRef)
+		compareBase := baseRef
+		if mb, mbErr := git.Run(ctx, "merge-base", baseRef, headRef); mbErr == nil && strings.TrimSpace(mb) != "" {
+			compareBase = strings.TrimSpace(mb)
+		} else {
+			diffSpec = rangeSpec
+		}
 
-		// 1. Whitespace & conflict-marker hygiene over range.
-		out, diffErr := git.Run(ctx, "diff", "--check", rangeSpec)
+		// 1. Whitespace & conflict-marker hygiene over three-dot merge-base diff.
+		out, diffErr := git.Run(ctx, "diff", "--check", diffSpec)
 		if diffErr != nil {
 			report.DiffCheckOK = false
 			report.DiffCheckIssues = splitNonEmptyLines(out)
@@ -184,21 +257,27 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			}
 		}
 
-		// 2. Changed files for Surface Delta and Annotated Blast-Radius Tree.
-		statusOut, nameErr := git.Run(ctx, "diff", "--name-status", "-z", rangeSpec)
+		// 2. Changed files with rename/copy detection (-M -C) and Semantic Leaf Diff.
+		statusOut, nameErr := git.Run(ctx, "diff", "-M", "-C", "--name-status", "-z", diffSpec)
 		if nameErr != nil {
-			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --name-status %s: %v", rangeSpec, nameErr))
+			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff --name-status %s: %v", diffSpec, nameErr))
 		}
-		report.ChangedFiles = annotateChangedFiles(repoDir, parseNameStatusZ(statusOut))
+		report.ChangedFiles = enrichChangedFiles(ctx, git, compareBase, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), leafMode, literalMax)
+		populateIdentityCard(ctx, git, baseRef, headRef, false, report)
+		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
+		if layout == "cards" {
+			report.CompactTree = BuildCompactIndexedTree(report.ChangedFiles, 52, false)
+			report.LeafCards = RenderAdaptiveLeafCards(report.ChangedFiles, false)
+		}
 		var rangePaths []string
 		for _, cf := range report.ChangedFiles {
 			rangePaths = append(rangePaths, cf.Path)
 		}
 		report.SurfaceDelta = computeSurfaceDelta(rangePaths)
 
-		// 3. DCO & commit signature audit over range.
-		logOut, logErr := git.Run(ctx, "log", "--format=%H%x1f%G?%x1f%s%x1f%B%x1e", rangeSpec)
+		// 3. DCO & commit signature audit over range (merge commits audited for sig, exempt from DCO).
+		logOut, logErr := git.Run(ctx, "log", "--format=%H%x1f%an <%ae>%x1f%G?%x1f%P%x1f%s%x1f%B%x1e", rangeSpec)
 		if logErr != nil {
 			return nil, diag.Runtime("pr preview", diag.ReasonSubstrateFailed, fmt.Sprintf("git log %s: %v", rangeSpec, logErr))
 		}
@@ -207,8 +286,8 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			if rec == "" {
 				continue
 			}
-			parts := strings.SplitN(rec, "\x1f", 4)
-			if len(parts) < 4 {
+			parts := strings.SplitN(rec, "\x1f", 6)
+			if len(parts) < 6 {
 				continue
 			}
 			hash := strings.TrimSpace(parts[0])
@@ -216,18 +295,22 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 			if len(short) > 7 {
 				short = short[:7]
 			}
-			sigStatus := strings.TrimSpace(parts[1])
-			subject := strings.TrimSpace(parts[2])
-			body := parts[3]
+			author := strings.TrimSpace(parts[1])
+			sigStatus := strings.TrimSpace(parts[2])
+			isMerge := len(strings.Fields(strings.TrimSpace(parts[3]))) > 1
+			subject := strings.TrimSpace(parts[4])
+			body := parts[5]
 			hasDCO := hasSignedOffBy(body)
 
 			report.Commits = append(report.Commits, CommitAudit{
 				Hash:            short,
+				Author:          author,
 				SignatureStatus: sigStatus,
 				HasDCO:          hasDCO,
+				IsMerge:         isMerge,
 				Subject:         subject,
 			})
-			if !hasDCO {
+			if !hasDCO && !isMerge {
 				report.MissingDCO = append(report.MissingDCO, short)
 			}
 			if !isGoodSignatureStatus(sigStatus) {
@@ -237,22 +320,39 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 	}
 
 	if format == "github-summary" {
-		graphData, gErr := dag.BuildGraph(ctx, dag.GraphOptions{
+		graphData, gErr := guard.BuildGraph(ctx, guard.GraphOptions{
 			RepoDir: repoDir,
 			Range:   rangeSpec,
 		})
 		if gErr != nil {
 			return nil, gErr
 		}
-		mermaid, rErr := dag.RenderGraph(graphData, "mermaid")
+		mermaid, rErr := guard.RenderGraph(graphData, "mermaid")
 		if rErr != nil {
 			return nil, rErr
 		}
 		report.MermaidDAG = mermaid
 	}
 
-	report.BlastRadius = computeBlastRadiusBudget(report.ChangedFiles)
-	report.OK = report.DiffCheckOK
+	var (
+		b    *guard.PRBoundsReport
+		bErr error
+	)
+	if opts.Staged {
+		b, bErr = guard.EvaluatePRBounds(ctx, git, "--cached", "HEAD")
+	} else {
+		b, bErr = guard.EvaluateRangeBounds(ctx, git, report.BaseRef, report.HeadRef)
+	}
+	if bErr == nil && b != nil {
+		report.BlastRadius = *b
+	} else {
+		report.BlastRadius = guard.PRBoundsReport{
+			MaxSemanticFiles: guard.MaxSemanticCodeFiles,
+			MaxSemanticLOC:   guard.MaxSemanticCodeLOC,
+			OK:               true,
+		}
+	}
+	report.OK = report.DiffCheckOK && report.BlastRadius.OK
 	return report, nil
 }
 
@@ -270,6 +370,7 @@ func Render(report *PreviewReport) (string, error) {
 func renderTerminal(r *PreviewReport) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Galdra PR Preview (%s)\n", r.Mode)
+	writeIdentityCard(&b, r, false)
 	if r.DiffCheckOK {
 		b.WriteString("  diff --check: PASS\n")
 	} else {
@@ -289,6 +390,7 @@ func renderTerminal(r *PreviewReport) string {
 			len(r.Commits), len(r.MissingDCO), len(r.UnsignedCommits))
 	}
 
+	fmt.Fprintf(&b, "  operations: additions([A])=%d, modifications([M/D/R])=%d\n", r.Additions, r.Modifications)
 	fmt.Fprintf(&b, "  surface delta: %d changed, %d sensitive\n",
 		r.SurfaceDelta.TotalChanged, len(r.SurfaceDelta.SensitiveFiles))
 	if len(r.SurfaceDelta.BySurface) > 0 {
@@ -301,15 +403,16 @@ func renderTerminal(r *PreviewReport) string {
 			fmt.Fprintf(&b, "    - %s (%d)\n", k, r.SurfaceDelta.BySurface[k])
 		}
 	}
-	budgetStatus := "PASS"
-	if !r.BlastRadius.OK {
-		budgetStatus = "OVERFLOW"
-	}
-	fmt.Fprintf(&b, "  blast-radius budget: W(Delta)=%d/%d (A=%d*%d + M/D/R=%d*%d) [%s]\n",
-		r.BlastRadius.Score, r.BlastRadius.MaxScore,
-		r.BlastRadius.Added, dag.BlastWeightAdd,
-		r.BlastRadius.Other, dag.BlastWeightModify, budgetStatus)
-	if r.BlastRadiusTree != "" {
+	fmt.Fprintf(&b, "  empirical pr bounds: %s\n", formatBoundsSummary(r.BlastRadius))
+	if r.Layout == "cards" && len(r.ChangedFiles) > 0 {
+		b.WriteString("  blast-radius tree:\n")
+		for _, line := range strings.Split(strings.TrimRight(BuildCompactIndexedTree(r.ChangedFiles, 52, r.ColorEnabled), "\n"), "\n") {
+			fmt.Fprintf(&b, "    %s\n", line)
+		}
+		if cards := RenderAdaptiveLeafCards(r.ChangedFiles, r.ColorEnabled); cards != "" {
+			b.WriteString("\n" + cards)
+		}
+	} else if r.BlastRadiusTree != "" {
 		b.WriteString("  blast-radius tree:\n")
 		for _, line := range strings.Split(strings.TrimRight(r.BlastRadiusTree, "\n"), "\n") {
 			fmt.Fprintf(&b, "    %s\n", line)
@@ -319,8 +422,13 @@ func renderTerminal(r *PreviewReport) string {
 }
 
 func renderGitHubSummary(r *PreviewReport) string {
+	return renderSummaryWithColor(r, false)
+}
+
+func renderSummaryWithColor(r *PreviewReport, colorEnabled bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "### Galdra PR Preview (`%s`)\n\n", r.Mode)
+	writeIdentityCard(&b, r, true)
 	if r.DiffCheckOK {
 		b.WriteString("- **Diff Hygiene (`git diff --check`):** PASS\n")
 	} else {
@@ -334,6 +442,7 @@ func renderGitHubSummary(r *PreviewReport) string {
 		fmt.Fprintf(&b, "- **Commits Audited:** %d (Missing DCO: %d, Unsigned: %d)\n",
 			len(r.Commits), len(r.MissingDCO), len(r.UnsignedCommits))
 	}
+	fmt.Fprintf(&b, "- **Operations Partition:** additions (`[A]`): %d, modifications (`[M/D/R]`): %d\n", r.Additions, r.Modifications)
 	fmt.Fprintf(&b, "- **Surface Delta:** %d changed file(s), %d sensitive\n",
 		r.SurfaceDelta.TotalChanged, len(r.SurfaceDelta.SensitiveFiles))
 	if len(r.SurfaceDelta.SensitiveFiles) > 0 {
@@ -341,15 +450,18 @@ func renderGitHubSummary(r *PreviewReport) string {
 			fmt.Fprintf(&b, "  - `%s`\n", f)
 		}
 	}
-	budgetStatus := "PASS"
-	if !r.BlastRadius.OK {
-		budgetStatus = "OVERFLOW"
-	}
-	fmt.Fprintf(&b, "- **Blast-Radius Budget:** `W(Delta)=%d/%d` (`A=%d*%d + M/D/R=%d*%d`) — %s\n",
-		r.BlastRadius.Score, r.BlastRadius.MaxScore,
-		r.BlastRadius.Added, dag.BlastWeightAdd,
-		r.BlastRadius.Other, dag.BlastWeightModify, budgetStatus)
-	if r.BlastRadiusTree != "" {
+	fmt.Fprintf(&b, "- **Empirical PR Bounds:** `%s`\n", formatBoundsSummary(r.BlastRadius))
+	if r.Layout == "cards" && len(r.ChangedFiles) > 0 {
+		tree := BuildCompactIndexedTree(r.ChangedFiles, 52, colorEnabled)
+		if colorEnabled {
+			b.WriteString("\n#### Annotated Blast-Radius Tree\n\n" + tree)
+		} else {
+			b.WriteString("\n#### Annotated Blast-Radius Tree\n\n```text\n" + tree + "```\n")
+		}
+		if cards := RenderAdaptiveLeafCards(r.ChangedFiles, colorEnabled); cards != "" {
+			b.WriteString("\n#### Semantic Leaf Cards\n\n" + cards)
+		}
+	} else if r.BlastRadiusTree != "" {
 		b.WriteString("\n#### Annotated Blast-Radius Tree\n\n```text\n")
 		b.WriteString(r.BlastRadiusTree)
 		if !strings.HasSuffix(r.BlastRadiusTree, "\n") {
@@ -368,7 +480,7 @@ func renderGitHubSummary(r *PreviewReport) string {
 	return b.String()
 }
 
-func inspectSigningReadiness(ctx context.Context, git *dag.GitRunner) *SigningReadiness {
+func inspectSigningReadiness(ctx context.Context, git *gitx.GitRunner) *SigningReadiness {
 	getCfg := func(key string) string {
 		val, err := git.Run(ctx, "config", "--get", key)
 		if err != nil {
@@ -452,17 +564,207 @@ func isGoodSignatureStatus(status string) bool {
 	}
 }
 
-func computeBlastRadiusBudget(files []ChangedFile) BlastRadiusBudget {
-	budget := BlastRadiusBudget{MaxScore: dag.MaxBlastRadiusScore}
-	for _, cf := range files {
-		if strings.HasPrefix(cf.Status, "A") {
-			budget.Added++
-			budget.Score += dag.BlastWeightAdd
-		} else {
-			budget.Other++
-			budget.Score += dag.BlastWeightModify
+func formatBoundsSummary(b guard.PRBoundsReport) string {
+	status := "PASS"
+	if !b.OK {
+		status = "OVERFLOW"
+	}
+	exc := "none"
+	if len(b.Exceptions) > 0 {
+		exc = strings.Join(b.Exceptions, ",")
+	}
+	return fmt.Sprintf("semantic_files=%d/%d semantic_loc=%d/%d mechanical=%d docs=%d proofs=%d tests=%d exceptions=%s [%s]",
+		b.SemanticCodeFiles, b.MaxSemanticFiles,
+		b.SemanticCodeLOC, b.MaxSemanticLOC,
+		b.MechanicalFiles, b.DocsFiles, b.FormalProofFiles, b.TestFiles, exc, status)
+}
+
+func populateIdentityCard(ctx context.Context, git *gitx.GitRunner, baseRef, headRef string, staged bool, r *PreviewReport) {
+	r.BaseRef, r.HeadRef = baseRef, headRef
+	if br, err := git.Run(ctx, "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
+		r.Branch = strings.TrimSpace(br)
+	}
+	shaTarget := headRef
+	if staged || shaTarget == "" || shaTarget == "INDEX" {
+		shaTarget = "HEAD"
+	}
+	if sha, err := git.Run(ctx, "rev-parse", shaTarget); err == nil {
+		r.HeadSHA = strings.TrimSpace(sha)
+	}
+	if meta, err := git.Run(ctx, "log", "-n", "1", "--format=%s%x1f%D", shaTarget); err == nil {
+		if p := strings.SplitN(strings.TrimSpace(meta), "\x1f", 2); len(p) >= 1 {
+			r.Title = strings.TrimSpace(p[0])
+			if len(p) == 2 {
+				r.Decorations = strings.TrimSpace(p[1])
+			}
 		}
 	}
-	budget.OK = budget.Score <= budget.MaxScore
-	return budget
+	if baseRef != "" && headRef != "" && !staged {
+		if mb, err := git.Run(ctx, "merge-base", baseRef, headRef); err == nil {
+			r.MergeBase = strings.TrimSpace(mb)
+		}
+		if lr, err := git.Run(ctx, "rev-list", "--left-right", "--count", baseRef+"..."+headRef); err == nil {
+			if f := strings.Fields(lr); len(f) == 2 {
+				r.Behind, _ = strconv.Atoi(f[0])
+				r.Ahead, _ = strconv.Atoi(f[1])
+			}
+		}
+	}
+	// Layer 2 (Contract-Derived): prefer highest numeric SemVer *-stg.md Objective from active diff.
+	var stgCandidates []string
+	for _, cf := range r.ChangedFiles {
+		if strings.HasPrefix(cf.Path, "stg-prx-graphs/") && strings.HasSuffix(cf.Path, "-stg.md") && cf.Status != "D" {
+			stgCandidates = append(stgCandidates, cf.Path)
+		}
+	}
+	sort.Slice(stgCandidates, func(i, j int) bool {
+		return compareStgPathDesc(stgCandidates[i], stgCandidates[j])
+	})
+	for _, p := range stgCandidates {
+		ref := shaTarget + ":" + p
+		if staged {
+			ref = ":" + p
+		}
+		if stgBody, err := git.Run(ctx, "show", ref); err == nil {
+			if obj := extractStgObjective(stgBody); obj != "" {
+				r.ContractRef, r.ProblemSource, r.ProblemSummary = p, "contract:"+p, obj
+				break
+			}
+		}
+	}
+	logArgs, dsArgs := []string{"log", "-n", "1", "--format=%B"}, []string{"diff", "--cached", "--dirstat=files,cumulative"}
+	if !staged {
+		logArgs, dsArgs = []string{"log", "--format=%B", baseRef + ".." + headRef}, []string{"diff", "--dirstat=files,cumulative", baseRef + "..." + headRef}
+	}
+	if bodies, err := git.Run(ctx, logArgs...); err == nil {
+		lines := splitNonEmptyLines(bodies)
+		for i, line := range lines {
+			low := strings.ToLower(line)
+			if r.ProblemSummary == "" && strings.HasPrefix(low, "problem:") {
+				v := strings.TrimSpace(line[len("problem:"):])
+				if v == "" && i+1 < len(lines) {
+					v = lines[i+1]
+				}
+				r.ProblemSummary, r.ProblemSource = v, "commit:"+shortSHA(r.HeadSHA)
+			} else if r.SolutionSummary == "" && strings.HasPrefix(low, "applied solution:") {
+				v := strings.TrimSpace(line[len("applied solution:"):])
+				if v == "" && i+1 < len(lines) {
+					v = lines[i+1]
+				}
+				r.SolutionSummary = v
+			}
+		}
+	}
+	if ds, err := git.Run(ctx, dsArgs...); err == nil {
+		r.DirStat = splitNonEmptyLines(ds)
+	}
+}
+
+func extractStgObjective(stgBody string) string {
+	inObj := false
+	for _, raw := range strings.Split(strings.ReplaceAll(stgBody, "\r\n", "\n"), "\n") {
+		t := strings.TrimSpace(raw)
+		if strings.HasPrefix(t, "## ") {
+			if inObj {
+				break
+			}
+			inObj = strings.Contains(strings.ToLower(t), "objective")
+			continue
+		}
+		if inObj && t != "" && !strings.HasPrefix(t, "#") && !strings.HasPrefix(t, ">") {
+			return t
+		}
+	}
+	return ""
+}
+
+func shortSHA(sha string) string {
+	if len(sha) > 12 {
+		return sha[:12]
+	}
+	return sha
+}
+
+func writeIdentityCard(b *strings.Builder, r *PreviewReport, md bool) {
+	// Layer 1: Verifiable Change Identity (Extracted strictly from Git)
+	if r.Branch != "" || r.HeadSHA != "" {
+		if md {
+			fmt.Fprintf(b, "#### Layer 1 — Change Identity (`[EXTRACTED]`)\n\n")
+			fmt.Fprintf(b, "- **Branch -> Base:** `%s` -> `%s` (three-dot merge-base `%s`, ahead %d / behind %d)\n", r.Branch, r.BaseRef, shortSHA(r.MergeBase), r.Ahead, r.Behind)
+			if r.HeadSHA != "" {
+				fmt.Fprintf(b, "- **Commit SHA:** `%s` (`%s`)\n", shortSHA(r.HeadSHA), r.HeadSHA)
+			}
+			if r.Title != "" {
+				fmt.Fprintf(b, "- **Title:** %s\n", r.Title)
+			}
+		} else {
+			fmt.Fprintf(b, "  [identity] branch=%s -> %s sha=%s merge-base=%s (+%d/-%d)\n", r.Branch, r.BaseRef, shortSHA(r.HeadSHA), shortSHA(r.MergeBase), r.Ahead, r.Behind)
+			if r.Title != "" {
+				fmt.Fprintf(b, "  [title] %s\n", r.Title)
+			}
+		}
+	}
+	// Layer 2: Problem Resolved (Contract-Derived, confronted against diff & tests)
+	if r.ProblemSummary != "" || r.SolutionSummary != "" {
+		if md {
+			fmt.Fprintf(b, "\n#### Layer 2 — Problem Resolved (`[CONTRACT-DERIVED]`)\n\n")
+			if r.ProblemSummary != "" {
+				fmt.Fprintf(b, "- **Resolves (%s):** %s\n", r.ProblemSource, r.ProblemSummary)
+			}
+			if r.SolutionSummary != "" {
+				fmt.Fprintf(b, "- **Applied Solution:** %s\n", r.SolutionSummary)
+			}
+			b.WriteString("\n#### Layer 3 — Validation Evidence & Scope (`[VERIFIED]`)\n\n")
+		} else {
+			if r.ProblemSummary != "" {
+				fmt.Fprintf(b, "  [resolves | %s] %s\n", r.ProblemSource, r.ProblemSummary)
+			}
+			if r.SolutionSummary != "" {
+				fmt.Fprintf(b, "  [solution] %s\n", r.SolutionSummary)
+			}
+		}
+	}
+	if len(r.DirStat) > 0 {
+		if md {
+			fmt.Fprintf(b, "- **DirStat:** %s\n", strings.Join(r.DirStat, "; "))
+		} else {
+			fmt.Fprintf(b, "  dirstat: %s\n", strings.Join(r.DirStat, "; "))
+		}
+	}
+}
+
+func parseStgCoord(p string) ([4]int, bool) {
+	var coord [4]int
+	base := p
+	if idx := strings.LastIndexByte(base, '/'); idx >= 0 {
+		base = base[idx+1:]
+	}
+	stem := strings.TrimSuffix(base, "-stg.md")
+	parts := strings.Split(stem, ".")
+	if len(parts) == 0 || len(parts) > 4 {
+		return coord, false
+	}
+	for i, part := range parts {
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 0 {
+			return [4]int{}, false
+		}
+		coord[i] = n
+	}
+	return coord, true
+}
+
+func compareStgPathDesc(a, b string) bool {
+	ca, oka := parseStgCoord(a)
+	cb, okb := parseStgCoord(b)
+	if oka && okb {
+		for i := 0; i < 4; i++ {
+			if ca[i] != cb[i] {
+				return ca[i] > cb[i]
+			}
+		}
+	} else if oka != okb {
+		return oka
+	}
+	return a > b
 }

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/brontesiastudio/galdra/internal/dag"
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/gitx"
 )
 
 const (
@@ -173,7 +173,7 @@ func Doctor(ctx context.Context, repoDir string, env []string) (*DoctorReport, e
 		})
 	}
 
-	git := dag.NewGitRunner(repoDir)
+	git := gitx.NewGitRunner(repoDir)
 	if len(env) > 0 {
 		git.Env = append([]string{}, env...)
 	}

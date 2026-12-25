@@ -1,3 +1,8 @@
+---
+name: infometry-spec
+description: "Governs authoring and auditing of orthogonal technical specifications (docs/spec-graph/<dimension>.md, Spatial Class B), enforcing concrete CLI/API contracts, wire schemas, deterministic error taxonomies, child-system output topologies, causal substrate flows, and executable conformance test vectors. Activate when authoring, revising, or auditing any orthogonal technical specification."
+---
+
 # Spec Protocol — Orthogonal Technical Specification & Interface Contract Standard
 
 > Upward: [[00 - HUB|Engagement Infometria Hub]] · Scope: canonical authoring and audit protocol (v1.0.0, alias: spec) for `spec/<dimension>.md` leaf artifacts (`layer: infometria`, `node_type: leaf`, `mutability: living`, Spatial Class: **Class B — Bounded Concrete Surface**), governing concrete CLI/API contracts, wire formats, deterministic error taxonomies, output directory topologies for child systems, causal substrate flows, and executable conformance test vectors—with inherited Agentic Execution & Context-Update Hard Gates and hard separation from `prd.md`, `srs.md`, `ARCHITECTURE.md`, and `adr/`.
@@ -8,7 +13,7 @@
 trigger: "Authoring, revising, or auditing any orthogonal technical specification (spec/<dimension>.md) covering CLI surfaces, error/exit contracts, wire schemas, CI/CD substrate contracts, or child-system output topologies"
 galdra_primitives:
   - "galdra audit <dir> --mode normative --json"
-  - "galdra ingest <path> --root <dir> --json"
+  - "galdra dag check --json"
 cognitive_scope: "Principal Interface & Specification Architect — enforce Parnas information hiding, NASA ICD boundary rigor, Palantir wire-conformance test vectors, Google AIP lifecycle clarity, MIT abstraction isolation, and inherited Agentic Execution Hard Gates (Warm-Start Empirical Source Approval vs. Cold-Start 1-by-1 Elicitation, 1-Question-Per-Turn Gate 0B + HUMAN GO, Anti-Drift Propagation, Context Budget, Spoken Verification Summary); 0 business-thesis prose and 0 source-code edits"
 exit_gate: "Downloadable, strict-English, Zero-Table spec/<dimension>.md passing Gates 0A–3 with complete gate_receipt, concrete interface/output contracts, executable conformance vectors, 0-token vs. Critic verification split, and explicit backward-compatibility rules"
 ```

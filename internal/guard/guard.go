@@ -1,4 +1,4 @@
-package dag
+package guard
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/gitx"
 )
 
 var (
@@ -18,18 +19,6 @@ var (
 	mdFourPartRe  = regexp.MustCompile(`(?i)(?:version\s*[:=]\s*["']?v?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+|^\s*#{1,6}\s+\[?v?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\]?|(?:^|[^a-zA-Z0-9._/` + "`" + `])v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?:$|[^0-9.]))`)
 	ipv4ContextRe = regexp.MustCompile(`(?:https?://|@|\b127\.0\.0\.1\b|\b0\.0\.0\.0\b)`)
 	inlineCodeRe  = regexp.MustCompile("`[^`]*`")
-)
-
-const (
-	// BlastWeightAdd is the epistemic weight of a newly added file ([A]),
-	// which introduces new surface, lifecycle, and maintenance TCO.
-	BlastWeightAdd = 2
-	// BlastWeightModify is the epistemic weight of a modified, deleted, or
-	// renamed existing file ([M], [D], [R], [C]).
-	BlastWeightModify = 1
-	// MaxBlastRadiusScore is the hard Strategic Refraction weighted ceiling
-	// W(Delta) = 2*|A| + 1*|M/D/R| <= 16 (max 8 all-new files or 16 pure edits).
-	MaxBlastRadiusScore = 16
 )
 
 // CheckOptions configures a Forest Ranger DAG check run.
@@ -126,28 +115,25 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 		Mode: mode,
 	}
 
-	git := NewGitRunner(repoDir)
+	git := gitx.NewGitRunner(repoDir)
 	_, headErr := git.Run(ctx, "rev-parse", "--verify", "HEAD")
-	if IsGitMissing(headErr) {
+	if gitx.IsGitMissing(headErr) {
 		return nil, diag.Runtime("dag check", diag.ReasonSubstrateMissing, "git executable not found in PATH")
 	}
 	hasHead := headErr == nil
 
 	checkScope := func(label, priorRef, newRef string, diffArgs ...string) error {
-		args := append([]string{"diff", "--name-status", "-z"}, diffArgs...)
+		args := append([]string{"diff", "-M", "--name-status", "-z"}, diffArgs...)
 		out, err := git.Run(ctx, args...)
 		if err != nil {
 			return diag.Runtime("dag check", diag.ReasonSubstrateFailed, fmt.Sprintf("git diff (%s): %v", label, err))
 		}
 		entries := parseNameStatusZ(out)
 		if label != "working-tree" {
-			score, added, other := blastRadiusScore(entries)
-			if score > MaxBlastRadiusScore {
-				report.Violations = append(report.Violations, Violation{
-					Rule:    "dag.blast_radius_exceeded",
-					Reason:  diag.ReasonBlastRadiusExceeded,
-					Message: fmt.Sprintf("%s: weighted blast-radius score %d (A=%d*%d + M/D/R=%d*%d) exceeds hard Strategic Refraction budget of %d", label, score, added, BlastWeightAdd, other, BlastWeightModify, MaxBlastRadiusScore),
-				})
+			report.Violations = append(report.Violations, evaluateBoundsViolations(ctx, git, label, priorRef, newRef, diffArgs)...)
+			report.Violations = append(report.Violations, checkAntiDilution(ctx, git, label, entries, diffArgs)...)
+			if curBr, brErr := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); brErr == nil {
+				report.Violations = append(report.Violations, checkSubbranchOperationPurity(ctx, git, strings.TrimSpace(curBr), label, newRef, entries)...)
 			}
 		}
 		for _, entry := range entries {
@@ -158,6 +144,14 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 					Path:    entry.NewPath,
 					Message: fmt.Sprintf("%s: private OPSEC file %q is forbidden in Git history", label, entry.NewPath),
 				})
+			}
+			if label != "working-tree" && !strings.HasPrefix(entry.Status, "D") && strings.HasSuffix(entry.NewPath, "-prx.md") {
+				if newBlob, readErr := readTargetContent(ctx, git, repoDir, newRef, entry.NewPath); readErr == nil {
+					report.Violations = append(report.Violations, checkStgPrxFSM(ctx, git, repoDir, newRef, label, entry.NewPath, newBlob)...)
+					if Mutability(newBlob) == "sealed" {
+						report.Violations = append(report.Violations, checkCriticSealIntegrity(label, entry.NewPath, newBlob)...)
+					}
+				}
 			}
 			if strings.HasPrefix(entry.Status, "A") {
 				continue
@@ -246,6 +240,7 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 		// 3. main hotfix ancestry check on release/* branches
 		if branchRaw, brErr := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); brErr == nil {
 			branch := strings.TrimSpace(branchRaw)
+			report.Violations = append(report.Violations, ValidateSubbranchTopology(ctx, git, branch)...)
 			if strings.HasPrefix(branch, "release/") {
 				if _, mainErr := git.Run(ctx, "rev-parse", "--verify", "main"); mainErr == nil {
 					if _, ancErr := git.Run(ctx, "merge-base", "--is-ancestor", "main", "HEAD"); ancErr != nil {
@@ -268,7 +263,7 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 	return report, nil
 }
 
-func readTargetContent(ctx context.Context, git *GitRunner, repoDir, targetRef, relPath string) (string, error) {
+func readTargetContent(ctx context.Context, git *gitx.GitRunner, repoDir, targetRef, relPath string) (string, error) {
 	if targetRef == "WORKTREE" {
 		raw, err := os.ReadFile(filepath.Join(repoDir, filepath.FromSlash(relPath)))
 		return string(raw), err
@@ -429,20 +424,11 @@ func scanFourPartSemVer(repoDir string, report *CheckReport) {
 	}
 }
 
-func blastRadiusScore(entries []diffEntry) (score, added, other int) {
-	for _, e := range entries {
-		if strings.HasPrefix(e.Status, "A") {
-			added++
-			score += BlastWeightAdd
-		} else {
-			other++
-			score += BlastWeightModify
-		}
-	}
-	return score, added, other
-}
-
 func isOPSECPrivatePath(relPath string) bool {
-	base := strings.ToLower(filepath.Base(relPath))
+	p := strings.ToLower(filepath.ToSlash(strings.TrimPrefix(relPath, "./")))
+	if p == "personal-features" || strings.HasPrefix(p, "personal-features/") || strings.Contains(p, "/personal-features/") {
+		return true
+	}
+	base := filepath.Base(p)
 	return base == "pendences.md" || strings.HasSuffix(base, ".local.md") || strings.HasSuffix(base, ".private.md")
 }

@@ -48,14 +48,23 @@ const (
 	ReasonSubstrateFailed  = "err_substrate_failed"
 
 	// DAG, Topology & Document Substrate (KindContract, exit 2)
-	ReasonDAGImmutability     = "err_dag_immutability_violation"
-	ReasonDAGAncestry         = "err_dag_ancestry_violation"
-	ReasonTopologyMismatch    = "err_topology_mismatch"
-	ReasonAirgapViolation     = "err_airgap_violation"
-	ReasonConstitutionDup     = "err_constitution_duplication"
-	ReasonBackmatterInvalid   = "err_backmatter_invalid"
-	ReasonBlastRadiusExceeded = "err_blast_radius_exceeded"
-	ReasonOPSECLeak           = "err_opsec_leak"
+	ReasonDAGImmutability      = "err_dag_immutability_violation"
+	ReasonDAGAncestry          = "err_dag_ancestry_violation"
+	ReasonTopologyMismatch     = "err_topology_mismatch"
+	ReasonAirgapViolation      = "err_airgap_violation"
+	ReasonConstitutionDup      = "err_constitution_duplication"
+	ReasonBackmatterInvalid    = "err_backmatter_invalid"
+	ReasonBlastRadiusExceeded  = "err_blast_radius_exceeded"
+	ReasonOPSECLeak            = "err_opsec_leak"
+	ReasonCriticSealInvalid    = "err_critic_seal_invalid"
+	ReasonArchCycle            = "err_arch_cycle"
+	ReasonAntiDilution         = "err_anti_dilution"
+	ReasonFSMTransitionInvalid = "err_fsm_transition_invalid"
+	ReasonPathEscape           = "err_path_escape"
+	ReasonPhaseAlreadyExists   = "err_phase_already_exists"
+	ReasonTreeAbbreviated      = "err_tree_abbreviated"
+	ReasonOperationPurity      = "err_operation_purity_violation"
+	ReasonZoneViolation        = "err_zone_violation"
 )
 
 var reasonPattern = regexp.MustCompile(`^err_[a-z][a-z0-9_]*$`)
@@ -67,6 +76,7 @@ type Error struct {
 	Command string `json:"command"`
 	Reason  string `json:"reason"`
 	Message string `json:"message"`
+	Hint    string `json:"hint,omitempty"`
 	File    string `json:"file,omitempty"`
 	Line    int    `json:"line,omitempty"`
 	Column  int    `json:"column,omitempty"`
@@ -113,6 +123,18 @@ func (e *Error) ExitCode() int {
 		return ExitOK
 	}
 	return normalizeKind(e.Kind).ExitCode()
+}
+
+// WithHint returns a copy of e annotated with an actionable remediation hint.
+func (e *Error) WithHint(hint string) *Error {
+	if e == nil {
+		return nil
+	}
+	cp := *e
+	cp.OK = false
+	cp.Kind = normalizeKind(cp.Kind)
+	cp.Hint = hint
+	return &cp
 }
 
 // Error implements the standard error interface.

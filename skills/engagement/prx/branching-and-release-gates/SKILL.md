@@ -1,3 +1,8 @@
+---
+name: engagement-prx-branching-and-release-gates
+description: "Governs protected main and release/* branch topology, the 3-generation grandchild subbranch DAG, Tier 1 to Tier 3 promotion gates, remote CI UNCERTIFIED blocking, surgical .c hotfix exemptions, and stage/<a.b.c.d> versus v<a.b.c> tag isolation. Activate when creating release or hotfix branches, tagging stage anchors, gating PR merges, or promoting sealed releases to main."
+---
+
 # Branching & Release Gates Skill
 
 > Scope: Praxiology release-engineering skill governing protected `main` and `release/*` branch topology, Tier 1 -> Tier 2 -> Tier 3 promotion gates, remote CI/CD `UNCERTIFIED` promotion blocking, surgical `.c` hotfix exemptions, and `stage/<a.b.c.d>` vs. `v<a.b.c>` tag isolation.
@@ -12,6 +17,10 @@ galdra_primitives:
 cognitive_scope: "Coordinator Release Gatekeeper — enforce branch protection, signed commits/tags, stage vs. public tag isolation, negative 4-part SemVer checks, remote CI/CD UNCERTIFIED honesty, and Tier 1 -> Tier 2 -> Tier 3 promotion prerequisites"
 exit_gate: "Signed public v<a.b.c> tag strictly on main (or stage/<a.b.c.d> on release/*), 0 4-part SemVer leaks in public manifests, 0 unverified UNCERTIFIED remote checks on public promotion, and terminal -prx.md sealed"
 ```
+
+## 0. Three-Generation Subbranch DAG (`main` -> PR Parent -> `.c`/`.d` Grandchild)
+
+- Every `.c` (modification) or `.d` (addition) commit develops on a grandchild subbranch `sub/<parent-slug>/<c|d>/<coord>-<slug>` descending from its PR parent branch (e.g., `release/1.2`), verified by `ValidateSubbranchTopology` and `ValidateCommitOperationPurity`, and merges back into its PR parent via `--no-ff` before the PR parent promotes to `main` (`docs/adr-graph/unabbreviated-trees-operation-purity-and-subbranch-dag.md`).
 
 ## 1. Protected Branch Topology & Tag Isolation
 
@@ -43,9 +52,9 @@ domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
 updated_at_utc: 2026-12-19T03:05:00Z
 governed_by:
-  - "constitution/engagement/prx/verification-tiers/SKILL.md"
-  - "constitution/axioms/separation-of-powers.md"
-  - "constitution/axioms/document-substrate.md"
+  - "skills/engagement/prx/verification-tiers/SKILL.md"
+  - "docs/axioms-graph/separation-of-powers.md"
+  - "docs/axioms-graph/document-substrate.md"
 status: active
 ```
 <!-- meta:end -->

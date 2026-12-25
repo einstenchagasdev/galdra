@@ -167,15 +167,17 @@ func TestValidateFormatRejectsUnknown(t *testing.T) {
 }
 
 func TestComputeBlastRadiusBudgetAndRender(t *testing.T) {
-	files := []ChangedFile{
-		{Status: "A", Path: "stg-prx-graphs/v1/1.2/1.2.0.4-stg.md"},
-		{Status: "A", Path: "stg-prx-graphs/v1/1.2/1.2.0.4-prx.md"},
-		{Status: "M", Path: "internal/pr/preview.go"},
-		{Status: "M", Path: "internal/pr/preview_test.go"},
-	}
-	b := computeBlastRadiusBudget(files)
-	if b.Score != 6 || b.MaxScore != 16 || b.Added != 2 || b.Other != 2 || !b.OK {
-		t.Fatalf("unexpected budget: %+v", b)
+	b := BlastRadiusBudget{
+		SemanticCodeFiles: 2,
+		MaxSemanticFiles:  10,
+		SemanticCodeLOC:   120,
+		MaxSemanticLOC:    400,
+		MechanicalFiles:   4,
+		DocsFiles:         2,
+		FormalProofFiles:  1,
+		TestFiles:         2,
+		Exceptions:        []string{"google_lsc_mechanical_refactor", "lean4_machine_checked_proof"},
+		OK:                true,
 	}
 
 	rep := &PreviewReport{
@@ -189,8 +191,9 @@ func TestComputeBlastRadiusBudgetAndRender(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Render failed: %v", err)
 	}
-	if !strings.Contains(term, "blast-radius budget: W(Delta)=6/16 (A=2*2 + M/D/R=2*1) [PASS]") {
-		t.Fatalf("missing weighted budget line in terminal render:\n%s", term)
+	want := "empirical pr bounds: semantic_files=2/10 semantic_loc=120/400 mechanical=4 docs=2 proofs=1 tests=2 exceptions=google_lsc_mechanical_refactor,lean4_machine_checked_proof [PASS]"
+	if !strings.Contains(term, want) {
+		t.Fatalf("missing empirical bounds line in terminal render:\n%s", term)
 	}
 
 	repGH := *rep
@@ -199,16 +202,88 @@ func TestComputeBlastRadiusBudgetAndRender(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Render(github-summary) failed: %v", err)
 	}
-	if !strings.Contains(ghOut, "- **Blast-Radius Budget:** `W(Delta)=6/16` (`A=2*2 + M/D/R=2*1`) — PASS") {
-		t.Fatalf("missing weighted budget line in github-summary render:\n%s", ghOut)
+	if !strings.Contains(ghOut, "- **Empirical PR Bounds:** `semantic_files=2/10 semantic_loc=120/400") {
+		t.Fatalf("missing empirical bounds line in github-summary render:\n%s", ghOut)
+	}
+}
+
+func TestPreviewReleaseBranchPerCommitBoundsParity(t *testing.T) {
+	t.Parallel()
+	repo := createFixtureRepo(t)
+	writeLarge := func(name string, n int) {
+		var b strings.Builder
+		b.WriteString("package p\nfunc F" + name + "() int {\n\tx := 0\n")
+		for i := 0; i < n; i++ {
+			b.WriteString("\tx++\n")
+		}
+		b.WriteString("\treturn x\n}\n")
+		writeFixtureFile(t, repo, "pkg/"+name+".go", b.String())
+	}
+	runFixtureGit(t, repo, "checkout", "-q", "-b", "feat/overflow")
+	writeLarge("a", 250)
+	runFixtureGit(t, repo, "add", "pkg/a.go")
+	runFixtureGit(t, repo, "commit", "-q", "-m", "feat: a\n\nSigned-off-by: T <t@example.invalid>")
+	writeLarge("b", 250)
+	runFixtureGit(t, repo, "add", "pkg/b.go")
+	runFixtureGit(t, repo, "commit", "-q", "-m", "feat: b\n\nSigned-off-by: T <t@example.invalid>")
+
+	repFeat, err := Preview(context.Background(), PreviewOptions{RepoDir: repo, Base: "main", Head: "HEAD", Format: "terminal"})
+	if err != nil {
+		t.Fatalf("Preview(feat) err: %v", err)
+	}
+	if repFeat.OK || repFeat.BlastRadius.OK {
+		t.Fatalf("expected feat/overflow 500 SLOC cumulative range to fail Preview, got OK=true")
 	}
 
-	overflow := make([]ChangedFile, 9)
-	for i := range overflow {
-		overflow[i] = ChangedFile{Status: "A", Path: "pkg/new.go"}
+	runFixtureGit(t, repo, "checkout", "-q", "-b", "release/1.2", "feat/overflow")
+	repRel, err := Preview(context.Background(), PreviewOptions{RepoDir: repo, Base: "main", Head: "HEAD", Format: "terminal"})
+	if err != nil {
+		t.Fatalf("Preview(release) err: %v", err)
 	}
-	ob := computeBlastRadiusBudget(overflow)
-	if ob.Score != 18 || ob.OK {
-		t.Fatalf("expected 9 [A] files to overflow (score 18, ok=false), got %+v", ob)
+	if !repRel.OK || !repRel.BlastRadius.OK {
+		t.Fatalf("expected release/1.2 with bounded 250-SLOC commits to pass Preview, got %+v", repRel.BlastRadius)
+	}
+}
+
+func TestPreviewSemVerContractOrderAndMergeDCO(t *testing.T) {
+	t.Parallel()
+	repo := createFixtureRepo(t)
+	runFixtureGit(t, repo, "checkout", "-q", "-b", "release/1.2")
+
+	stg9 := "# Step 1.2.0.9\n\n## 1. Objective\n\nOlder nine contract objective.\n"
+	stg14 := "# Step 1.2.0.14\n\n## 1. Objective\n\nNewer fourteen contract objective.\n"
+	writeFixtureFile(t, repo, "stg-prx-graphs/v1/1.2/1.2.0.9-stg.md", stg9)
+	runFixtureGit(t, repo, "add", "stg-prx-graphs/v1/1.2/1.2.0.9-stg.md")
+	runFixtureGit(t, repo, "commit", "-q", "-m", "feat: step 9\n\nSigned-off-by: T <t@example.invalid>")
+
+	runFixtureGit(t, repo, "checkout", "-q", "-b", "sub/release-1.2/c/1.2.0.14-fix")
+	writeFixtureFile(t, repo, "stg-prx-graphs/v1/1.2/1.2.0.14-stg.md", stg14)
+	runFixtureGit(t, repo, "add", "stg-prx-graphs/v1/1.2/1.2.0.14-stg.md")
+	runFixtureGit(t, repo, "commit", "-q", "-m", "fix: step 14\n\nSigned-off-by: T <t@example.invalid>")
+
+	runFixtureGit(t, repo, "checkout", "-q", "release/1.2")
+	runFixtureGit(t, repo, "merge", "-q", "--no-ff", "sub/release-1.2/c/1.2.0.14-fix", "-m", "Merge grandchild sub/release-1.2/c/1.2.0.14-fix into release/1.2")
+
+	rep, err := Preview(context.Background(), PreviewOptions{RepoDir: repo, Base: "main", Head: "HEAD", Format: "terminal"})
+	if err != nil {
+		t.Fatalf("Preview failed: %v", err)
+	}
+	if rep.ContractRef != "stg-prx-graphs/v1/1.2/1.2.0.14-stg.md" {
+		t.Fatalf("expected highest SemVer contract 1.2.0.14-stg.md over lexicographical 1.2.0.9-stg.md, got %q", rep.ContractRef)
+	}
+	if rep.ProblemSummary != "Newer fourteen contract objective." {
+		t.Fatalf("unexpected ProblemSummary: %q", rep.ProblemSummary)
+	}
+	if len(rep.MissingDCO) != 0 {
+		t.Fatalf("expected merge commit not to trigger false MissingDCO, got %v", rep.MissingDCO)
+	}
+	foundMerge := false
+	for _, c := range rep.Commits {
+		if c.IsMerge {
+			foundMerge = true
+		}
+	}
+	if !foundMerge {
+		t.Fatalf("expected CommitAudit.IsMerge=true for --no-ff merge commit")
 	}
 }

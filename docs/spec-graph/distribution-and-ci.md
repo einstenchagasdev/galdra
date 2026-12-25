@@ -62,6 +62,11 @@ Every commit and pull request passes deterministic zero-token checks enforcing s
 - **Backmatter Validity:** Every `.md` file under `constitution/`, `spec/`, and `docs/` (and `ARCHITECTURE.md` / `AGENTS.md`) closes with a valid flat-YAML Backmatter block delimited by `meta:start` and `meta:end` HTML comment sentinels containing required core keys, closed enum values, strict UTC timestamps, zero inline `#` comments, unique `id:`, and exact `title:` parity with Line-1 `# H1`.
 - **Immutability Guard:** Files declaring `mutability: frozen` or `mutability: sealed` MUST NOT be silently modified in place after commitment; changes require a superseding record (`supersedes:` / `superseded_by:`).
 
+## Intermediate-Branch Continuous CI & Causal Commit Gate (`Q0..Q7`)
+
+- `.github/workflows/ci.yml` executes `Verify` and `Security Gate` continuously on `push` to intermediate branches (`release/**`, `pr/**`), `pull_request` to `main`, and `merge_group` to `main`, ensuring `sha_ci == sha_head` prior to sovereign `alakazam` promotion (`Q6 -> Q7`).
+- Local `galdra ci` mirrors GitHub Actions runner variables (`GITHUB_HEAD_REF`, `GITHUB_BASE_REF`) inside `make test` (`ciParityEnv`), and `.githooks/commit-msg` fails closed (`exit 2`) on decorative methodologies, missing empirical proof tokens, or violated `Causal Order: stg -> dev -> critic -> sec`.
+
 <!-- meta:start -->
 ```yaml
 id: GALDRA-SPEC-DISTRIBUTION-CI
@@ -73,9 +78,9 @@ domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
 updated_at_utc: 2026-12-21T21:33:00Z
 governed_by:
-  - "constitution/engagement/sec/supply-chain-and-ci/SKILL.md"
-  - "constitution/engagement/prx/verification-tiers/SKILL.md"
-  - "constitution/axioms/document-substrate.md"
+  - "skills/engagement/sec/supply-chain-and-ci/SKILL.md"
+  - "skills/engagement/prx/verification-tiers/SKILL.md"
+  - "docs/axioms-graph/document-substrate.md"
 depends_on:
   - "ARCHITECTURE.md"
 status: active

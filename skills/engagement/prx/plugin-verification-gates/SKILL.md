@@ -1,3 +1,8 @@
+---
+name: engagement-prx-plugin-verification-gates
+description: "Governs verification of opt-in five-surface Harness Plugin adapters (rules, skills, agents, <5 ms fail-closed hooks, MCP), enforcing Zero Dead Surface pruning, clean-room zero-residue uninstall, and zero out-of-distribution false positives. Activate when verifying, auditing, or releasing a five-surface Harness Plugin adapter across Tier 1, Tier 2, and Tier 3 gates."
+---
+
 # Plugin Verification & Five-Surface Gates Skill
 
 > Scope: Verification skill for opt-in five-surface Harness Plugin adapters (`rules`, `skills`, `agents`, `< 5 ms` fail-closed `hooks`, `MCP`) used under Galdra's fallback contingency (`ARCHITECTURE.md` Section 6), enforcing mechanical parity, zero-residue clean-room lifecycle, and zero OOD false positives.
@@ -50,9 +55,9 @@ domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
 updated_at_utc: 2026-12-19T03:05:00Z
 governed_by:
-  - "constitution/engagement/prx/verification-tiers/SKILL.md"
-  - "constitution/engagement/critic/normative-gates/SKILL.md"
-  - "constitution/axioms/document-substrate.md"
+  - "skills/engagement/prx/verification-tiers/SKILL.md"
+  - "skills/engagement/critic/normative-gates/SKILL.md"
+  - "docs/axioms-graph/document-substrate.md"
 status: active
 ```
 <!-- meta:end -->

@@ -1,3 +1,8 @@
+---
+name: infometry-error-protocol
+description: "Establishes the institutional error-signaling protocol governing the deterministic 0/1/2 POSIX exit-code triad, dual-channel stdout/stderr JSON purity, frozen snake_case reason identifiers, and zero os.Exit outside cmd/. Activate when designing, implementing, or auditing CLI/DSL exit codes, structured error payloads, fail-closed hook denials, or cross-package diagnostic boundaries."
+---
+
 # Error Protocol Skill — Tri-State Exit Codes & Stream Purity
 
 > Scope: Timeless institutional error-signaling protocol (`layer: infometria`, `mutability: living`) establishing POSIX/harness lineage, the deterministic `0 / 1 / 2` exit-code triad, dual-channel `stdout`/`stderr` JSON purity, frozen `snake_case` semantic identifiers, and runtime boundary laws shared across CLIs, DSLs, sidecars, and hooks.
@@ -77,8 +82,8 @@ domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
 updated_at_utc: 2026-12-19T03:05:00Z
 governed_by:
-  - "constitution/axioms/document-substrate.md"
-  - "constitution/axioms/meta-engineering.md"
+  - "docs/axioms-graph/document-substrate.md"
+  - "docs/axioms-graph/meta-engineering.md"
 status: active
 ```
 <!-- meta:end -->

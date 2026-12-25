@@ -15,7 +15,7 @@ In the context of the agentic software era where low-cost code generation encour
 
 - `[OBSERVED]` Agentic workflows make generating code cheap, creating **code vulgarization**: duplicated logic across commands, flat directories with dozens of unrelated packages, and hidden state-transition bugs.
 - `[OBSERVED]` Galdra's Markdown substrate (`internal/md/`) proves that isolating a single reusable invariant (deterministic project resolution and phase checks) serves `rec`, `hrc`, and `eng` without duplication.
-- `[OBSERVED]` Computing descends directly from George Boole's algebra of distinction (1854), Shannon information theory (1948), and finite state machines ($M = (Q, \Sigma, \delta, q_0)$).
+- `[OBSERVED]` Computing descends directly from George Boole's algebra of distinction (1854), Tarski's Object-Language vs. Metalanguage hierarchy (1933), Shannon information theory (1948), finite state machines ($M = (Q, \Sigma, \delta, q_0)$), and established architectural modularity theory: Parnas (1972) *Information Hiding*, Steward (1981) & Baldwin–Clark (2000) *Design Structure Matrices (DSM)*, MacCormack, Rusnak & Baldwin (2006) *Propagation Cost*, and Robert C. Martin package Instability ($I = C_e / (C_a + C_e)$).
 - `[AUTHORIAL]` Code shapes technological reality and deserves craft; mathematics must serve pragmatically to validate, falsify, or diagnose system logic without speculative fantasy, while clearly separating `[EMPIRICAL]` facts from `[AUTHORIAL HYPOTHESIS]`.
 - **Ranked Drivers:** (1) Invariant reuse over copy-paste; (2) Navigational clarity in `internal/`; (3) Falsifiable mathematical rigor without delivery paralysis.
 
@@ -27,7 +27,7 @@ In the context of the agentic software era where low-cost code generation encour
 
 ## Decision Outcome & Optional Topological Delta
 
-We will adopt four anti-vulgarization rules across Galdra: (1) isolate shared invariants (such as `internal/md/` and `internal/dag/`) as reusable zero-dependency cores before writing new commands; (2) group `internal/` into explicit domain categories (`control/`, `pipeline/`, `substrate/`) whenever flat packages exceed 12; (3) declare explicit finite state machines, order relations, and invariants for every stateful mechanism, keeping Lean 4 (`v4.37.1` on the Linux VPS compute host) available for high-stakes formal proofs; and (4) tag every foundational axiom or paper in `docs/axioms-graph/` with explicit `[EMPIRICAL]` versus `[AUTHORIAL HYPOTHESIS]` boundaries.
+We will adopt four anti-vulgarization rules across Galdra: (1) isolate shared invariants by Parnas *Information Hiding* (splitting ambiguous bags like `internal/dag/` into single-secret packages `internal/gitx/` and `internal/guard/`, plus `internal/md/`) and verify acyclicity and DSM Propagation Cost mechanically via `internal/guard/archmath.go` inside `galdra audit`; (2) group `internal/` into explicit domain categories (`control/`, `pipeline/`, `substrate/`) whenever flat packages exceed 12; (3) declare explicit finite state machines, order relations, and invariants for every stateful mechanism, keeping Lean 4 (`v4.37.1` on the Linux VPS compute host) available for high-stakes formal proofs; and (4) tag every foundational axiom or paper with explicit `[EMPIRICAL]` versus `[AUTHORIAL HYPOTHESIS]` boundaries and enforce an **Epistemic Capture Trigger** (immediately persisting verified primary-source foundations discovered during engineering debates into `docs/adr-graph/` or private backlog instead of leaving them solely in ephemeral chat context).
 
 ## Consequences, Negative Limits & Security Surface Delta
 
@@ -55,7 +55,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-22T00:40:00Z
-updated_at_utc: 2026-12-22T00:40:00Z
+updated_at_utc: 2026-12-23T19:40:00Z
 governed_by:
   - "docs/axioms-graph/meta-engineering-manifesto.md"
   - "docs/axioms-graph/informational-metalanguage-boole-to-fsm.md"

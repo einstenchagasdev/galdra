@@ -1,3 +1,8 @@
+---
+name: engagement-prx-verification-tiers
+description: "Defines Universal 3-Tier Verification Semantics (Tier 1 mechanical, Tier 2 clean-room, Tier 3 field fire-tests), post-closure case-studies forensic persistence, and mandatory UNCERTIFIED honesty for unexecuted checks. Activate when executing out-of-band mechanical, clean-room, or field verification oracles prior to Read-Only Critic evaluation."
+---
+
 # Verification Tiers Skill — Universal 3-Tier Semantics
 
 > Scope: Universal 3-Tier Verification Semantics (`Tier 1`, `Tier 2`, `Tier 3`) across software, plugins, intelligence, and external engagement, post-closure `case-studies/` forensic persistence, and mandatory `UNCERTIFIED` state honesty for unexecuted checks.
@@ -50,9 +55,9 @@ domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
 updated_at_utc: 2026-12-19T03:05:00Z
 governed_by:
-  - "constitution/axioms/epistemic-layers.md"
-  - "constitution/axioms/separation-of-powers.md"
-  - "constitution/axioms/document-substrate.md"
+  - "docs/axioms-graph/epistemic-layers.md"
+  - "docs/axioms-graph/separation-of-powers.md"
+  - "docs/axioms-graph/document-substrate.md"
 status: active
 ```
 <!-- meta:end -->

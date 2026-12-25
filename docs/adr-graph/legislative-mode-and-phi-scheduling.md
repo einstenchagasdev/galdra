@@ -38,14 +38,14 @@ We will adopt **Legislative Mode** (`skills/engagement/stg/legislative/SKILL.md`
 
 ## Confirmation, Reversal Path & Review Trigger
 
-- **Confirmation:** Mechanically enforced by `TestLegislativeModeSkillAndADRContracts` in `internal/dag/zones_test.go` and `galdra ci` (`ValidateMarkdownTree` verifying skill frontmatter, Backmatter, ADR anchors, and wiring in `AGENTS.md` + `skills/engagement/stg/goals/SKILL.md`).
+- **Confirmation:** Mechanically enforced by `TestLegislativeModeSkillAndADRContracts` in `internal/guard/zones_test.go` and `galdra ci` (`ValidateMarkdownTree` verifying skill frontmatter, Backmatter, ADR anchors, and wiring in `AGENTS.md` + `skills/engagement/stg/goals/SKILL.md`).
 - **Reversal Path:** Supersede this ADR (`status: superseded`), retire `skills/engagement/stg/legislative/SKILL.md`, and revert `skills/engagement/stg/goals/SKILL.md` to strict chronological sequencing.
 - **Review Trigger:** Re-evaluate if two consecutive legislative cycles trigger mid-Minor preemption churn without measurable reduction in review latency or rework across sealed `-prx.md` receipts.
 
 ## Causal Graph Links
 
 - **Upward Architecture:** `ARCHITECTURE.md`
-- **Governed Skills & Sensors:** `skills/engagement/stg/legislative/SKILL.md`, `skills/engagement/stg/goals/SKILL.md`, `skills/delivery/pr-and-dag/SKILL.md`, `AGENTS.md`, `internal/dag/zones_test.go`
+- **Governed Skills & Sensors:** `skills/engagement/stg/legislative/SKILL.md`, `skills/engagement/stg/goals/SKILL.md`, `skills/delivery/pr-and-dag/SKILL.md`, `AGENTS.md`, `internal/guard/zones_test.go`
 - **Sibling ADRs (zero silent contradiction verified):** `docs/adr-graph/0002-pr-minimal-dependency-closure-and-blast-radius.md`, `docs/adr-graph/0003-anti-code-vulgarization-and-pragmatic-math.md`, `docs/adr-graph/strategic-refraction-over-minor-atomization.md`
 
 <!-- meta:start -->
@@ -57,7 +57,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-23T15:40:00Z
-updated_at_utc: 2026-12-23T15:40:00Z
+updated_at_utc: 2026-12-23T19:40:00Z
 governed_by:
   - "ARCHITECTURE.md"
   - "docs/axioms-graph/separation-of-powers.md"

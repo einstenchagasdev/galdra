@@ -10,8 +10,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/brontesiastudio/galdra/internal/dag"
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/guard"
 )
 
 const reasonPathEscape = "err_path_escape"
@@ -293,6 +293,26 @@ func auditGoCore(absDir string, report *AuditReport) {
 		}
 	}
 
+	// DSM architectural modularity check (Parnas / Steward / MacCormack Propagation Cost)
+	if modRep, mErr := guard.AnalyzeGoModularity(absDir); mErr == nil && modRep.PackageCount > 0 {
+		if modRep.HasCycle {
+			report.Violations = append(report.Violations, AuditViolation{
+				Rule:    "arch.package_cycle",
+				Reason:  diag.ReasonArchCycle,
+				Path:    "internal/",
+				Message: fmt.Sprintf("circular internal/ package dependency detected: %s", strings.Join(modRep.CyclePackages, ", ")),
+			})
+		}
+		if modRep.PackageCount >= 4 && modRep.PropagationCost > guard.MaxPropagationCost {
+			report.Violations = append(report.Violations, AuditViolation{
+				Rule:    "arch.high_propagation_cost",
+				Reason:  diag.ReasonTopologyMismatch,
+				Path:    "internal/",
+				Message: fmt.Sprintf("DSM propagation cost %.2f exceeds %.2f across %d internal/ packages", modRep.PropagationCost, guard.MaxPropagationCost, modRep.PackageCount),
+			})
+		}
+	}
+
 	// Zero //go:embed referencing constitution or skills under cmd/ and internal/
 	for _, rootName := range []string{"cmd", "internal"} {
 		dir := filepath.Join(absDir, rootName)
@@ -325,7 +345,7 @@ func auditGoCore(absDir string, report *AuditReport) {
 }
 
 func auditMarkdown(absDir string, report *AuditReport) {
-	subRep, err := dag.ValidateMarkdownTree(absDir)
+	subRep, err := guard.ValidateMarkdownTree(absDir)
 	if err != nil {
 		report.Violations = append(report.Violations, AuditViolation{
 			Rule:    "backmatter.scan_error",
@@ -336,9 +356,13 @@ func auditMarkdown(absDir string, report *AuditReport) {
 	}
 	report.FilesChecked += subRep.CheckedFiles
 	for _, v := range subRep.Violations {
+		reason := v.Reason
+		if reason == "" {
+			reason = diag.ReasonBackmatterInvalid
+		}
 		report.Violations = append(report.Violations, AuditViolation{
 			Rule:    v.Rule,
-			Reason:  diag.ReasonBackmatterInvalid,
+			Reason:  reason,
 			Path:    v.Path,
 			Message: v.Message,
 		})

@@ -150,7 +150,7 @@ galdra audit <dir> --mode normative --json
 
 * **Governing Axiom & Architecture:** [[constitution/axioms/system-topologies]] · [[ARCHITECTURE]] · [[constitution/axioms/document-substrate]]
 * **Sibling Specifications:** [[spec/control-plane-and-substrates]] · [[spec/cli-and-errors]] · [[spec/distribution-and-ci]]
-* **Automated Enforcement Targets:** `internal/cli/*_test.go`, `internal/dag/guard_test.go`, `scripts/install.sh`, and `.github/workflows/cleanroom.yml`.
+* **Automated Enforcement Targets:** `internal/cli/*_test.go`, `internal/guard/guard_test.go`, `scripts/install.sh`, and `.github/workflows/cleanroom.yml`.
 
 <!-- meta:start -->
 ```yaml
@@ -163,14 +163,14 @@ domain: galdra
 created_at_utc: 2026-12-19T13:18:00Z
 updated_at_utc: 2026-12-19T13:18:00Z
 governed_by:
-  - "constitution/infometria/spec/SKILL.md"
-  - "constitution/axioms/system-topologies.md"
-  - "constitution/axioms/document-substrate.md"
+  - "skills/infometry/spec/SKILL.md"
+  - "docs/axioms-graph/system-topologies.md"
+  - "docs/axioms-graph/document-substrate.md"
 depends_on:
   - "ARCHITECTURE.md"
-  - "spec/control-plane-and-substrates.md"
-  - "spec/cli-and-errors.md"
-  - "spec/distribution-and-ci.md"
+  - "docs/spec-graph/control-plane-and-substrates.md"
+  - "docs/spec-graph/cli-and-errors.md"
+  - "docs/spec-graph/distribution-and-ci.md"
 status: active
 gate_receipt:
   source_approval: "approved (2026-12-19: GALDRA-SPEC-CLI-ERRORS, GALDRA-SPEC-DISTRIBUTION-CI, GALDRA-AXIOM-SYSTEM-TOPOLOGIES, GALDRA-ARCHITECTURE)"

@@ -38,7 +38,7 @@ $$\Phi(x) = \frac{V_{\text{direct}}(x) + N_{\text{rem}}(x)\cdot\left(\Delta C_{\
 - **$V_{\text{direct}}(x)$:** Direct problem value resolved by $x$.
 - **$N_{\text{rem}}(x)$:** Count of downstream PRs, slices, or child-system waves that inherit $x$'s efficiency gain or risk reduction (Prismatic Multiplicity).
 - **$\Delta C_{\text{saved}}(x) + \Delta R_{\text{cut}}(x)$:** Expected marginal reduction in unit cost ($C_{\text{unit}}$) and defect-escape/rework risk per downstream PR.
-- **$W(x)$:** Weighted blast-radius cost ($W(\Delta) = 2|A| + 1|M \cup D \cup R|$, refracted into orthogonal slices $\le 16$).
+- **$W(x)$:** Empirical PR blast-radius cost bounded by `<= 10` semantic production code files and `<= 400` executable production SLOC (SmartBear/Cisco 2006; Google Sadowski et al. 2018), with typed exemptions for verified mechanical refactors (`google_lsc_mechanical_refactor`) and machine-checked proofs (`lean4_machine_checked_proof`).
 - **Anti-Thrashing Hysteresis Gate:** Preempt the currently scheduled front item $y$ if and only if all DAG prerequisites of $x$ are satisfied AND $\Phi(x) > \Phi(y) + H_{\text{switch}}$ (strictly exceeding context-switching cost).
 - **First-Principles Rule Governance:** Static rules are compiled heuristics; verifiable $\Phi(x)$ logic governs above chronological arrival time and legitimately triggers rule updates through explicit ADRs.
 
@@ -54,7 +54,7 @@ Every Legislative Mode response MUST deliver four concrete artifacts while keepi
 ## 4. Handoff Gate (`HUMAN GO`) & Operational Coupling
 
 - **Hard Deliberation Boundary:** End every Legislative Mode output at an explicit **`HUMAN GO`** decision gate asking the human signatory to ratify, reorder, or prune the projected waves. Never silently start writing production code in the same turn without authorization.
-- **Downstream Handoff:** Once ratified, update `stg-prx-graphs/goals.md` via `skills/engagement/stg/goals/SKILL.md` and refract the winning top-$\Phi(x)$ wave into write-disjoint `.d` PR slices (`W(Delta) <= 16`, 1 `.d` = 1 branch = 1 PR) via `skills/engagement/prx/development/SKILL.md`.
+- **Downstream Handoff:** Once ratified, update `stg-prx-graphs/goals.md` via `skills/engagement/stg/goals/SKILL.md` and refract the winning top-$\Phi(x)$ wave into write-disjoint `.d` PR slices (`<= 10` semantic files, `<= 400` executable SLOC, 1 `.d` = 1 branch = 1 PR) via `skills/engagement/prx/development/SKILL.md`.
 - **Dual-Track Continuity:** Outside active Legislative deliberation, every operational turn closes with explicit **`.d` Track (Scheduled / Deterministic)** vs. **`.c` Track (Proactive / Silicon Awareness)** guidance grounded in $\Phi(x)$.
 
 ## 5. Negative Operational Limits (Anti-Analysis-Paralysis Law)

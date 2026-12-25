@@ -12,8 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/brontesiastudio/galdra/internal/dag"
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/gitx"
+	"github.com/brontesiastudio/galdra/internal/guard"
 )
 
 // StageResult records the outcome of a single orchestrated pipeline stage.
@@ -76,6 +77,55 @@ func isCIEnv(env []string) bool {
 	}
 	val := strings.TrimSpace(os.Getenv("CI"))
 	return strings.EqualFold(val, "true") || val == "1"
+}
+
+func normalizeBaseBranchRef(baseRef string) string {
+	ref := strings.TrimSpace(baseRef)
+	ref = strings.TrimPrefix(ref, "refs/remotes/origin/")
+	ref = strings.TrimPrefix(ref, "refs/heads/")
+	ref = strings.TrimPrefix(ref, "origin/")
+	if ref == "" || ref == "HEAD" {
+		return "main"
+	}
+	return ref
+}
+
+func resolveHeadBranchRef(ctx context.Context, repoDir, headRef string) string {
+	ref := strings.TrimSpace(headRef)
+	ref = strings.TrimPrefix(ref, "refs/heads/")
+	if ref != "" && ref != "HEAD" && !strings.HasPrefix(ref, "origin/") {
+		return ref
+	}
+	git := gitx.NewGitRunner(repoDir)
+	out, err := git.Run(ctx, "symbolic-ref", "--short", "HEAD")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
+}
+
+// ciParityEnv constructs the environment for `make test` so local `galdra ci`
+// runs simulate GitHub Actions pull_request variables (GITHUB_HEAD_REF and
+// GITHUB_BASE_REF) whenever they are not already set.
+func ciParityEnv(ctx context.Context, repoDir string, baseEnv []string, baseRef, headRef string) []string {
+	var env []string
+	if len(baseEnv) > 0 {
+		env = append([]string{}, baseEnv...)
+	} else {
+		env = os.Environ()
+	}
+
+	if _, hasHead := envLookup(env, "GITHUB_HEAD_REF"); !hasHead {
+		if resolvedHead := resolveHeadBranchRef(ctx, repoDir, headRef); resolvedHead != "" {
+			env = append(env, "GITHUB_HEAD_REF="+resolvedHead)
+		}
+	}
+
+	if _, hasBase := envLookup(env, "GITHUB_BASE_REF"); !hasBase {
+		env = append(env, "GITHUB_BASE_REF="+normalizeBaseBranchRef(baseRef))
+	}
+
+	return env
 }
 
 // RunCI executes the deterministic CI orchestration pipeline.
@@ -155,12 +205,12 @@ func RunCI(ctx context.Context, opts CIOptions) (*CIReport, error) {
 		return false, diag.Runtime("ci", diag.ReasonSubstrateMissing, fmt.Sprintf("required substrate %q not found in PATH", toolName))
 	}
 
-	runExecStage := func(stageName, bin string, args ...string) error {
+	runExecStageWithRunner := func(stageRunner *Runner, stageName, bin string, args ...string) error {
 		if skipSet[stageName] || skipSet[bin] {
 			markSkipped(stageName, "skipped via --skip")
 			return nil
 		}
-		if _, err := runner.LookPath(bin); err != nil {
+		if _, err := stageRunner.LookPath(bin); err != nil {
 			skipped, hErr := handleMissing(stageName, bin)
 			if hErr != nil {
 				return hErr
@@ -170,7 +220,7 @@ func RunCI(ctx context.Context, opts CIOptions) (*CIReport, error) {
 			}
 		}
 		start := time.Now()
-		_, err := runner.Run(ctx, "ci", bin, args...)
+		_, err := stageRunner.Run(ctx, "ci", bin, args...)
 		dur := time.Since(start).Milliseconds()
 		if err != nil {
 			return err
@@ -181,6 +231,10 @@ func RunCI(ctx context.Context, opts CIOptions) (*CIReport, error) {
 			DurationMs: dur,
 		})
 		return nil
+	}
+
+	runExecStage := func(stageName, bin string, args ...string) error {
+		return runExecStageWithRunner(runner, stageName, bin, args...)
 	}
 
 	// Stage 1: leaf make targets (test, build; plus fmt/vet if present in Makefile).
@@ -195,7 +249,8 @@ func RunCI(ctx context.Context, opts CIOptions) (*CIReport, error) {
 			return nil, err
 		}
 	}
-	if err := runExecStage("make-test", "make", "test"); err != nil {
+	testRunner := NewRunner(repoDir, ciParityEnv(ctx, repoDir, opts.Env, opts.Base, opts.Head))
+	if err := runExecStageWithRunner(testRunner, "make-test", "make", "test"); err != nil {
 		return nil, err
 	}
 	if err := runExecStage("make-build", "make", "build"); err != nil {
@@ -231,7 +286,7 @@ func RunCI(ctx context.Context, opts CIOptions) (*CIReport, error) {
 		markSkipped("dag-check", "skipped via --skip")
 	} else {
 		start := time.Now()
-		dagRep, err := dag.Check(ctx, dag.CheckOptions{
+		dagRep, err := guard.Check(ctx, guard.CheckOptions{
 			RepoDir: repoDir,
 			Base:    opts.Base,
 			Head:    opts.Head,

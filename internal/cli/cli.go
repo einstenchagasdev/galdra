@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
-	"github.com/brontesiastudio/galdra/internal/dag"
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/guard"
 	"github.com/brontesiastudio/galdra/internal/pr"
 	"github.com/brontesiastudio/galdra/internal/substrate"
 	"github.com/brontesiastudio/galdra/internal/updater"
@@ -68,11 +69,11 @@ type helpTopicPayload struct {
 }
 
 type dagGraphPayload struct {
-	OK     bool           `json:"ok"`
-	Format string         `json:"format"`
-	Output string         `json:"output,omitempty"`
-	Graph  string         `json:"graph,omitempty"`
-	Data   *dag.GraphData `json:"data"`
+	OK     bool             `json:"ok"`
+	Format string           `json:"format"`
+	Output string           `json:"output,omitempty"`
+	Graph  string           `json:"graph,omitempty"`
+	Data   *guard.GraphData `json:"data"`
 }
 
 // Commands returns the single declarative command registry driving both help and dispatch.
@@ -190,22 +191,45 @@ func Commands() []Command {
 		},
 		{
 			Name:         "pr",
-			Summary:      "Run pre-commit and pull-request preview audits.",
-			Usage:        "galdra pr <preview> [flags]",
+			Summary:      "Run pre-commit, pull-request preview, and PR review dossier audits.",
+			Usage:        "galdra pr <preview|review> [flags]",
 			RequiresArgs: true,
 			Subcommands: []Command{
 				{
 					Name:    "preview",
-					Summary: "Audit staged changes or a commit range for diff hygiene, DCO/signing, sensitive surfaces, and Mermaid DAG slice.",
-					Usage:   "galdra pr preview [--staged | --base <ref> --head <ref>] [--format terminal|github-summary] [--json]",
+					Summary: "Audit staged changes or a commit range with PR Identity Card, Semantic Leaf Diff, DCO/signing, and Mermaid DAG slice.",
+					Usage:   "galdra pr preview [--staged | --base <ref> --head <ref>] [--format terminal|github-summary] [--layout inline|cards] [--color auto|always|never] [--leaf-mode all|code-and-modified] [--leaf-literal-max <n>] [--json]",
 					Flags: []FlagSpec{
 						{Name: "--staged", Description: "Inspect staged index changes and local signing readiness."},
 						{Name: "--base", Description: "Base Git revision for range preview."},
 						{Name: "--head", Description: "Head Git revision for range preview."},
 						{Name: "--format", Description: "Output format: terminal (default) or github-summary."},
+						{Name: "--layout", Description: "Tree layout: inline (default) or cards."},
+						{Name: "--color", Description: "ANSI color mode: auto (default), always, or never."},
+						{Name: "--leaf-mode", Description: "Leaf extraction scope: all (default) or code-and-modified."},
+						{Name: "--leaf-literal-max", Description: "Max changed lines rendered literally before synthesis (default 5)."},
 						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
 					},
 					run: runPRPreview,
+				},
+				{
+					Name:    "review",
+					Summary: "Generate a unified PR review dossier combining PR Identity Card, Semantic Leaf Diff, git range-diff, and offline-safe gh metadata.",
+					Usage:   "galdra pr review [--base <ref>] [--head <ref>] [--pr <num>] [--range-diff <ref>] [--layout cards|inline] [--color auto|always|never] [--leaf-mode all|code-and-modified] [--leaf-literal-max <n>] [--offline] [--out <path>] [--json]",
+					Flags: []FlagSpec{
+						{Name: "--base", Description: "Base Git revision for review diff."},
+						{Name: "--head", Description: "Head Git revision for review diff."},
+						{Name: "--pr", Description: "Pull request number to query via gh pr view."},
+						{Name: "--range-diff", Description: "Prior revision or range for git range-diff comparison."},
+						{Name: "--layout", Description: "Tree layout: cards (default) or inline."},
+						{Name: "--color", Description: "ANSI color mode: auto (default), always, or never."},
+						{Name: "--leaf-mode", Description: "Leaf extraction scope: all (default) or code-and-modified."},
+						{Name: "--leaf-literal-max", Description: "Max changed lines rendered literally before synthesis (default 5)."},
+						{Name: "--offline", Description: "Skip remote gh pr view lookup cleanly."},
+						{Name: "--out", Description: "Write rendered Markdown review report to path."},
+						{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
+					},
+					run: runPRReview,
 				},
 			},
 			run: runPR,
@@ -248,29 +272,84 @@ func findSubcommand(cmd Command, name string) (Command, bool) {
 
 // Run dispatches args against the single declarative command registry and writes output to stdout.
 // On any contract error (exit 2), zero bytes are written to stdout.
+func scanHelpFlag(args []string, initialJSON bool) (help, jsonOut bool) {
+	jsonOut = initialJSON
+	for _, a := range args {
+		if a == "-h" || a == "--help" {
+			help = true
+		} else if a == "--json" {
+			jsonOut = true
+		}
+	}
+	return help, jsonOut
+}
+
+func emitAllHelp(jsonOutput bool, stdout io.Writer) error {
+	cmds := Commands()
+	if jsonOutput {
+		return writeJSONLine("help", stdout, helpListPayload{OK: true, Name: AppName, Version: Version, Commands: cmds})
+	}
+	return writeBytes("help", stdout, []byte(renderAllHelp(cmds)))
+}
+
+func emitCommandHelp(cmd Command, jsonOutput bool, stdout io.Writer) error {
+	if jsonOutput {
+		return writeJSONLine("help", stdout, helpTopicPayload{OK: true, Name: AppName, Version: Version, Command: cmd})
+	}
+	return writeBytes("help", stdout, []byte(renderCommandHelp(cmd)))
+}
+
 func Run(args []string, stdout io.Writer) error {
-	jsonOutput := false
+	jsonOutput, wantHelp := false, false
 	idx := 0
 	for idx < len(args) && strings.HasPrefix(args[idx], "-") {
-		if args[idx] == "--json" {
+		switch args[idx] {
+		case "--json":
 			jsonOutput = true
-			idx++
-			continue
+		case "-h", "--help":
+			wantHelp = true
+		default:
+			return diag.Contract("", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx])).
+				WithHint("Run 'galdra --help' to list valid global flags (--json, -h, --help).")
 		}
-		return diag.Contract("", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx]))
+		idx++
 	}
-
+	if wantHelp {
+		if idx < len(args) {
+			if cmd, ok := findCommand(args[idx]); ok {
+				_, jsonOutput = scanHelpFlag(args[idx+1:], jsonOutput)
+				return emitCommandHelp(cmd, jsonOutput, stdout)
+			}
+		}
+		return emitAllHelp(jsonOutput, stdout)
+	}
 	if idx >= len(args) {
-		return diag.Contract("", diag.ReasonMissingRequiredArg, "missing command; run 'galdra help' for available commands")
+		return diag.Contract("", diag.ReasonMissingRequiredArg, "missing command; run 'galdra help' for available commands").
+			WithHint("Run 'galdra --help' to list available commands.")
 	}
 
 	cmdName := args[idx]
 	cmd, ok := findCommand(cmdName)
 	if !ok {
-		return diag.Contract(cmdName, diag.ReasonUnknownCommand, fmt.Sprintf("unknown command: %s", cmdName))
+		return diag.Contract(cmdName, diag.ReasonUnknownCommand, fmt.Sprintf("unknown command: %s", cmdName)).
+			WithHint("Run 'galdra --help' to list available commands.")
 	}
-
-	return cmd.run(args[idx+1:], jsonOutput, stdout)
+	rest := args[idx+1:]
+	if help, hj := scanHelpFlag(rest, jsonOutput); help {
+		target := cmd
+		if len(cmd.Subcommands) > 0 {
+			for _, a := range rest {
+				if !strings.HasPrefix(a, "-") {
+					if sub, sok := findSubcommand(cmd, a); sok {
+						target = sub
+					}
+					break
+				}
+			}
+		}
+		return emitCommandHelp(target, hj, stdout)
+	}
+	return cmd.run(rest, jsonOutput, stdout)
 }
 
 func parseCommonFlags(command string, args []string, initialJSON bool) (positional []string, jsonOutput bool, err error) {
@@ -375,7 +454,7 @@ func runDAG(args []string, initialJSON bool, stdout io.Writer) error {
 func runDAGCheck(args []string, initialJSON bool, stdout io.Writer) error {
 	const cmdName = "dag check"
 	jsonOutput := initialJSON
-	var opts dag.CheckOptions
+	var opts guard.CheckOptions
 
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -411,7 +490,7 @@ func runDAGCheck(args []string, initialJSON bool, stdout io.Writer) error {
 		return diag.Contract(cmdName, diag.ReasonInvalidFlag, "--staged cannot be combined with --base or --head")
 	}
 
-	report, err := dag.Check(context.Background(), opts)
+	report, err := guard.Check(context.Background(), opts)
 	if err != nil {
 		return err
 	}
@@ -437,7 +516,7 @@ func runDAGCheck(args []string, initialJSON bool, stdout io.Writer) error {
 func runDAGGraph(args []string, initialJSON bool, stdout io.Writer) error {
 	const cmdName = "dag graph"
 	jsonOutput := initialJSON
-	opts := dag.GraphOptions{
+	opts := guard.GraphOptions{
 		Format: "ansi",
 	}
 	var outPath string
@@ -471,6 +550,8 @@ func runDAGGraph(args []string, initialJSON bool, stdout io.Writer) error {
 			outPath = args[i]
 		case strings.HasPrefix(arg, "-o="):
 			outPath = strings.TrimPrefix(arg, "-o=")
+		case strings.HasPrefix(arg, "--output="):
+			outPath = strings.TrimPrefix(arg, "--output=")
 		case strings.HasPrefix(arg, "-"):
 			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg))
 		default:
@@ -479,15 +560,15 @@ func runDAGGraph(args []string, initialJSON bool, stdout io.Writer) error {
 	}
 
 	// Validate format before running git/filesystem work.
-	if _, err := dag.RenderGraph(&dag.GraphData{}, opts.Format); err != nil {
+	if _, err := guard.RenderGraph(&guard.GraphData{}, opts.Format); err != nil {
 		return err
 	}
 
-	data, err := dag.BuildGraph(context.Background(), opts)
+	data, err := guard.BuildGraph(context.Background(), opts)
 	if err != nil {
 		return err
 	}
-	rendered, err := dag.RenderGraph(data, opts.Format)
+	rendered, err := guard.RenderGraph(data, opts.Format)
 	if err != nil {
 		return err
 	}
@@ -530,26 +611,176 @@ func runPR(args []string, initialJSON bool, stdout io.Writer) error {
 		return diag.Contract("pr", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx]))
 	}
 	if idx >= len(args) {
-		return diag.Contract("pr", diag.ReasonMissingRequiredArg, "missing pr subcommand (expected 'preview')")
+		return diag.Contract("pr", diag.ReasonMissingRequiredArg, "missing pr subcommand (expected 'preview' or 'review')").
+			WithHint("Run 'galdra pr --help' to list available pr subcommands.")
 	}
 	prCmd, _ := findCommand("pr")
 	subName := args[idx]
 	sub, ok := findSubcommand(prCmd, subName)
 	if !ok {
-		return diag.Contract("pr "+subName, diag.ReasonUnknownCommand, fmt.Sprintf("unknown pr subcommand: %s", subName))
+		return diag.Contract("pr "+subName, diag.ReasonUnknownCommand, fmt.Sprintf("unknown pr subcommand: %s", subName)).
+			WithHint("Run 'galdra pr --help' to list available pr subcommands.")
 	}
 	return sub.run(args[idx+1:], jsonOutput, stdout)
+}
+
+func nextFlagVal(args []string, i *int, cmdName, flagName string) (string, error) {
+	if *i+1 >= len(args) || strings.HasPrefix(args[*i+1], "-") {
+		return "", diag.Contract(cmdName, diag.ReasonMissingRequiredArg, fmt.Sprintf("flag %s requires a value", flagName)).
+			WithHint(fmt.Sprintf("Run 'galdra %s --help' for usage.", cmdName))
+	}
+	*i++
+	return args[*i], nil
+}
+
+func parsePRRenderFlag(args []string, i *int, cmdName string, opts *pr.PreviewOptions) (bool, error) {
+	arg := args[*i]
+	var val string
+	var err error
+	parseIntFlag := func(raw string) error {
+		n, perr := strconv.Atoi(raw)
+		if perr != nil || n <= 0 {
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("invalid --leaf-literal-max %q (must be positive integer)", raw)).
+				WithHint("Pass a positive integer, e.g. '--leaf-literal-max 5'.")
+		}
+		opts.LeafLiteralMax = n
+		return nil
+	}
+	switch {
+	case arg == "--color":
+		opts.Color, err = nextFlagVal(args, i, cmdName, "--color")
+	case strings.HasPrefix(arg, "--color="):
+		opts.Color = strings.TrimPrefix(arg, "--color=")
+	case arg == "--layout":
+		opts.Layout, err = nextFlagVal(args, i, cmdName, "--layout")
+	case strings.HasPrefix(arg, "--layout="):
+		opts.Layout = strings.TrimPrefix(arg, "--layout=")
+	case arg == "--leaf-mode":
+		opts.LeafMode, err = nextFlagVal(args, i, cmdName, "--leaf-mode")
+	case strings.HasPrefix(arg, "--leaf-mode="):
+		opts.LeafMode = strings.TrimPrefix(arg, "--leaf-mode=")
+	case arg == "--leaf-literal-max":
+		if val, err = nextFlagVal(args, i, cmdName, "--leaf-literal-max"); err == nil {
+			err = parseIntFlag(val)
+		}
+	case strings.HasPrefix(arg, "--leaf-literal-max="):
+		err = parseIntFlag(strings.TrimPrefix(arg, "--leaf-literal-max="))
+	default:
+		return false, nil
+	}
+	return true, err
+}
+
+func runPRReview(args []string, initialJSON bool, stdout io.Writer) error {
+	const cmdName = "pr review"
+	jsonOutput := initialJSON
+	opts := pr.ReviewOptions{PreviewOptions: pr.PreviewOptions{Format: "terminal", Layout: "cards", Color: string(pr.ColorAuto), LeafMode: "all", IsTTY: isTerminal(os.Stdout)}}
+	var outPath string
+	parsePR := func(raw string) error {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n <= 0 {
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("invalid --pr value %q (must be positive integer)", raw)).
+				WithHint("Pass a positive integer, e.g. '--pr 15'.")
+		}
+		opts.PRRef = strconv.Itoa(n)
+		return nil
+	}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if handled, herr := parsePRRenderFlag(args, &i, cmdName, &opts.PreviewOptions); handled {
+			if herr != nil {
+				return herr
+			}
+			continue
+		}
+		var err error
+		switch {
+		case arg == "--json":
+			jsonOutput = true
+		case arg == "--offline":
+			opts.DisableRemote = true
+		case arg == "--base":
+			opts.Base, err = nextFlagVal(args, &i, cmdName, "--base")
+		case strings.HasPrefix(arg, "--base="):
+			opts.Base = strings.TrimPrefix(arg, "--base=")
+		case arg == "--head":
+			opts.Head, err = nextFlagVal(args, &i, cmdName, "--head")
+		case strings.HasPrefix(arg, "--head="):
+			opts.Head = strings.TrimPrefix(arg, "--head=")
+		case arg == "--pr":
+			var raw string
+			if raw, err = nextFlagVal(args, &i, cmdName, "--pr"); err == nil {
+				err = parsePR(raw)
+			}
+		case strings.HasPrefix(arg, "--pr="):
+			err = parsePR(strings.TrimPrefix(arg, "--pr="))
+		case arg == "--range-diff":
+			opts.RangeDiffRef, err = nextFlagVal(args, &i, cmdName, "--range-diff")
+		case strings.HasPrefix(arg, "--range-diff="):
+			opts.RangeDiffRef = strings.TrimPrefix(arg, "--range-diff=")
+		case arg == "--out":
+			outPath, err = nextFlagVal(args, &i, cmdName, "--out")
+		case strings.HasPrefix(arg, "--out="):
+			outPath = strings.TrimPrefix(arg, "--out=")
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg)).
+				WithHint("Run 'galdra pr review --help' to see valid flags.")
+		default:
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", arg)).
+				WithHint("Run 'galdra pr review --help' for usage.")
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if jsonOutput {
+		opts.Color = string(pr.ColorNever)
+	}
+	report, err := pr.Review(context.Background(), opts)
+	if err != nil {
+		return err
+	}
+	if outPath != "" {
+		savedColor := report.Preview.ColorEnabled
+		report.Preview.ColorEnabled = false
+		rendered, rerr := pr.RenderReview(report)
+		report.Preview.ColorEnabled = savedColor
+		if rerr != nil {
+			return rerr
+		}
+		if werr := os.WriteFile(outPath, []byte(rendered), 0o644); werr != nil {
+			return diag.Runtime(cmdName, diag.ReasonIO, fmt.Sprintf("write review output %q: %v", outPath, werr))
+		}
+	}
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, report)
+	}
+	rendered, err := pr.RenderReview(report)
+	if err != nil {
+		return err
+	}
+	return writeBytes(cmdName, stdout, []byte(rendered))
 }
 
 func runPRPreview(args []string, initialJSON bool, stdout io.Writer) error {
 	const cmdName = "pr preview"
 	jsonOutput := initialJSON
 	opts := pr.PreviewOptions{
-		Format: "terminal",
+		Format:   "terminal",
+		Layout:   "inline",
+		Color:    string(pr.ColorAuto),
+		LeafMode: "all",
+		IsTTY:    isTerminal(os.Stdout),
 	}
 
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
+		if handled, herr := parsePRRenderFlag(args, &i, cmdName, &opts); handled {
+			if herr != nil {
+				return herr
+			}
+			continue
+		}
 		switch {
 		case arg == "--json":
 			jsonOutput = true
@@ -592,6 +823,9 @@ func runPRPreview(args []string, initialJSON bool, stdout io.Writer) error {
 
 	if _, err := pr.ValidateFormat(opts.Format); err != nil {
 		return err
+	}
+	if jsonOutput || opts.Format == "github-summary" {
+		opts.Color = string(pr.ColorNever)
 	}
 
 	report, err := pr.Preview(context.Background(), opts)

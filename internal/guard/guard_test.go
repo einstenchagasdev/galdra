@@ -1,4 +1,4 @@
-package dag
+package guard
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/brontesiastudio/galdra/internal/diag"
+	"github.com/brontesiastudio/galdra/internal/gitx"
 )
 
 func runFixtureGit(t *testing.T, dir string, args ...string) string {
@@ -479,7 +480,7 @@ func TestValidateMarkdownTreeAndGraphProjection(t *testing.T) {
 	}
 }
 
-func TestCheckBlastRadiusHardCap(t *testing.T) {
+func TestCheckEmpiricalPRBoundsAndLSCExceptions(t *testing.T) {
 	dir := t.TempDir()
 	mustGit := func(args ...string) {
 		t.Helper()
@@ -495,11 +496,9 @@ func TestCheckBlastRadiusHardCap(t *testing.T) {
 			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
 		}
 	}
-
-	mustGit("init", "-b", "main")
-	writeTestFile := func(name, content string) {
+	writeTestFile := func(rel, content string) {
 		t.Helper()
-		full := filepath.Join(dir, name)
+		full := filepath.Join(dir, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -508,84 +507,148 @@ func TestCheckBlastRadiusHardCap(t *testing.T) {
 		}
 	}
 
-	// Seed 17 existing tracked files in base commit so we can test pure [M] edits.
-	for i := 1; i <= 17; i++ {
-		writeTestFile(fmt.Sprintf("existing/e%02d.txt", i), "base\n")
+	mustGit("init", "-b", "main")
+	writeTestFile("go.mod", "module example.com/test\n\ngo 1.27\n")
+	for i := 1; i <= 12; i++ {
+		writeTestFile(fmt.Sprintf("internal/c%02d/c.go", i),
+			"package c\n\nimport \"example.com/test/internal/dag\"\n\nfunc F() { dag.Ping() }\n")
 	}
-	mustGit("add", "existing/")
+	mustGit("add", ".")
 	mustGit("commit", "-m", "base")
 
-	// 1. Pure [M] positive boundary: 14 modified files (score 14 <= 16) MUST pass.
-	for i := 1; i <= 14; i++ {
-		writeTestFile(fmt.Sprintf("existing/e%02d.txt", i), "modified\n")
+	// 1. SmartBear single-file 420-LOC monolith MUST fail closed (closes old W=1/16 blind spot).
+	var mono strings.Builder
+	mono.WriteString("package mono\n\nfunc Huge(x int) int {\n")
+	for i := 0; i < 418; i++ {
+		mono.WriteString("\tx++\n")
 	}
-	mustGit("add", "existing/")
-	repModOK, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	mono.WriteString("\treturn x\n}\n")
+	writeTestFile("internal/mono/huge.go", mono.String())
+	mustGit("add", "internal/mono/huge.go")
+	repMono, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
 	if err != nil {
-		t.Fatalf("Check(staged, 14 M) error = %v", err)
+		t.Fatalf("Check(monolith) error = %v", err)
 	}
-	if !repModOK.OK {
-		t.Fatalf("expected 14 [M] files (score 14 <= 16) to pass, got: %+v", repModOK.Violations)
+	if repMono.OK {
+		t.Fatalf("expected 420-LOC single-file monolith to fail closed under SmartBear <= 400 LOC bound")
 	}
-
-	// 2. Pure [M] negative boundary: 17 modified files (score 17 > 16) MUST fail closed.
-	for i := 15; i <= 17; i++ {
-		writeTestFile(fmt.Sprintf("existing/e%02d.txt", i), "modified\n")
-	}
-	mustGit("add", "existing/")
-	repModFail, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
-	if err != nil {
-		t.Fatalf("Check(staged, 17 M) error = %v", err)
-	}
-	if repModFail.OK {
-		t.Fatalf("expected 17 [M] files (score 17 > 16) to fail closed")
-	}
-
-	// Reset index to test pure [A] boundaries.
 	mustGit("reset", "--hard", "HEAD")
 
-	// 3. Pure [A] positive boundary: 8 added files (score 8*2 = 16 <= 16) MUST pass.
-	for i := 1; i <= 8; i++ {
-		writeTestFile(fmt.Sprintf("pkg/a%02d.txt", i), "new\n")
+	// 2. Google Sadowski file-sprawl overflow: 11 semantic production code files MUST fail closed.
+	for i := 1; i <= 11; i++ {
+		writeTestFile(fmt.Sprintf("internal/s%02d/s.go", i), "package s\n\nfunc S() int { return 1 }\n")
 	}
-	mustGit("add", "pkg/")
-	repAddOK, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	mustGit("add", "internal/")
+	repSprawl, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
 	if err != nil {
-		t.Fatalf("Check(staged, 8 A) error = %v", err)
+		t.Fatalf("Check(11 semantic files) error = %v", err)
 	}
-	if !repAddOK.OK {
-		t.Fatalf("expected 8 [A] files (score 16 <= 16) to pass, got: %+v", repAddOK.Violations)
+	if repSprawl.OK {
+		t.Fatalf("expected 11 semantic code files (> 10 Google bound) to fail closed")
 	}
+	mustGit("reset", "--hard", "HEAD")
 
-	// 4. Pure [A] negative boundary: 9 added files (score 9*2 = 18 > 16) MUST fail closed.
-	writeTestFile("pkg/a09.txt", "overflow\n")
-	mustGit("add", "pkg/a09.txt")
-	repAddFail, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	// 3. Google LSC mechanical refactor exception: 12 caller files rewriting ONLY import + qualifier MUST pass.
+	for i := 1; i <= 12; i++ {
+		writeTestFile(fmt.Sprintf("internal/c%02d/c.go", i),
+			"package c\n\nimport \"example.com/test/internal/guard\"\n\nfunc F() { guard.Ping() }\n")
+	}
+	mustGit("add", "internal/")
+	repLSC, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
 	if err != nil {
-		t.Fatalf("Check(staged, 9 A) error = %v", err)
+		t.Fatalf("Check(12 mechanical LSC) error = %v", err)
 	}
-	if repAddFail.OK {
-		t.Fatalf("expected 9 [A] files (score 18 > 16) to fail closed")
+	if !repLSC.OK {
+		t.Fatalf("expected 12-file pure mechanical LSC refactor to pass, got: %+v", repLSC.Violations)
 	}
-	found := false
-	for _, v := range repAddFail.Violations {
-		if v.Rule == "dag.blast_radius_exceeded" && v.Reason == diag.ReasonBlastRadiusExceeded {
-			found = true
-			break
+	bounds, err := EvaluatePRBounds(context.Background(), gitx.NewGitRunner(dir), "--cached", "HEAD")
+	if err != nil {
+		t.Fatalf("EvaluatePRBounds error = %v", err)
+	}
+	if bounds.MechanicalFiles != 12 || bounds.SemanticCodeFiles != 0 || len(bounds.Exceptions) == 0 || bounds.Exceptions[0] != ExceptionMechanicalLSC {
+		t.Fatalf("unexpected LSC bounds report: %+v", bounds)
+	}
+}
+
+func TestCheckCriticSealIntegrity(t *testing.T) {
+	dir := t.TempDir()
+	mustGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Tester",
+			"GIT_AUTHOR_EMAIL=tester@example.com",
+			"GIT_COMMITTER_NAME=Tester",
+			"GIT_COMMITTER_EMAIL=tester@example.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
 		}
 	}
-	if !found {
-		t.Fatalf("missing dag.blast_radius_exceeded violation: %+v", repAddFail.Violations)
+	writePRX := func(rel, body string) {
+		t.Helper()
+		full := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 
-	// 5. Negative range check: committed 9 [A] diff against HEAD~1 MUST fail closed.
-	mustGit("commit", "-m", "overflow")
-	repRange, err := Check(context.Background(), CheckOptions{RepoDir: dir, Base: "HEAD~1", Head: "HEAD"})
+	mustGit("init", "-b", "main")
+	writePRX("README.md", "# Base\n")
+	mustGit("add", "README.md")
+	mustGit("commit", "-m", "base")
+
+	// Case 1: Reproduces PR #14 exact escape — sealed receipt with PASS + local UNCERTIFIED MUST fail closed.
+	localLeak := "# Receipt\n\n## Critic Verdict Log\n\n```yaml\nattempt: 1\nverdict: PASS\nblocking_findings: []\nuncertified:\n  - \"UNCERTIFIED: Live Antigravity harness activation was not executed\"\n```\n\n<!-- meta:start -->\n```yaml\nid: TEST-PRX-1\ntitle: \"Receipt\"\nnode_type: prx\nlayer: praxiology\nmutability: sealed\nstatus: active\n```\n<!-- meta:end -->\n"
+	writePRX("stg-prx-graphs/v1/1.2/1.2.0.5-prx.md", localLeak)
+	mustGit("add", "stg-prx-graphs/v1/1.2/1.2.0.5-prx.md")
+	rep1, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
 	if err != nil {
-		t.Fatalf("Check(range, 9 A) error = %v", err)
+		t.Fatalf("Check(local uncertified) error = %v", err)
 	}
-	if repRange.OK {
-		t.Fatalf("expected 9 [A] range (score 18 > 16) to fail closed")
+	if rep1.OK {
+		t.Fatalf("expected sealed -prx.md with local UNCERTIFIED to fail closed")
+	}
+	foundSeal := false
+	for _, v := range rep1.Violations {
+		if v.Rule == "guard.critic_seal_integrity" && v.Reason == diag.ReasonCriticSealInvalid {
+			foundSeal = true
+		}
+	}
+	if !foundSeal {
+		t.Fatalf("expected guard.critic_seal_integrity violation, got %+v", rep1.Violations)
+	}
+	mustGit("reset", "--hard", "HEAD")
+
+	// Case 2: Sealed receipt with terminal FAIL_IMPL MUST fail closed.
+	failImpl := "# Receipt\n\n## Critic Verdict Log\n\n```yaml\nattempt: 1\nverdict: FAIL_IMPL\nblocking_findings:\n  - \"missing test\"\n```\n\n<!-- meta:start -->\n```yaml\nid: TEST-PRX-2\ntitle: \"Receipt\"\nnode_type: prx\nlayer: praxiology\nmutability: sealed\nstatus: active\n```\n<!-- meta:end -->\n"
+	writePRX("stg-prx-graphs/v1/1.2/1.2.0.6-prx.md", failImpl)
+	mustGit("add", "stg-prx-graphs/v1/1.2/1.2.0.6-prx.md")
+	rep2, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil {
+		t.Fatalf("Check(FAIL_IMPL) error = %v", err)
+	}
+	if rep2.OK {
+		t.Fatalf("expected sealed -prx.md with FAIL_IMPL to fail closed")
+	}
+	mustGit("reset", "--hard", "HEAD")
+
+	// Case 3: Multi-attempt closed-loop bounce-back (attempt 1 FAIL_IMPL -> attempt 2 PASS, remote-only UNCERTIFIED) MUST pass.
+	validClosedLoop := "# Receipt\n\n## Critic Verdict Log\n\n```yaml\n- attempt: 1\n  verdict: FAIL_IMPL\n  blocking_findings:\n    - \"missing live tmux test\"\n  uncertified:\n    - \"UNCERTIFIED: live harness activation\"\n- attempt: 2\n  verdict: PASS\n  blocking_findings: []\n  uncertified:\n    - \"UNCERTIFIED: Remote GitHub Actions CI run on PR branch (post-push)\"\n```\n\n<!-- meta:start -->\n```yaml\nid: TEST-PRX-3\ntitle: \"Receipt\"\nnode_type: prx\nlayer: praxiology\nmutability: sealed\nstatus: active\n```\n<!-- meta:end -->\n"
+	frozenStg := "# Step 1.2.0.6\n\n<!-- meta:start -->\n```yaml\nid: TEST-STG-3\ntitle: \"Step 1.2.0.6\"\nnode_type: stg\nlayer: estratografia\nmutability: frozen\nstatus: active\n```\n<!-- meta:end -->\n"
+	writePRX("stg-prx-graphs/v1/1.2/1.2.0.6-stg.md", frozenStg)
+	writePRX("stg-prx-graphs/v1/1.2/1.2.0.6-prx.md", validClosedLoop)
+	mustGit("add", "stg-prx-graphs/v1/1.2/1.2.0.6-stg.md", "stg-prx-graphs/v1/1.2/1.2.0.6-prx.md")
+	rep3, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil {
+		t.Fatalf("Check(valid bounce-back) error = %v", err)
+	}
+	if !rep3.OK {
+		t.Fatalf("expected valid closed-loop bounce-back PASS with remote-only UNCERTIFIED to pass, got %+v", rep3.Violations)
 	}
 }
 
@@ -636,5 +699,184 @@ func TestCheckOPSECPrivateFileBlocked(t *testing.T) {
 			t.Fatalf("missing dag.opsec_private_file violation for %q: %+v", name, rep.Violations)
 		}
 		mustGit("reset", "--hard", "HEAD")
+	}
+}
+
+func TestCriticSealIntegrityFPRAndFNRMatrix(t *testing.T) {
+	// True Negatives: legitimate post-push remote CI notes MUST be allowed (target FPR = 0/10).
+	// Grounded in Google Tricorder (Sadowski et al., CACM 2018: <10% effective FPR) and
+	// Hanley & Lippman-Hand (JAMA 1983, Rule of Three 3/n).
+	legitimateRemoteNotes := []string{
+		"Remote GitHub Actions CI harness run pending push",
+		"Remote GitHub Actions CI workflow (not run locally prior to push)",
+		"Remote SLSA provenance attestation remains UNCERTIFIED: remote_ci_pending until push",
+		"Post-push GitHub Actions release matrix and harness integration check pending",
+		"Upstream CI Linux/macOS runner verification deferred until post-push PR creation",
+		"Remote CI test harness execution pending merge to main",
+		"GitHub Actions security workflow cannot run locally and is pending push",
+		"Post-push SLSA provenance and remote harness attestation pending",
+		"Remote GitHub Actions multi-OS matrix pending post-push trigger",
+		"Upstream CI harness benchmark suite deferred until after push",
+	}
+
+	// True Positives: forbidden local basal gaps MUST be blocked (target FNR = 0/10).
+	forbiddenLocalGaps := []string{
+		"Live host harness invocation of engagement-stg-legislative was not executed",
+		"Pre-authoring receipt not yet written before Critic audit",
+		"Remote CI pending; local Docker adversarial probe not included in this run",
+		"Remote GitHub Actions pending, and live harness activation was skipped locally",
+		"Local unit tests and go test -race were not executed",
+		"Remote CI pending; local harness verification skipped",
+		"Local build and smoke check were not executed before seal",
+		"Remote GitHub Actions pending; host harness runtime probe untested locally",
+		"Docker clean-room suite not run in docker before sealing",
+		"Live tmux behavioral verification deferred for later PR",
+		"Remote CI pending; Local unit tests and go test -race were not executed",
+		"Remote GitHub Actions pending; local lint/smoke check skipped",
+	}
+
+	var falsePositives []string
+	for _, note := range legitimateRemoteNotes {
+		if !isAllowedRemoteUncertified(note) {
+			falsePositives = append(falsePositives, note)
+		}
+	}
+	var falseNegatives []string
+	for _, gap := range forbiddenLocalGaps {
+		if isAllowedRemoteUncertified(gap) {
+			falseNegatives = append(falseNegatives, gap)
+		}
+	}
+
+	if len(falsePositives) > 0 || len(falseNegatives) > 0 {
+		t.Fatalf("Neyman-Pearson confusion matrix breach: FPR=%d/%d (%q) FNR=%d/%d (%q)",
+			len(falsePositives), len(legitimateRemoteNotes), falsePositives,
+			len(falseNegatives), len(forbiddenLocalGaps), falseNegatives)
+	}
+}
+
+func TestReleaseBranchPerCommitBoundsVsFeatureRangeBounds(t *testing.T) {
+	dir := t.TempDir()
+	gitExec := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, string(out))
+		}
+	}
+	writeGo := func(name string, lines int) {
+		t.Helper()
+		var b strings.Builder
+		b.WriteString("package p\nfunc F" + name + "() int {\n\tx := 0\n")
+		for i := 0; i < lines; i++ {
+			b.WriteString("\tx++\n")
+		}
+		b.WriteString("\treturn x\n}\n")
+		if err := os.MkdirAll(filepath.Join(dir, "pkg"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "pkg", name+".go"), []byte(b.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitExec("init", "-b", "main")
+	gitExec("config", "user.name", "test")
+	gitExec("config", "user.email", "test@users.noreply.github.com")
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Base\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitExec("add", "README.md")
+	gitExec("-c", "commit.gpgsign=false", "commit", "-m", "base")
+
+	// Feature branch accumulating 2x250 SLOC = 500 SLOC MUST fail closed against main
+	gitExec("checkout", "-b", "feat/smuggle")
+	writeGo("a", 250)
+	gitExec("add", "pkg/a.go")
+	gitExec("-c", "commit.gpgsign=false", "commit", "-m", "c1")
+	writeGo("b", 250)
+	gitExec("add", "pkg/b.go")
+	gitExec("-c", "commit.gpgsign=false", "commit", "-m", "c2")
+	repFeat, err := Check(context.Background(), CheckOptions{RepoDir: dir, Base: "main", Head: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repFeat.OK {
+		t.Fatalf("expected feat/smuggle 500 SLOC cumulative range to fail closed")
+	}
+
+	// Release accumulation branch with 2x250 SLOC commits MUST pass per-commit bounds
+	gitExec("checkout", "-b", "release/1.2", "feat/smuggle")
+	repRel, err := Check(context.Background(), CheckOptions{RepoDir: dir, Base: "main", Head: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !repRel.OK {
+		t.Fatalf("expected release/1.2 with bounded 250-SLOC commits to pass, got %+v", repRel.Violations)
+	}
+
+	// Release branch with ONE 420-SLOC commit MUST still fail closed
+	writeGo("huge", 420)
+	gitExec("add", "pkg/huge.go")
+	gitExec("-c", "commit.gpgsign=false", "commit", "-m", "huge")
+	repRelHuge, err := Check(context.Background(), CheckOptions{RepoDir: dir, Base: "main", Head: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repRelHuge.OK {
+		t.Fatalf("expected release/1.2 containing a 420-SLOC commit to fail closed")
+	}
+}
+
+func TestIsReleaseBranchRefEnvPrecedence(t *testing.T) {
+	dir := t.TempDir()
+	gitExec := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+		}
+		return strings.TrimSpace(string(out))
+	}
+	gitExec("init", "-b", "main")
+	gitExec("config", "user.name", "test")
+	gitExec("config", "user.email", "test@users.noreply.github.com")
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Base\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitExec("add", "README.md")
+	gitExec("-c", "commit.gpgsign=false", "commit", "-m", "base")
+	gitExec("checkout", "-b", "feat/smuggle")
+	sha := gitExec("rev-parse", "HEAD")
+
+	g := gitx.NewGitRunner(dir)
+	ctx := context.Background()
+
+	// Attached feat/* MUST NOT be overridden by outer GITHUB_HEAD_REF=release/1.2.
+	t.Setenv("GITHUB_HEAD_REF", "release/1.2")
+	if isReleaseBranchRef(ctx, g, "HEAD") {
+		t.Fatalf("attached feat/smuggle must not be classified as release branch via GITHUB_HEAD_REF")
+	}
+	if isReleaseBranchRef(ctx, g, "feat/smuggle") {
+		t.Fatalf("explicit feat/smuggle ref must not be classified as release branch via GITHUB_HEAD_REF")
+	}
+	if !isReleaseBranchRef(ctx, g, "release/1.2") {
+		t.Fatalf("explicit release/1.2 ref must be classified as release branch")
+	}
+
+	// Detached HEAD (GitHub Actions pull_request checkout) MUST fall back to GITHUB_HEAD_REF.
+	gitExec("checkout", "--detach", sha)
+	if !isReleaseBranchRef(ctx, g, "HEAD") {
+		t.Fatalf("detached HEAD with GITHUB_HEAD_REF=release/1.2 must be classified as release branch")
+	}
+	t.Setenv("GITHUB_HEAD_REF", "feat/smuggle")
+	if isReleaseBranchRef(ctx, g, "HEAD") {
+		t.Fatalf("detached HEAD with GITHUB_HEAD_REF=feat/smuggle must not be classified as release branch")
+	}
+	t.Setenv("GITHUB_HEAD_REF", "")
+	if isReleaseBranchRef(ctx, g, "HEAD") {
+		t.Fatalf("detached HEAD with empty GITHUB_HEAD_REF must not be classified as release branch")
 	}
 }

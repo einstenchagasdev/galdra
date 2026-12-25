@@ -4,7 +4,12 @@ on:
   push:
     branches:
       - main
+      - 'release/**'
+      - 'pr/**'
   pull_request:
+    branches:
+      - main
+  merge_group:
     branches:
       - main
 
@@ -60,11 +65,34 @@ jobs:
           BAD1="$(mktemp)"
           BAD2="$(mktemp)"
           BAD3="$(mktemp)"
-          trap 'rm -f "$BAD1" "$BAD2" "$BAD3"' EXIT
+          BAD4="$(mktemp)"
+          BAD5="$(mktemp)"
+          BAD6="$(mktemp)"
+          GOOD1="$(mktemp)"
+          trap 'rm -f "$BAD1" "$BAD2" "$BAD3" "$BAD4" "$BAD5" "$BAD6" "$GOOD1"' EXIT
+
+          # Probe 1: Empty section bodies
           printf 'feat: empty\n\nProblem:\nApplied Solution:\nMethodology Used:\nEmpirical Proof:\nArtifact Delta Inventory:\nSigned-off-by: a <a@b.com>\n' > "$BAD1"
+
+          # Probe 2: Fake Merge prefix without MERGE_HEAD
           printf 'Merge fake bypass without MERGE_HEAD\n' > "$BAD2"
-          printf 'feat: bad dco\n\nProblem:\nReal text.\n\nApplied Solution:\nReal text.\n\nMethodology Used:\nReal text.\n\nEmpirical Proof:\nReal text.\n\nArtifact Delta Inventory:\nReal text.\n\nSigned-off-by: x\n' > "$BAD3"
-          for f in "$BAD1" "$BAD2" "$BAD3"; do
+
+          # Probe 3: Malformed DCO trailer
+          printf 'feat: bad dco (1.2.1)\n\nOperation: addition (.d)\nCausal Order: stg -> dev -> critic -> sec\n\nProblem:\nReal problem text.\n\nApplied Solution:\nReal solution text.\n\nMethodology Used:\nApplied negative-control calibration with strict mechanical verification.\n\nEmpirical Proof:\ngo test ./... PASS\n\nArtifact Delta Inventory:\n- [M] .githooks/commit-msg\n\nSigned-off-by: x\n' > "$BAD3"
+
+          # Probe 4: Decorative acronym-only Methodology Used
+          printf 'feat: decorative methodology (1.2.1)\n\nOperation: addition (.d)\nCausal Order: stg -> dev -> critic -> sec\n\nProblem:\nReal problem text.\n\nApplied Solution:\nReal solution text.\n\nMethodology Used:\nTDD, SOLID, DRY, KISS\n\nEmpirical Proof:\ngo test ./... PASS\n\nArtifact Delta Inventory:\n- [M] .githooks/commit-msg\n\nSigned-off-by: CI Probe <ci-probe@example.invalid>\n' > "$BAD4"
+
+          # Probe 5: Vague Empirical Proof lacking concrete verification tokens
+          printf 'feat: vague proof (1.2.1)\n\nOperation: addition (.d)\nCausal Order: stg -> dev -> critic -> sec\n\nProblem:\nReal problem text.\n\nApplied Solution:\nReal solution text.\n\nMethodology Used:\nApplied negative-control calibration with strict mechanical verification.\n\nEmpirical Proof:\nLooks good, tested manually and works fine.\n\nArtifact Delta Inventory:\n- [M] .githooks/commit-msg\n\nSigned-off-by: CI Probe <ci-probe@example.invalid>\n' > "$BAD5"
+
+          # Probe 6: Inverted Causal Order (dev before stg)
+          printf 'feat: broken causal order (1.2.1)\n\nOperation: addition (.d)\nCausal Order: dev -> stg -> critic -> sec\n\nProblem:\nReal problem text.\n\nApplied Solution:\nReal solution text.\n\nMethodology Used:\nApplied negative-control calibration with strict mechanical verification.\n\nEmpirical Proof:\ngo test ./... PASS\n\nArtifact Delta Inventory:\n- [M] .githooks/commit-msg\n\nSigned-off-by: CI Probe <ci-probe@example.invalid>\n' > "$BAD6"
+
+          # Positive control: Compliant commit message must exit 0
+          printf 'feat(hooks): compliant commit probe (1.2.1)\n\nOperation: addition (.d)\nCausal Order: stg -> dev -> critic -> sec\n\nProblem:\nReal problem text.\n\nApplied Solution:\nReal solution text.\n\nMethodology Used:\nApplied negative-control calibration with strict mechanical verification.\n\nEmpirical Proof:\ngo test -race ./... PASS\n\nArtifact Delta Inventory:\n- [M] .githooks/commit-msg\n\nSigned-off-by: CI Probe <ci-probe@example.invalid>\n' > "$GOOD1"
+
+          for f in "$BAD1" "$BAD2" "$BAD3" "$BAD4" "$BAD5" "$BAD6"; do
             set +e
             ./.githooks/commit-msg "$f" >/dev/null 2>&1
             rc=$?
@@ -74,7 +102,12 @@ jobs:
               exit 1
             fi
           done
-          echo "[OK] All 3 adversarial commit-msg bypass probes blocked with exit 2"
+
+          if ! ./.githooks/commit-msg "$GOOD1"; then
+            echo "[FAIL] Compliant positive-control commit-msg probe failed (expected 0)" >&2
+            exit 1
+          fi
+          echo "[OK] All 6 adversarial commit-msg bypass probes blocked (exit 2) and positive control passed (exit 0)"
 
       - name: Run Galdra CI microkernel
         run: go run ./cmd/galdra ci --base "origin/${GITHUB_BASE_REF:-main}" --head HEAD
@@ -127,7 +160,7 @@ jobs:
             CHANGED_FILES="$(git ls-files)"
           fi
 
-          SENSITIVE_RE='^(\.github/workflows/|\.githooks/|scripts/|SECURITY\.md$|skills/engagement/sec/|docs/sec-graph/|docs/adr-graph/|cmd/|internal/diag/)'
+          SENSITIVE_RE='^(\.github/workflows/|\.githooks/|scripts/|SECURITY\.md$|skills/engagement/sec/|docs/sec-graph/|docs/adr-graph/|cmd/|internal/diag/|internal/guard/|proofs/)'
           SENSITIVE_FILES="$(printf '%s\n' "${CHANGED_FILES}" | grep -E "${SENSITIVE_RE}" || true)"
 
           {

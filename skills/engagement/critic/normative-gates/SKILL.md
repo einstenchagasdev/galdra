@@ -1,3 +1,8 @@
+---
+name: engagement-critic-normative-gates
+description: "Enforces deterministic Gate C anti-pattern audits on normative and -stg.md documents, the four Metamorphic Classifier Laws across Tier 2 and Tier 3 verification, and pre-signatory vetting of external 5-Segment Diplomatic Packets. Activate when auditing normative constitution skills, docs/spec-graph/ or docs/adr-graph/ updates, evaluating intent routers, or vetting diplomatic packets."
+---
+
 # Normative & Metamorphic Critic Gates Skill
 
 > Scope: Judiciary audit skill enforcing deterministic `Gate C` anti-pattern audits on normative and `-stg.md` documents, the four Metamorphic Classifier Laws across Tier 2 and Tier 3 verification, and pre-signatory vetting of external 5-Segment Diplomatic Packets.
@@ -50,9 +55,9 @@ domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
 updated_at_utc: 2026-12-19T03:05:00Z
 governed_by:
-  - "constitution/engagement/critic/verdict-taxonomy/SKILL.md"
-  - "constitution/infometria/graph-engineering/SKILL.md"
-  - "constitution/axioms/document-substrate.md"
+  - "skills/engagement/critic/verdict-taxonomy/SKILL.md"
+  - "skills/infometry/graph-engineering/SKILL.md"
+  - "docs/axioms-graph/document-substrate.md"
 status: active
 ```
 <!-- meta:end -->

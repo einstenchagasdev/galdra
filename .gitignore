@@ -13,6 +13,7 @@
 /internal/workspace/
 
 # Secrets & keystores (Class 0 quarantine)
+/personal-features/
 PENDENCES.md
 *.local.md
 *.private.md

@@ -1,3 +1,8 @@
+---
+name: infometry-prd
+description: "Governs authoring and auditing of Product Requirements Documents, enforcing problem-world isolation, [OBSERVED] versus [AUTHORIAL] epistemic tagging, KAOS assumptions and obstacles, paired guardrails, kill criteria, and strict separation from ADRs, SRS, and execution roadmaps. Activate when authoring, revising, or auditing a product's foundational PRD."
+---
+
 # PRD Protocol Skill — Problem Framing & Falsifiable Value
 
 > Scope: Canonical authoring and audit skill for Product Requirements Documents (`layer: infometria`, `mutability: living`), governing the macro ~5% product thesis, problem-world isolation, `[OBSERVED]` vs. `[AUTHORIAL]` epistemic tagging, KAOS assumptions and obstacles, paired guardrails, and hard separation from ADRs, SRS, and execution roadmaps.

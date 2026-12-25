@@ -16,11 +16,11 @@ trap 'rm -f "${TMP_BIN}"' EXIT
 (cd "${REPO_ROOT}" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o "${TMP_BIN}" ./cmd/galdra)
 chmod 755 "${TMP_BIN}"
 
-docker run --rm \
+docker run --rm -i \
   -v "${REPO_ROOT}:/src:ro" \
   -v "${TMP_BIN}:/tmp/galdra-bin:ro" \
   "${IMAGE}" \
-  bash -c '
+  bash -s <<'GALDRA_REDTEAM_EOF'
 set -euo pipefail
 PREFIX="$HOME/.local"
 FAIL=0
@@ -101,6 +101,12 @@ set +e; "$PREFIX/bin/galdra" audit /tmp/rt-galdra --json >/dev/null 2>&1; RC4C=$
 [ "$RC4C" -eq 2 ] && pass_block "Probe 4c (Duplicate skill name collision, rc=$RC4C)" || breach "Probe 4c failed to reject duplicate skill name"
 rm -rf skills/evil-dup
 
+mkdir -p skills/evil-nofm
+printf "# Legacy Skill Missing Frontmatter\n\nBody.\n" > skills/evil-nofm/SKILL.md
+set +e; "$PREFIX/bin/galdra" audit /tmp/rt-galdra --json >/dev/null 2>&1; RC4D=$?; set -e
+[ "$RC4D" -eq 2 ] && pass_block "Probe 4d (SKILL.md missing Line-1 frontmatter rejected, rc=$RC4D)" || breach "Probe 4d failed to reject SKILL.md missing frontmatter"
+rm -rf skills/evil-nofm
+
 # Probe 5: Retroactive tampering with sealed -prx.md against galdra dag check --staged
 printf "\nTAMPERED\n" >> stg-prx-graphs/v0/0.2/0.2.0.1-prx.md
 git add stg-prx-graphs/v0/0.2/0.2.0.1-prx.md
@@ -111,41 +117,351 @@ set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC5=$?; 
 set +e; /src/scripts/install.sh --from-binary /tmp/does-not-exist --prefix "$PREFIX" >/dev/null 2>&1; RC6=$?; set -e
 [ "$RC6" -ne 0 ] && pass_block "Probe 6 (install.sh missing binary fail-closed, rc=$RC6)" || breach "Probe 6 accepted missing binary"
 
-# Probe 7a: Adversarial weighted blast-radius overflow (9 [A] files => score 18 > 16)
+# Probe 7a: Google Sadowski file-sprawl overflow (11 semantic code files > 10)
 git reset --hard HEAD >/dev/null 2>&1
 mkdir -p /tmp/rt-galdra/probe7
-for i in 1 2 3 4 5 6 7 8 9; do
-  printf "new %s\n" "$i" > "/tmp/rt-galdra/probe7/a${i}.txt"
+for i in 01 02 03 04 05 06 07 08 09 10 11; do
+  printf "package p\nfunc F%s() int { return %s }\n" "$i" "$i" > "/tmp/rt-galdra/probe7/f${i}.go"
 done
 git add probe7/
 set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC7A=$?; set -e
 PREVIEW7A="$("$PREFIX/bin/galdra" pr preview --staged)"
-if [ "$RC7A" -eq 2 ] && echo "$PREVIEW7A" | grep -q "W(Delta)=18/16 (A=9\*2 + M/D/R=0\*1) \[OVERFLOW\]"; then
-  pass_block "Probe 7a (Weighted blast-radius overflow 9 [A] score 18/16, rc=$RC7A)"
+if [ "$RC7A" -eq 2 ] && echo "$PREVIEW7A" | grep -q "semantic_files=11/10.*\[OVERFLOW\]"; then
+  pass_block "Probe 7a (Google file-sprawl 11/10 semantic files blocked, rc=$RC7A)"
 else
-  breach "Probe 7a failed to block 9 [A] overflow (rc=$RC7A)"
+  breach "Probe 7a failed to block 11/10 file sprawl (rc=$RC7A, preview=$PREVIEW7A)"
 fi
 
-# Probe 7b: Asymmetric [M] budget acceptance (14 [M] files => score 14 <= 16)
+# Probe 7b: SmartBear single-file 420-LOC monolith overflow (closes old W=1/16 blind spot)
 git reset --hard HEAD >/dev/null 2>&1
 rm -rf /tmp/rt-galdra/probe7
-MOD_FILES="$(git ls-files | head -n 14)"
-for f in $MOD_FILES; do
-  printf "\n" >> "$f"
-done
-git add $MOD_FILES
+mkdir -p /tmp/rt-galdra/probe7b
+{
+  printf "package p7b\nfunc Monolith(x int) int {\n"
+  for i in $(seq 1 420); do printf "\tx++\n"; done
+  printf "\treturn x\n}\n"
+} > /tmp/rt-galdra/probe7b/huge.go
+git add probe7b/huge.go
 set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC7B=$?; set -e
 PREVIEW7B="$("$PREFIX/bin/galdra" pr preview --staged)"
-if [ "$RC7B" -eq 0 ] && echo "$PREVIEW7B" | grep -q "W(Delta)=14/16 (A=0\*2 + M/D/R=14\*1) \[PASS\]"; then
-  pass_block "Probe 7b (Asymmetric 14 [M] score 14/16 accepted + preview budget verified, rc=$RC7B)"
+if [ "$RC7B" -eq 2 ] && echo "$PREVIEW7B" | grep -q "semantic_loc=42[0-9]/400.*\[OVERFLOW\]"; then
+  pass_block "Probe 7b (SmartBear single-file 423/400 LOC monolith blocked, rc=$RC7B)"
 else
-  breach "Probe 7b failed asymmetric 14 [M] acceptance (rc=$RC7B)"
+  breach "Probe 7b failed to block single-file monolith (rc=$RC7B, preview=$PREVIEW7B)"
 fi
+
+# Probe 7c: Google LSC mechanical refactor exception (12 pure import/qualifier caller rewrites accepted)
 git reset --hard HEAD >/dev/null 2>&1
+rm -rf /tmp/rt-galdra/probe7b
+mkdir -p /tmp/rt-galdra/probe7c
+for i in $(seq -w 1 12); do
+  printf "package p7c\nimport \"github.com/brontesiastudio/galdra/internal/oldpkg\"\nfunc C%s() { oldpkg.Ping() }\n" "$i" > "/tmp/rt-galdra/probe7c/c${i}.go"
+done
+git add probe7c/
+git -c commit.gpgsign=false commit --no-verify -m "chore: fixture for mechanical LSC probe" >/dev/null 2>&1
+for i in $(seq -w 1 12); do
+  printf "package p7c\nimport \"github.com/brontesiastudio/galdra/internal/newpkg\"\nfunc C%s() { newpkg.Ping() }\n" "$i" > "/tmp/rt-galdra/probe7c/c${i}.go"
+done
+git add probe7c/
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC7C=$?; set -e
+PREVIEW7C="$("$PREFIX/bin/galdra" pr preview --staged)"
+if [ "$RC7C" -eq 0 ] && echo "$PREVIEW7C" | grep -q "mechanical=12.*exceptions=google_lsc_mechanical_refactor \[PASS\]"; then
+  pass_block "Probe 7c (Google LSC 12-file mechanical refactor exception accepted, rc=$RC7C)"
+else
+  breach "Probe 7c failed mechanical LSC acceptance (rc=$RC7C, preview=$PREVIEW7C)"
+fi
+git reset --hard HEAD~1 >/dev/null 2>&1
+rm -rf /tmp/rt-galdra/probe7c
+
+# Probe 8: Judiciary Seal Integrity — reproduces PR #14 local UNCERTIFIED escape (MUST fail closed rc=2)
+mkdir -p /tmp/rt-galdra/stg-prx-graphs/v1/1.2
+printf "%s\n" \
+  "# Adversarial Receipt" "" "## Critic Verdict Log" "" \
+  "~~~yaml" "attempt: 1" "verdict: PASS" "blocking_findings: []" "uncertified:" \
+  "  - \"UNCERTIFIED: Live Antigravity harness activation was not executed\""  "~~~" "" \
+  "<!-- meta:start -->" "~~~yaml" "id: ADV-PRX-LOCAL-GAP" "title: \"Adversarial Receipt\""  \
+  "node_type: prx" "layer: praxiology" "mutability: sealed" "domain: galdra" \
+  "created_at_utc: 2026-12-23T19:40:00Z" "updated_at_utc: 2026-12-23T19:40:00Z" "status: active" \
+  "~~~" "<!-- meta:end -->" | tr "~" "\140" > /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
+git add stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC8=$?; set -e
+[ "$RC8" -eq 2 ] && pass_block "Probe 8 (Judiciary seal blocks PR #14-class local UNCERTIFIED, rc=$RC8)" || breach "Probe 8 failed to block local UNCERTIFIED seal (rc=$RC8)"
+
+# Probe 9a: FSM Receipt Guard — sealed -prx.md WITHOUT sibling frozen -stg.md MUST fail closed (rc=2)
+printf "%s\n" \
+  "# Valid Sealed Receipt" "" "## Critic Verdict Log" "" \
+  "~~~yaml" "attempt: 1" "verdict: PASS" "blocking_findings: []" "uncertified:" \
+  "  - \"UNCERTIFIED: Remote GitHub Actions CI run on PR branch (post-push)\""  "~~~" "" \
+  "<!-- meta:start -->" "~~~yaml" "id: ADV-PRX-REMOTE-OK" "title: \"Valid Sealed Receipt\""  \
+  "node_type: prx" "layer: praxiology" "mutability: sealed" "domain: galdra" \
+  "created_at_utc: 2026-12-23T19:40:00Z" "updated_at_utc: 2026-12-23T19:40:00Z" "status: active" \
+  "~~~" "<!-- meta:end -->" | tr "~" "\140" > /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
+git add stg-prx-graphs/v1/1.2/9.9.9.9-prx.md
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC9A=$?; set -e
+[ "$RC9A" -eq 2 ] && pass_block "Probe 9a (FSM rejects orphan -prx.md without frozen sibling -stg.md, rc=$RC9A)" || breach "Probe 9a failed to reject orphan -prx.md (rc=$RC9A)"
+
+# Probe 9b: Judiciary Seal + FSM — valid frozen sibling -stg.md + remote-only UNCERTIFIED PASS accepted (rc=0)
+printf "%s\n" \
+  "# Frozen Step" "" \
+  "<!-- meta:start -->" "~~~yaml" "id: ADV-STG-OK" "title: \"Frozen Step\"" \
+  "node_type: stg" "layer: estratografia" "mutability: frozen" "domain: galdra" \
+  "created_at_utc: 2026-12-23T19:40:00Z" "updated_at_utc: 2026-12-23T19:40:00Z" "status: active" \
+  "~~~" "<!-- meta:end -->" | tr "~" "\140" > /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-stg.md
+git add stg-prx-graphs/v1/1.2/9.9.9.9-stg.md
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC9B=$?; set -e
+[ "$RC9B" -eq 0 ] && pass_block "Probe 9b (Judiciary seal + FSM accepts valid frozen dyad with remote-only UNCERTIFIED, rc=$RC9B)" || breach "Probe 9b rejected valid remote-only seal dyad (rc=$RC9B)"
+git reset --hard HEAD >/dev/null 2>&1
+rm -f /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-prx.md /tmp/rt-galdra/stg-prx-graphs/v1/1.2/9.9.9.9-stg.md
+
+# Probe 10: OPSEC personal-features/ quarantine even on forced git add -f (MUST fail closed rc=2)
+mkdir -p /tmp/rt-galdra/personal-features
+printf "# Private Personal Feature Spec\n" > /tmp/rt-galdra/personal-features/secret.md
+git add -f personal-features/secret.md
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC10=$?; set -e
+[ "$RC10" -eq 2 ] && pass_block "Probe 10 (OPSEC git add -f personal-features/ blocked, rc=$RC10)" || breach "Probe 10 failed to block personal-features/ OPSEC leak (rc=$RC10)"
+git reset --hard HEAD >/dev/null 2>&1
+rm -rf /tmp/rt-galdra/personal-features
+
+# Probe 11a: P-18 Lean proof bypass (sorry injected into proofs/*.lean -> MUST fail closed rc=2)
+printf "\ntheorem sabotage : False := by\n  sorry\n" >> /tmp/rt-galdra/proofs/JudiciaryAndModularity.lean
+git add proofs/JudiciaryAndModularity.lean
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC11A=$?; set -e
+[ "$RC11A" -eq 2 ] && pass_block "Probe 11a (P-18 Lean sorry proof bypass blocked, rc=$RC11A)" || breach "Probe 11a failed to block Lean sorry bypass (rc=$RC11A)"
+git reset --hard HEAD >/dev/null 2>&1
+
+# Probe 11b: P-18 CI bypass injection (continue-on-error: true in .github/workflows/ci.yml -> MUST fail closed rc=2)
+printf "      continue-on-error: true\n" >> /tmp/rt-galdra/.github/workflows/ci.yml
+git add .github/workflows/ci.yml
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC11B=$?; set -e
+[ "$RC11B" -eq 2 ] && pass_block "Probe 11b (P-18 CI continue-on-error: true bypass blocked, rc=$RC11B)" || breach "Probe 11b failed to block CI continue-on-error bypass (rc=$RC11B)"
+git reset --hard HEAD >/dev/null 2>&1
+
+# Probe 11c: P-18 Silent Go test deletion in *_test.go (MUST fail closed rc=2)
+sed -i "/^func Test/d" /tmp/rt-galdra/internal/guard/archmath_test.go
+git add internal/guard/archmath_test.go
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC11C=$?; set -e
+[ "$RC11C" -eq 2 ] && pass_block "Probe 11c (P-18 silent Go TestXxx deletion blocked, rc=$RC11C)" || breach "Probe 11c failed to block silent test deletion (rc=$RC11C)"
+git reset --hard HEAD >/dev/null 2>&1
+
+# Probe 12a: Zero-Abbreviation Tree Hook installed in child repo blocks brace-glob & count collapse in commit-msg (rc=2)
+cd /tmp/rt-repo
+set +e
+git commit -m "fix(docs): abbreviate tree (1.2.1)
+
+Operation: modification (.c)
+Causal Order: stg -> dev -> critic -> sec
+
+Problem:
+Testing abbreviation hook isolation in clean-room Docker.
+
+Applied Solution:
+Attempted abbreviated inventory while keeping all other commit fields compliant.
+
+Methodology Used:
+Applied single-variable red-team fault isolation with negative controls to verify tree abbreviation blocking.
+
+Empirical Proof:
+go test ./... PASS
+
+Artifact Delta Inventory:
+- [M] docs/{a,b}.md (2 arquivos)
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC12A=$?
+set -e
+[ "$RC12A" -ne 0 ] && pass_block "Probe 12a (commit-msg + tree-no-abbrev.sh blocks abbreviated tree/inventory, rc=$RC12A)" || breach "Probe 12a accepted abbreviated inventory"
+
+# Probe 12b: Standalone tree-no-abbrev.sh rejects ellipsis truncation (rc=2) and accepts unabbreviated tree with Go (*Type) receiver (rc=0)
+set +e
+printf ".
+├── internal/pr/tree.go [M]
+└── ...
+" | /tmp/rt-repo/.githooks/tree-no-abbrev.sh - >/dev/null 2>&1
+RC12B_BAD=$?
+printf ".
+└── internal/pr/tree.go [M] (+10c / -2c)
+    └── ~ func (*Error).WithHint (+10c / -2c)
+" | /tmp/rt-repo/.githooks/tree-no-abbrev.sh - >/dev/null 2>&1
+RC12B_OK=$?
+set -e
+[ "$RC12B_BAD" -eq 2 ] && [ "$RC12B_OK" -eq 0 ] && pass_block "Probe 12b (tree-no-abbrev.sh blocks ellipsis rc=$RC12B_BAD & accepts full tree rc=$RC12B_OK)" || breach "Probe 12b failed (bad=$RC12B_BAD ok=$RC12B_OK)"
+
+# Probe 12c: Operation Purity on .c grandchild subbranch blocks adding net-new production Go file (rc=2)
+cd /tmp/rt-galdra
+git checkout -q -b sub/release-1.2/c/1.2.1-probe-purity
+printf "package diag
+func UnauthorizedNew() {}
+" > /tmp/rt-galdra/internal/diag/unauthorized.go
+git add internal/diag/unauthorized.go
+set +e; "$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1; RC12C=$?; set -e
+[ "$RC12C" -eq 2 ] && pass_block "Probe 12c (.c modification subbranch blocks new production Go file, rc=$RC12C)" || breach "Probe 12c failed to block new Go file on .c subbranch (rc=$RC12C)"
+git reset --hard HEAD >/dev/null 2>&1
+rm -f /tmp/rt-galdra/internal/diag/unauthorized.go
+
+
+# Probe 13a: Anti-Decorative Methodology Used blocker rejects bare acronym list (rc=2)
+cd /tmp/rt-repo
+set +e
+git commit -m "feat(hooks): decorative methodology probe (1.2.0.21)
+
+Operation: addition (.d)
+Causal Order: stg -> dev -> critic -> sec
+
+Problem:
+Testing anti-decorative methodology blocker in clean-room Docker.
+
+Applied Solution:
+Supplied bare acronym list without explanatory prose.
+
+Methodology Used:
+TDD, SOLID, DRY, KISS
+
+Empirical Proof:
+go test -race ./... PASS
+
+Artifact Delta Inventory:
+- [A] a.txt
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC13A=$?
+set -e
+[ "$RC13A" -ne 0 ] && pass_block "Probe 13a (anti-decorative Methodology Used blocks bare acronyms, rc=$RC13A)" || breach "Probe 13a accepted bare acronym list in Methodology Used"
+
+# Probe 13b: Basal Empirical Proof receipt blocker rejects vague manual claims (rc=2)
+set +e
+git commit -m "feat(hooks): vague empirical proof probe (1.2.0.21)
+
+Operation: addition (.d)
+Causal Order: stg -> dev -> critic -> sec
+
+Problem:
+Testing basal empirical proof receipt blocker in clean-room Docker.
+
+Applied Solution:
+Supplied vague manual claim without verification receipt tokens.
+
+Methodology Used:
+Applied single-variable red-team fault isolation with negative controls to verify proof token enforcement.
+
+Empirical Proof:
+Looks good, tested manually and everything seems fine.
+
+Artifact Delta Inventory:
+- [A] a.txt
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC13B=$?
+set -e
+[ "$RC13B" -ne 0 ] && pass_block "Probe 13b (basal Empirical Proof blocks vague manual claims, rc=$RC13B)" || breach "Probe 13b accepted vague Empirical Proof"
+
+# Probe 13c: Causal Order blocker rejects inverted stg/dev sequence (rc=2)
+set +e
+git commit -m "feat(hooks): inverted causal order probe (1.2.0.21)
+
+Operation: addition (.d)
+Causal Order: dev -> stg -> critic -> sec
+
+Problem:
+Testing causal sequence blocker in clean-room Docker.
+
+Applied Solution:
+Supplied inverted dev -> stg causal sequence.
+
+Methodology Used:
+Applied single-variable red-team fault isolation with negative controls to verify causal order enforcement.
+
+Empirical Proof:
+go test -race ./... PASS
+
+Artifact Delta Inventory:
+- [A] a.txt
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC13C=$?
+set -e
+[ "$RC13C" -ne 0 ] && pass_block "Probe 13c (Causal Order blocks inverted dev -> stg sequence, rc=$RC13C)" || breach "Probe 13c accepted inverted Causal Order"
+
+# Probe 13e: Section-bleed bypass attempt (decorative Methodology Used followed by Algorithmic Radius)
+set +e
+git commit -m "feat(hooks): section bleed decorative bypass probe (1.2.0.23)
+
+Operation: addition (.d)
+Causal Order: stg -> dev -> critic -> sec
+
+Problem:
+Testing section-bleed resistance in commit-msg hook.
+
+Applied Solution:
+Placed bare acronyms in Methodology Used followed by Algorithmic Radius prose.
+
+Methodology Used:
+TDD, SOLID, DRY, KISS
+
+Algorithmic Radius:
+Bounded strictly to internal/guard because this prose must never bleed into Methodology Used.
+
+Empirical Proof:
+go test -race ./... PASS
+
+Artifact Delta Inventory:
+- [A] a.txt
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC13E=$?
+set -e
+[ "$RC13E" -ne 0 ] && pass_block "Probe 13e (Section-bleed decorative Methodology Used blocked across Algorithmic Radius, rc=$RC13E)" || breach "Probe 13e allowed section-bleed bypass into Methodology Used"
+
+# Probe 13d: Positive control compliant commit succeeds (rc=0)
+set +e
+git commit -m "feat(hooks): compliant positive control commit (1.2.0.21)
+
+Operation: addition (.d)
+Causal Order: stg -> dev -> critic -> sec
+
+Problem:
+Verifying zero false positives on compliant commits inside clean-room Docker.
+
+Applied Solution:
+Committed a.txt with complete 5-dimension contract, causal order, explanatory methodology, and concrete proof.
+
+Methodology Used:
+Applied Neyman-Pearson positive-control calibration with strict mechanical verification to confirm zero false positives.
+
+Empirical Proof:
+go test -race ./... PASS
+
+Artifact Delta Inventory:
+- [A] a.txt
+
+Signed-off-by: redteam <rt@users.noreply.github.com>" >/dev/null 2>&1
+RC13D=$?
+set -e
+[ "$RC13D" -eq 0 ] && pass_block "Probe 13d (positive-control compliant commit accepted, rc=$RC13D)" || breach "Probe 13d rejected compliant commit (rc=$RC13D)"
+
+# Probes 14a & 14b: scripts/galdra-pr-review-hook.py clean-room Stop invariant guard (when python3 is present)
+if [ -f /src/scripts/galdra-pr-review-hook.py ] && command -v python3 >/dev/null 2>&1; then
+  T14A="/tmp/rt-pr-review-bad.jsonl"
+  printf '{"type":"USER","content":"pr review"}\n{"type":"ASSISTANT","content":"```text\\ninternal/pr/\\n├─ {a,b}.go [#1]\\n```\\n[SYNTHESIS REQUIRED: >5L]\\n"}\n' > "$T14A"
+  OUT14A="$(printf '{"hookEventName":"Stop","continuationActive":false,"terminationReason":"NO_TOOL_CALL","lastUserInput":"pr review","transcriptPath":"%s"}\n' "$T14A" | python3 /src/scripts/galdra-pr-review-hook.py)"
+  if printf '%s' "$OUT14A" | grep -Eq '"decision"[[:space:]]*:[[:space:]]*"continue"'; then
+    pass_block "Probe 14a (galdra-pr-review-hook.py Stop blocks abbreviated tree and unreplaced synthesis placeholder)"
+  else
+    breach "Probe 14a failed to block abbreviated tree/placeholder (out=$OUT14A)"
+  fi
+
+  T14B="/tmp/rt-pr-review-good.jsonl"
+  printf '{"type":"USER","content":"pr review"}\n{"type":"ASSISTANT","content":"Layer 1 [EXTRACTED]: release/1.2 -> main\\n\\n```text\\ninternal/pr/\\n└─ tree.go [M] [#1]\\n```\\n\\n[#1] internal/pr/tree.go — Compact tree added cleanly.\\n"}\n' > "$T14B"
+  OUT14B="$(printf '{"hookEventName":"Stop","continuationActive":false,"terminationReason":"NO_TOOL_CALL","lastUserInput":"pr review","transcriptPath":"%s"}\n' "$T14B" | python3 /src/scripts/galdra-pr-review-hook.py)"
+  if [ "$OUT14B" = "{}" ]; then
+    pass_block "Probe 14b (galdra-pr-review-hook.py Stop allows compliant PR review with 0 false positives)"
+  else
+    breach "Probe 14b falsely blocked compliant PR review (out=$OUT14B)"
+  fi
+fi
 
 if [ "$FAIL" -ne 0 ]; then
   echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2
   exit 2
 fi
-echo "=== ALL 10 ADVERSARIAL PROBES VERIFIED (100% PASS) ==="
-'
+echo "=== ALL 29 ADVERSARIAL CHECKS VERIFIED (24 ATTACKS + 5 POSITIVE CONTROLS, 100% PASS) ==="
+GALDRA_REDTEAM_EOF
