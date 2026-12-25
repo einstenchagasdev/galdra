@@ -62,8 +62,8 @@ func TestVerifyHooksJSONDualSchemaAndSabotageControls(t *testing.T) {
 	t.Run("valid_antigravity_prefix_manifest_pass", func(t *testing.T) {
 		hooksPath, manifestPath, _ := setupAntigravityHookInstall(t, healthyScript, true)
 		rep, err := VerifyHooksJSON(hooksPath, manifestPath)
-		if err != nil || !rep.OK || rep.Client != "antigravity" || len(rep.Checks) != 7 {
-			t.Fatalf("expected healthy 7-check Antigravity report, got err=%v rep=%+v", err, rep)
+		if err != nil || !rep.OK || rep.Client != "antigravity" || len(rep.Checks) != 10 {
+			t.Fatalf("expected healthy 10-check Antigravity report, got err=%v rep=%+v", err, rep)
 		}
 	})
 
@@ -80,6 +80,30 @@ func TestVerifyHooksJSONDualSchemaAndSabotageControls(t *testing.T) {
 		rep, err := VerifyHooksJSON(hooksPath, "")
 		if err != nil || !rep.OK || rep.Client != "claude" {
 			t.Fatalf("expected healthy Claude nested report, got err=%v rep=%+v", err, rep)
+		}
+	})
+
+	t.Run("valid_third_party_python_sibling_zero_false_positive", func(t *testing.T) {
+		_, _, binPath := setupAntigravityHookInstall(t, healthyScript, true)
+		dir := t.TempDir()
+		helper := filepath.Join(dir, "helper.py")
+		_ = os.WriteFile(helper, []byte("#!/bin/sh\necho '{}'\n"), 0o755)
+		hooksPath := filepath.Join(dir, "hooks.json")
+		mixedJSON := fmt.Sprintf(`{
+  "galdra-pr-review": {
+    "enabled": true,
+    "PreInvocation": [{"type": "command", "command": "%s hook pre-invocation"}],
+    "Stop": [{"type": "command", "command": "%s hook stop"}]
+  },
+  "uranus-helper": {
+    "enabled": true,
+    "Stop": [{"type": "command", "command": "%s"}]
+  }
+}`, binPath, binPath, helper)
+		_ = os.WriteFile(hooksPath, []byte(mixedJSON), 0o644)
+		rep, err := VerifyHooksJSON(hooksPath, "")
+		if err != nil || !rep.OK {
+			t.Fatalf("expected third-party non-galdra python sibling to pass with zero false positives, got err=%v rep=%+v", err, rep)
 		}
 	})
 
@@ -114,6 +138,106 @@ func TestVerifyHooksJSONDualSchemaAndSabotageControls(t *testing.T) {
 		rep, err := VerifyHooksJSON(hooksPath, "")
 		if err != nil || rep.OK || checkStatus(rep, "zero_dead_wildcard_hooks") != "fail" {
 			t.Fatalf("expected dead wildcard failure, got err=%v rep=%+v", err, rep)
+		}
+	})
+
+	t.Run("sabotage_retired_python_galdra_hook", func(t *testing.T) {
+		_, _, binPath := setupAntigravityHookInstall(t, healthyScript, true)
+		dir := t.TempDir()
+		hooksPath := filepath.Join(dir, "hooks.json")
+		legacy := fmt.Sprintf(`{
+  "galdra-pr-review": {
+    "PreInvocation": [{"type": "command", "command": "%s hook pre-invocation"}],
+    "Stop": [{"type": "command", "command": "%s hook stop"}]
+  },
+  "galdra-lifecycle": {
+    "SessionStart": [{"type": "command", "command": "python3 ./hooks/galdra_harness_guard.py"}]
+  }
+}`, binPath, binPath)
+		_ = os.WriteFile(hooksPath, []byte(legacy), 0o644)
+		rep, err := VerifyHooksJSON(hooksPath, "")
+		if err != nil || rep.OK || checkStatus(rep, "zero_retired_legacy_hooks") != "fail" {
+			t.Fatalf("expected retired python galdra hook failure, got err=%v rep=%+v", err, rep)
+		}
+	})
+
+	t.Run("sabotage_sibling_plugin_legacy_drift", func(t *testing.T) {
+		_, _, binPath := setupAntigravityHookInstall(t, healthyScript, true)
+		cfgDir := t.TempDir()
+		hooksPath := filepath.Join(cfgDir, "hooks.json")
+		clean := fmt.Sprintf(`{
+  "galdra-pr-review": {
+    "enabled": true,
+    "PreInvocation": [{"type": "command", "command": "%s hook pre-invocation"}],
+    "Stop": [{"type": "command", "command": "%s hook stop"}]
+  }
+}`, binPath, binPath)
+		_ = os.WriteFile(hooksPath, []byte(clean), 0o644)
+		pluginDir := filepath.Join(cfgDir, "plugins", "galdra")
+		_ = os.MkdirAll(pluginDir, 0o755)
+		stalePlugin := `{
+  "galdra-lifecycle": {
+    "enabled": true,
+    "PreInvocation": [{"type": "command", "command": "python3 ./hooks/galdra_harness_guard.py"}]
+  }
+}`
+		_ = os.WriteFile(filepath.Join(pluginDir, "hooks.json"), []byte(stalePlugin), 0o644)
+		rep, err := VerifyHooksJSON(hooksPath, "")
+		if err != nil || rep.OK || checkStatus(rep, "zero_retired_legacy_hooks") != "fail" || checkStatus(rep, "zero_duplicate_galdra_hooks") != "fail" {
+			t.Fatalf("expected sibling plugin legacy+duplicate drift failure, got err=%v rep=%+v", err, rep)
+		}
+	})
+
+	t.Run("sabotage_deprecated_ephemeral_message_key", func(t *testing.T) {
+		_, _, binPath := setupAntigravityHookInstall(t, healthyScript, true)
+		hooksPath := filepath.Join(t.TempDir(), "hooks.json")
+		deprecated := fmt.Sprintf(`{
+  "galdra-pr-review": {
+    "enabled": true,
+    "PreInvocation": [{"type": "command", "command": "%s hook pre-invocation", "ephemeralMessage": "legacy"}],
+    "Stop": [{"type": "command", "command": "%s hook stop"}]
+  }
+}`, binPath, binPath)
+		_ = os.WriteFile(hooksPath, []byte(deprecated), 0o644)
+		rep, err := VerifyHooksJSON(hooksPath, "")
+		if err != nil || rep.OK || checkStatus(rep, "zero_retired_legacy_hooks") != "fail" {
+			t.Fatalf("expected deprecated ephemeralMessage key failure, got err=%v rep=%+v", err, rep)
+		}
+	})
+
+	t.Run("sabotage_duplicate_galdra_event_blocks", func(t *testing.T) {
+		_, _, binPath := setupAntigravityHookInstall(t, healthyScript, true)
+		hooksPath := filepath.Join(t.TempDir(), "hooks.json")
+		dup := fmt.Sprintf(`{
+  "galdra-pr-review": {
+    "PreInvocation": [{"type": "command", "command": "%s hook pre-invocation"}],
+    "Stop": [{"type": "command", "command": "%s hook stop"}]
+  },
+  "galdra-extra": {
+    "PreInvocation": [{"type": "command", "command": "%s hook pre-invocation"}]
+  }
+}`, binPath, binPath, binPath)
+		_ = os.WriteFile(hooksPath, []byte(dup), 0o644)
+		rep, err := VerifyHooksJSON(hooksPath, "")
+		if err != nil || rep.OK || checkStatus(rep, "zero_duplicate_galdra_hooks") != "fail" {
+			t.Fatalf("expected duplicate galdra event failure, got err=%v rep=%+v", err, rep)
+		}
+	})
+
+	t.Run("sabotage_unmapped_galdra_subcommand", func(t *testing.T) {
+		_, _, binPath := setupAntigravityHookInstall(t, healthyScript, true)
+		hooksPath := filepath.Join(t.TempDir(), "hooks.json")
+		unmapped := fmt.Sprintf(`{
+  "galdra-pr-review": {
+    "PreInvocation": [{"type": "command", "command": "%s hook pre-invocation"}],
+    "SessionStart": [{"type": "command", "command": "%s legacy-obsolete-cmd"}],
+    "Stop": [{"type": "command", "command": "%s hook stop"}]
+  }
+}`, binPath, binPath, binPath)
+		_ = os.WriteFile(hooksPath, []byte(unmapped), 0o644)
+		rep, err := VerifyHooksJSON(hooksPath, "")
+		if err != nil || rep.OK || checkStatus(rep, "canonical_galdra_commands_only") != "fail" {
+			t.Fatalf("expected unmapped galdra subcommand failure, got err=%v rep=%+v", err, rep)
 		}
 	})
 
