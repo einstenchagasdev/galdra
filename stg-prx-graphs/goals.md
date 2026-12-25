@@ -7,7 +7,7 @@
 - **Sealed Main Baseline:** `1.1.0` (Published public release `v1.1.0` at `a0dae5e`, GitHub Actions Run `50931112667` PASS, double-build SHA-256 verified)
 - **Active Minor In Flight:** `1.2.0` (Merged: PR #4 `1.2.0.1` Annotated PR Blast-Radius Tree & ADRs 0002/0003; PR #5 `1.2.0.2` `galdra init` with Go 1.27 `os.OpenRoot`, atomic preflight, `--dry-run`, and DAG budget caps; PR #7 Strategic Refraction ADR)
 - **Versioning & PR Law (ADR 0002 + Empirical PR Bounds):** Every Pull Request represents 1 orthogonally refracted (or causally coupled summed) problem satisfying Empirical SmartBear/Google PR Bounds (`<= 10` semantic code files AND `<= 400` executable production SLOC, with typed `google_lsc_mechanical_refactor` and `lean4_machine_checked_proof` exceptions) and displays its Canonical PR Identity Card, Semantic Leaf Diff, and Annotated Blast-Radius Tree (`galdra pr preview` / `galdra pr review`) for Human Sovereign Approval (`alakazam`).
-- **Anti-Vulgarization & Math Law (ADR 0003):** Invariant-first reuse, categorical grouping once `internal/` exceeds 12 packages (currently `8` flat packages), pragmatic minimum math (Boolean/FSM/order invariants, optional Lean 4 on VPS), and explicit `[EMPIRICAL]` vs `[AUTHORIAL HYPOTHESIS]` separation.
+- **Anti-Vulgarization & Math Law (ADR 0003):** Invariant-first reuse, categorical grouping once `internal/` exceeds 12 packages (currently `10` flat packages), pragmatic minimum math (Boolean/FSM/order invariants, optional Lean 4 on VPS), and explicit `[EMPIRICAL]` vs `[AUTHORIAL HYPOTHESIS]` separation.
 - **Active WIP Lock:** `WIP = 1` (Nephele child fabrication paused until further notice).
 
 ## 2. Strategic Diagnosis (Rumelt Kernel)
@@ -53,13 +53,13 @@
   state: in-progress
   depends: 1.1.0
   open: Refracted galdra rec/hrc/eng/full operational pipeline slices after release/1.2 promotion
-  d_pulse: 1.2.0.1-1.2.0.5 on main; 1.2.0.6-1.2.0.24 accumulated on release/1.2 (Judiciary seal, Empirical Bounds, DSM, Lean 4 14/14, P-18 anti-dilution, FlowFSM Q0..Q7, Adaptive <=5L/>5L Semantic Leaf Diff, micro ANSI color, delivery-pr-review skill+hook, causal commit-msg, intermediate-branch CI, 25/25 SKILL.md frontmatter guard)
+  d_pulse: 1.2.0.1-1.2.0.24 on main (PR #16 merged at a819f07); 1.2.0.25-1.2.2.29 accumulated on release/1.2 (Semantic Conservation + Lean 4 19/19, causal box-drawing map, <5s pr short + [FORMAL] + go/scanner micro color + robotic receipt, pure-projection scoreboard + zero-DB adopter ledger, native Go hook kernel + dual-schema Gaia-inspired hook doctor + security-surfaces.md OPSEC quarantine + Syncthing .stignore mobile-sync check, zero-duplicate CI concurrency, and 34/34 clean-room Docker probes)
   path: stg-prx-graphs/v1/1.2/
 ```
 
 ## 4. Promotion Blockers & House Handoff
 
-- **Blocker for `v1.2.0` Seal:** Promote `release/1.2` (`1.2.0.6`..`1.2.0.24`) to `main` and deliver orthogonally refracted `.d` slices for `rec`, `hrc`, `eng`, and `full` under `skills/engagement/prx/development/SKILL.md` with Read-Only Critic `PASS` (`skills/engagement/critic/read-only-audit/SKILL.md`).
+- **Blocker for `v1.2.0` Seal:** Promote `release/1.2` (`1.2.0.25`..`1.2.2.29`) to `main` and deliver orthogonally refracted `.d` slices for `rec`, `hrc`, `eng`, and `full` under `skills/engagement/prx/development/SKILL.md` with Read-Only Critic `PASS` (`skills/engagement/critic/read-only-audit/SKILL.md`).
 - **House Handoff:** New Minor planning delegates to `skills/engagement/stg/minor/SKILL.md`; production defects on `main` delegate to `skills/engagement/prx/patch/SKILL.md`; `.d` slices delegate to `skills/engagement/prx/development/SKILL.md`.
 
 ## 5. Explicit Non-Goals & Reconsideration Triggers
@@ -76,7 +76,7 @@ layer: estratografia
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-22T05:54:00Z
+updated_at_utc: 2026-12-25T04:12:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/adr-graph/0002-pr-minimal-dependency-closure-and-blast-radius.md"
@@ -87,6 +87,10 @@ governed_by:
   - "docs/adr-graph/semantic-leaf-diff-and-pr-review-contract.md"
   - "docs/adr-graph/branch-only-engineering-and-personal-features-isolation.md"
   - "docs/adr-graph/intermediate-branch-ci-flow-fsm-and-isolated-test-profiles.md"
+  - "docs/adr-graph/unabbreviated-trees-operation-purity-and-subbranch-dag.md"
+  - "docs/adr-graph/legislative-mode-and-phi-scheduling.md"
+  - "docs/adr-graph/semantic-conservation-pr-as-approval-and-stale-base.md"
+  - "docs/adr-graph/git-native-zero-db-adopter-ledger.md"
 status: active
 ```
 <!-- meta:end -->

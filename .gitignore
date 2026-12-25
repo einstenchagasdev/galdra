@@ -15,6 +15,7 @@
 # Secrets & keystores (Class 0 quarantine)
 /personal-features/
 PENDENCES.md
+security-surfaces.md
 *.local.md
 *.private.md
 .env

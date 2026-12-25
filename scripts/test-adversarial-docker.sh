@@ -459,9 +459,58 @@ if [ -f /src/scripts/galdra-pr-review-hook.py ] && command -v python3 >/dev/null
   fi
 fi
 
+# Probe 15: Force-staging quarantined security-surfaces.md blocked by galdra dag check --staged (rc=2)
+cd /tmp/rt-galdra
+printf '# Local Security Surfaces\n' > security-surfaces.md
+git add -f security-surfaces.md
+set +e
+"$PREFIX/bin/galdra" dag check --staged --json >/dev/null 2>&1
+RC15=$?
+set -e
+git reset -q HEAD security-surfaces.md
+rm -f security-surfaces.md
+[ "$RC15" -eq 2 ] && pass_block "Probe 15 (force-staged security-surfaces.md blocked by galdra dag check --staged, rc=$RC15)" || breach "Probe 15 failed to block security-surfaces.md (rc=$RC15)"
+
+# Probe 16a: Positive control — galdra hook doctor passes on freshly installed hooks.json + manifest.sha256 (rc=0)
+set +e
+"$PREFIX/bin/galdra" hook doctor --hooks-file "$PREFIX/share/galdra/hooks.json" --manifest "$PREFIX/share/galdra/manifest.sha256" --json >/dev/null 2>&1
+RC16A=$?
+set -e
+[ "$RC16A" -eq 0 ] && pass_block "Probe 16a (galdra hook doctor verified freshly installed hooks.json + manifest.sha256, rc=$RC16A)" || breach "Probe 16a rejected clean installed hooks.json (rc=$RC16A)"
+
+# Probe 16b: 1-byte tamper of installed hooks.json causes galdra hook doctor to fail closed (rc=2)
+cp "$PREFIX/share/galdra/hooks.json" /tmp/rt-hooks.json.bak
+printf ' ' >> "$PREFIX/share/galdra/hooks.json"
+set +e
+"$PREFIX/bin/galdra" hook doctor --hooks-file "$PREFIX/share/galdra/hooks.json" --manifest "$PREFIX/share/galdra/manifest.sha256" --json >/dev/null 2>&1
+RC16B=$?
+set -e
+mv -f /tmp/rt-hooks.json.bak "$PREFIX/share/galdra/hooks.json"
+[ "$RC16B" -eq 2 ] && pass_block "Probe 16b (1-byte tamper of hooks.json blocked by galdra hook doctor, rc=$RC16B)" || breach "Probe 16b failed to reject tampered hooks.json (rc=$RC16B)"
+
+# Probe 17a: Native Go galdra hook stop blocks BOTH Anti-PM-Blind (e) and missing [FORMAL] (f)
+T17A="/tmp/rt-go-stop-bad.jsonl"
+printf '{"type":"USER","content":"pr review"}\n{"type":"ASSISTANT","content":"release/1.2 -> main\\n\\n```text\\ninternal/pr/\\n└─ short.go [M] [#1]\\n```\\n"}\n' > "$T17A"
+OUT17A="$(printf '{"hookEventName":"Stop","continuationActive":false,"terminationReason":"NO_TOOL_CALL","lastUserInput":"pr review","transcriptPath":"%s"}\n' "$T17A" | "$PREFIX/bin/galdra" hook stop)"
+if printf '%s' "$OUT17A" | grep -Eq '"decision"[[:space:]]*:[[:space:]]*"continue"' && printf '%s' "$OUT17A" | grep -q 'Invariant (e)' && printf '%s' "$OUT17A" | grep -q 'Invariant (f)'; then
+  pass_block "Probe 17a (native galdra hook stop blocks Anti-PM-Blind (e) and missing [FORMAL] (f))"
+else
+  breach "Probe 17a failed to block (e)+(f) (out=$OUT17A)"
+fi
+
+# Probe 17b: Positive control — native Go galdra hook stop allows compliant PR review with branches + problem sentence + [FORMAL] + unabbreviated tree
+T17B="/tmp/rt-go-stop-good.jsonl"
+printf '{"type":"USER","content":"pr review"}\n{"type":"ASSISTANT","content":"Layer 1 [EXTRACTED]: release/1.2 -> main\\nLayer 2 [CONTRACT-DERIVED]: Problem: Eliminates Python runtime coupling by migrating harness hooks into the static Go binary.\\n[FORMAL] H(x) = sha256(hooks.json) == manifest.sha256 => exit 0\\n\\n```text\\ninternal/hook/\\n└─ doctor.go [M] [#1]\\n```\\n\\n[#1] internal/hook/doctor.go — Verifies installed hooks.json against manifest.sha256.\\n"}\n' > "$T17B"
+OUT17B="$(printf '{"hookEventName":"Stop","continuationActive":false,"terminationReason":"NO_TOOL_CALL","lastUserInput":"pr review","transcriptPath":"%s"}\n' "$T17B" | "$PREFIX/bin/galdra" hook stop)"
+if [ "$OUT17B" = "{}" ]; then
+  pass_block "Probe 17b (native galdra hook stop allows compliant PR review with 0 false positives)"
+else
+  breach "Probe 17b falsely blocked compliant PR review (out=$OUT17B)"
+fi
+
 if [ "$FAIL" -ne 0 ]; then
   echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2
   exit 2
 fi
-echo "=== ALL 29 ADVERSARIAL CHECKS VERIFIED (24 ATTACKS + 5 POSITIVE CONTROLS, 100% PASS) ==="
+echo "=== ALL 34 ADVERSARIAL CHECKS VERIFIED (27 ATTACKS + 7 POSITIVE CONTROLS, 100% PASS) ==="
 GALDRA_REDTEAM_EOF
