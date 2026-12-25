@@ -55,7 +55,7 @@ Every Legislative Mode response MUST deliver four concrete artifacts while keepi
 
 - **Hard Deliberation Boundary:** End every Legislative Mode output at an explicit **`HUMAN GO`** decision gate asking the human signatory to ratify, reorder, or prune the projected waves. Never silently start writing production code in the same turn without authorization.
 - **Downstream Handoff:** Once ratified, update `stg-prx-graphs/goals.md` via `skills/engagement/stg/goals/SKILL.md` and refract the winning top-$\Phi(x)$ wave into write-disjoint `.d` PR slices (`<= 10` semantic files, `<= 400` executable SLOC, 1 `.d` = 1 branch = 1 PR) via `skills/engagement/prx/development/SKILL.md`.
-- **Dual-Track Continuity:** Outside active Legislative deliberation, every operational turn closes with explicit **`.d` Track (Scheduled / Deterministic)** vs. **`.c` Track (Proactive / Silicon Awareness)** guidance grounded in $\Phi(x)$.
+- **Dedicated Planning Boundary:** Legislative blueprints and $\Phi(x)$ queue re-ordering execute strictly inside dedicated planning turns; do NOT emit compulsory Dual-Track or next-action footers on completed execution receipts, thinking traces, or non-planning turns.
 
 ## 5. Negative Operational Limits (Anti-Analysis-Paralysis Law)
 

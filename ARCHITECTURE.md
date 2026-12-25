@@ -108,6 +108,6 @@ Galdra operates primarily as a harness-agnostic static Go CLI + decoupled `skill
 
 ## 7. Navigation Map
 
-- **Specifications:** `docs/spec-graph/cli-and-errors.md` · `docs/spec-graph/distribution-and-ci.md` · `docs/spec-graph/causal-flow-and-feature-map.md` · `docs/spec-graph/control-plane-and-substrates.md` · `docs/spec-graph/child-topologies.md`
+- **Specifications:** `docs/spec-graph/cli-and-errors.md` · `docs/spec-graph/distribution-and-ci.md` · `docs/spec-graph/hooks-lifecycle-map.md` · `docs/spec-graph/causal-flow-and-feature-map.md` · `docs/spec-graph/control-plane-and-substrates.md` · `docs/spec-graph/child-topologies.md`
 - **Axioms:** `docs/axioms-graph/system-topologies.md` · `docs/axioms-graph/meta-engineering.md` · `docs/axioms-graph/epistemic-layers.md` · `docs/axioms-graph/separation-of-powers.md` · `docs/axioms-graph/document-substrate.md`
 - **Causal Decisions, Research & Execution Radar:** `docs/adr-graph/sota-base-fundamentals-history-root-and-thesis-kill.md` · `docs/adr-graph/mathematical-sterilization-and-zero-trust-kernel.md` · `research/README.md` · `stg-prx-graphs/v2/2-stg.md` · `stg-prx-graphs/goals.md`
