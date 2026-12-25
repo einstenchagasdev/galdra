@@ -15,7 +15,7 @@ set -euo pipefail
 #      galdra pr short (<5s), and Staff Pre-Main DAG reversibility via galdra dag prune
 #      (immutable main refused exit 2; unmerged branch pruned with backup ref & restored losslessly).
 
-export PATH="/usr/local/go/bin:${HOME}/go/bin:${PATH}"
+export PATH="${HOME}/.local/bin:/usr/local/go/bin:${HOME}/go/bin:${PATH}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${GALDRA_DOCKER_IMAGE:-agy-sandbox:trixie}"
 EXT_REPO_URL="${GALDRA_EXT_OSS_URL:-https://github.com/tailscale/golink.git}"
@@ -31,12 +31,13 @@ trap 'rm -f "${TMP_BIN}"' EXIT
 
 (cd "${REPO_ROOT}" && CGO_ENABLED=0 go build -trimpath -o "${TMP_BIN}" ./cmd/galdra)
 
+HOST_GOROOT="$(go env GOROOT 2>/dev/null || true)"
 GO_MOUNT=()
-if [ -d /usr/local/go ]; then
-  GO_MOUNT=(-v "/usr/local/go:/usr/local/go:ro")
+if [ -n "${HOST_GOROOT}" ] && [ -d "${HOST_GOROOT}" ]; then
+  GO_MOUNT=(-v "${HOST_GOROOT}:/usr/local/go:ro")
 fi
 
-docker run --rm \
+docker run --rm -i \
   -v "${REPO_ROOT}:/src:ro" \
   -v "${TMP_BIN}:/tmp/galdra-bin:ro" \
   "${GO_MOUNT[@]}" \
@@ -45,7 +46,7 @@ docker run --rm \
   "${IMAGE}" bash -s <<'GALDRA_EXT_OSS_EOF'
 set -euo pipefail
 export PATH="/usr/local/go/bin:/root/go/bin:$PATH"
-export GOCACHE=/tmp/ext-gocache GOPATH=/tmp/ext-gopath
+export GOROOT=/usr/local/go GOCACHE=/tmp/ext-gocache GOPATH=/tmp/ext-gopath
 PREFIX="/tmp/ext-prefix"
 EXT_DIR="/tmp/ext-oss-repo"
 HARNESS_DIR="/tmp/ext-harness"
