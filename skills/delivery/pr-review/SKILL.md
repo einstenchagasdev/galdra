@@ -69,7 +69,7 @@ Never emit a bare PR `#N` or URL-only summary. Structure every PR review into th
 ## 4. `micro`-Style ANSI TTY Palette & Chat Sonda A/B Guidance
 
 - **TTY / Terminal Mode (`micro`-style restrained ANSI):** When `galdra pr review --layout=cards` renders to an interactive TTY (and `NO_COLOR` is unset), use restrained semantic highlighting: muted green for `+` additions, muted red for `-` deletions, cyan for `[#n]` anchors and headings, and dim guides for `├──`/`└──` rails; degrade cleanly to plain text on pipes or `NO_COLOR=1`.
-- **Chat Sonda A (Visual / Text Mode):** Present in order: (1) Layer 1–3 Identity Card, (2) Compact `<= 52`-col Tree with `[#n]` anchors, (3) Zero-indent Adaptive Leaf Cards, (4) Dual-Track Next Planned Action (`.d` scheduled / `.c` proactive).
+- **Chat Sonda A (Visual / Text Mode):** Present in order: (1) Layer 1–3 Identity Card, (2) Compact `<= 52`-col Tree with `[#n]` anchors, (3) Zero-indent Adaptive Leaf Cards. Close cleanly on verified review evidence without appending speculative next-action or roadmap footers.
 - **Chat Sonda B (Voice / Brief Mode):** Lead with cohesive spoken-friendly prose covering Layers 1–3 and the highest-impact semantic leaves first; place the compact ASCII tree and leaf cards strictly after prose so voice/TTS output is never interrupted by box-drawing characters.
 
 ## 5. Activation Evals (Positive & Negative Controls)
