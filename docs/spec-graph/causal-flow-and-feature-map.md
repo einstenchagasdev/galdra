@@ -1,0 +1,115 @@
+# Causal Flow & Feature Map Specification
+
+> Upward: `ARCHITECTURE.md` · Scope: canonical visual-structural reference for (a) the downward causal execution spine with lateral fail-closed fallback edges and (b) the complete Galdra feature map, formatted strictly within `<= 50` visual columns per diagram line for zero-wrap rendering on narrow Termux portrait viewports.
+
+## 1. Viewport Width & Diagram Rendering Contract
+
+- **Hard Visual Width Ceiling:** Every line inside the Unicode box-drawing diagrams below MUST remain strictly `<= 50` visual characters wide so narrow mobile terminals (e.g., Termux portrait) render the entire causal spine and feature hierarchy with zero line-wrapping corruption.
+- **Canonical Glyph Alphabet:** Diagrams use exclusively `│`, `├`, `└`, `─`, `▼`, `▸`, `◆`, and `○` to distinguish vertical causal progression, lateral fail-closed fallback branches, decision gates, and leaf capabilities.
+- **Zero-Table Invariant:** All explanatory prose in this specification uses structured lists and narrative paragraphs; Markdown tables are strictly forbidden.
+
+## 2. Downward Causal Flow Spine & Lateral Fallbacks
+
+The primary execution spine flows monotonically downward from frozen contract compilation (`stg`) through bounded implementation (`dev`), clean-context review (`critic`), independent security audit (`sec`), continuous intermediate CI, human PR review (`pr short/review`), sovereign `alakazam` authorization, and atomic CAS promotion to canonical `main`. Every anti-happy-path fault diverts deterministically onto a lateral `[FALLBACK]` edge without mutating protected `main`.
+
+```text
+○ [stg] Freeze -stg.md (SHA-256 + write_scope)
+│ ├─▸ [FALLBACK] err_origin_unwitnessed
+│ │   └─ Reject unparsed third_party/upstream
+│ └─▸ [FALLBACK] err_hook_install_invalid
+│     └─ Repair hooks before any mutation
+▼
+○ [dev] Bounded .c/.d slice on sub/* branch
+│ ├─▸ [FALLBACK] err_semantic_drift
+│ │   └─ Revert .c AST drift or scope escape
+│ └─▸ [FALLBACK] Stop: PM-blind / no [FORMAL]
+│     └─ Block turn close; cite live oracle
+▼
+◆ [critic] Clean-context Read-Only Audit
+│ ├─▸ [FALLBACK] FAIL_SCOPE
+│ │   └─ Halt slice; refract back to [stg]
+│ └─▸ [FALLBACK] FAIL_IMPL (N <= 3)
+│     └─ Return to [dev] with Verdict Log
+▼
+◆ [sec] Independent DeltaSigma Trust Audit
+│ └─▸ [FALLBACK] err_opsec_leak
+│     └─ Scrub secrets/PII; block branch push
+▼
+○ [ci] Continuous Intermediate CI (release/*)
+│ └─▸ [FALLBACK] Tier-1/Tier-2 Red
+│     └─ Keep PR uncertified; patch on branch
+▼
+○ [pr] galdra pr short / galdra pr review
+│ └─▸ [FALLBACK] err_stale_base (CAS drift)
+│     └─ Rebase on main; re-run [ci] green
+▼
+◆ [sovereign] Explicit Human 'alakazam' Key
+│ └─▸ [FALLBACK] Denied / Pending
+│     └─ Capture in PENDENCES.md or hold PR
+▼
+○ [main] Atomic O(1) CAS Promotion & Seal
+```
+
+## 3. Complete Galdra Feature Map
+
+The hierarchy below enumerates all five canonical Galdra capability domains—Core CLI, Guards & Formal Proofs, PR Engine, Native Hook Kernel, and Off-Git OPSEC & Critical Mobile Sync—mapping each surface to its concrete operational responsibility.
+
+```text
+◆ GALDRA FEATURE MAP
+│
+├─▸ Core CLI (cmd/galdra, internal/cli)
+│   ├── init / audit / ci (Local == CI parity)
+│   ├── dag check / graph (immutability + DAG)
+│   ├── help --json (tri-state exit 0/1/2)
+│   └── update --check|--apply (SHA-256)
+│
+├─▸ Guards & Formal Proofs (guard/, proofs/)
+│   ├── Backmatter & 4-zone substrate audit
+│   ├── Skill Line-1 YAML frontmatter guard
+│   ├── FlowFSM (Q0..Q7) & .c/.d op purity
+│   ├── Semantic Conservation (AST/Origin/CAS)
+│   └── Lean 4.37.1 proofs (0 Mathlib/sorryAx)
+│
+├─▸ PR Engine (internal/pr)
+│   ├── pr preview (<=52-col tree + cards)
+│   ├── pr review (bimodal <=5L vs >5L diff)
+│   ├── pr short (executive delta summary)
+│   ├── pr scoreboard (ProblemID dedup count)
+│   └── adopter (zero-DB numbered ledger)
+│
+├─▸ Native Hook Kernel (internal/hook)
+│   ├── pre-invocation (odometer + skill gate)
+│   ├── stop (PM-blind + [FORMAL] proof gate)
+│   ├── sec-surfaces (DeltaSigma + OPSEC scan)
+│   └── doctor (hook install & parity check)
+│
+└─▸ Off-Git OPSEC & Critical Mobile Sync
+    ├── Day-1 OPSEC scrubber (zero PII/IPs)
+    ├── Off-git secret & profile isolation
+    ├── Secondary harness test profile guard
+    └── Critical mobile sync (err_sync_drift)
+```
+
+## 4. Verification & Parity Obligations
+
+- **Width Invariant Check:** Automated checks verifying this specification MUST assert that every line inside fenced `text` code blocks has a visual rune length `<= 50`.
+- **Causal Parity Check:** Every fallback reason token cited in Diagram 1 (`err_origin_unwitnessed`, `err_hook_install_invalid`, `err_semantic_drift`, `err_opsec_leak`, `err_stale_base`) and sync token in Diagram 2 (`err_sync_drift`) MUST remain registered in `internal/diag/diag.go` and validated by `TestFrozenReasonCatalog`.
+
+<!-- meta:start -->
+```yaml
+id: GALDRA-SPEC-CAUSAL-FLOW-AND-FEATURE-MAP
+title: "Causal Flow & Feature Map Specification"
+node_type: spec
+layer: infometria
+mutability: living
+domain: galdra
+created_at_utc: 2026-12-25T03:35:00Z
+updated_at_utc: 2026-12-25T03:35:00Z
+governed_by:
+  - "ARCHITECTURE.md"
+  - "docs/axioms-graph/separation-of-powers.md"
+  - "docs/spec-graph/cli-and-errors.md"
+  - "docs/adr-graph/intermediate-branch-ci-flow-fsm-and-isolated-test-profiles.md"
+status: active
+```
+<!-- meta:end -->

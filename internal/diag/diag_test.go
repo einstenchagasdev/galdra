@@ -114,6 +114,11 @@ func TestFrozenReasonCatalog(t *testing.T) {
 		ReasonTreeAbbreviated,
 		ReasonOperationPurity,
 		ReasonZoneViolation,
+		ReasonSemanticDrift,
+		ReasonOriginUnwitnessed,
+		ReasonStaleBase,
+		ReasonHookInstallInvalid,
+		ReasonSyncDrift,
 	}
 	for _, r := range valid {
 		if !IsValidReason(r) {

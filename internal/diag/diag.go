@@ -65,6 +65,11 @@ const (
 	ReasonTreeAbbreviated      = "err_tree_abbreviated"
 	ReasonOperationPurity      = "err_operation_purity_violation"
 	ReasonZoneViolation        = "err_zone_violation"
+	ReasonSemanticDrift        = "err_semantic_drift"
+	ReasonOriginUnwitnessed    = "err_origin_unwitnessed"
+	ReasonStaleBase            = "err_stale_base"
+	ReasonHookInstallInvalid   = "err_hook_install_invalid"
+	ReasonSyncDrift            = "err_sync_drift"
 )
 
 var reasonPattern = regexp.MustCompile(`^err_[a-z][a-z0-9_]*$`)
