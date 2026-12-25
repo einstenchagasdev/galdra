@@ -131,6 +131,7 @@ func Check(ctx context.Context, opts CheckOptions) (*CheckReport, error) {
 		entries := parseNameStatusZ(out)
 		if label != "working-tree" {
 			report.Violations = append(report.Violations, evaluateBoundsViolations(ctx, git, label, priorRef, newRef, diffArgs)...)
+			report.Violations = append(report.Violations, checkMonotonicFileSizeRatchet(ctx, git, repoDir, label, priorRef, newRef, entries)...)
 			report.Violations = append(report.Violations, checkAntiDilution(ctx, git, label, entries, diffArgs)...)
 			if curBr, brErr := git.Run(ctx, "symbolic-ref", "--short", "HEAD"); brErr == nil {
 				br := strings.TrimSpace(curBr)
