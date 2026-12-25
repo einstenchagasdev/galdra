@@ -70,7 +70,7 @@ Non-formal narrative mentioning O(1) should be ignored outside formal sections.
 	}
 
 	md := FormatFormalBlock(got, true)
-	if !strings.Contains(md, "#### Layer [FORMAL]") || !strings.Contains(md, "PipelineFlowFSM.lean:no_premature_alakazam") {
+	if !strings.Contains(md, "#### Layer [FORMAL]") || !strings.Contains(md, "`PipelineFlowFSM.lean` (2):") || !strings.Contains(md, "`no_premature_alakazam`") {
 		t.Fatalf("unexpected markdown formal block:\n%s", md)
 	}
 	plain := FormatFormalBlock(got, false)

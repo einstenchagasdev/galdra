@@ -21,6 +21,7 @@ const (
 
 type ScoreboardEntry struct {
 	ProblemID  string              `json:"problem_id"`
+	Coord      string              `json:"coord,omitempty"`
 	Origin     guard.ProblemOrigin `json:"origin"`
 	SliceCount int                 `json:"slice_count"`
 	Receipts   []string            `json:"receipts"`
@@ -90,10 +91,18 @@ func BuildScoreboard(repoDir string, maintainers []string) (*ScoreboardReport, e
 			}
 			continue
 		}
-		byID[problemID] = &ScoreboardEntry{ProblemID: problemID, Origin: origin, SliceCount: 1, Receipts: []string{rel}}
+		byID[problemID] = &ScoreboardEntry{ProblemID: problemID, Coord: coordTokenRe.FindString(rel), Origin: origin, SliceCount: 1, Receipts: []string{rel}}
 		ids = append(ids, problemID)
 	}
-	slices.Sort(ids)
+	slices.SortFunc(ids, func(a, b string) int {
+		ca, cb := byID[a].Coord, byID[b].Coord
+		if ca != "" && cb != "" {
+			if cmp := compareCoordStrings(ca, cb); cmp != 0 {
+				return cmp
+			}
+		}
+		return strings.Compare(a, b)
+	})
 	for _, id := range ids {
 		e := *byID[id]
 		report.Entries = append(report.Entries, e)
@@ -113,12 +122,12 @@ func BuildScoreboard(repoDir string, maintainers []string) (*ScoreboardReport, e
 // RenderScoreboard formats the scoreboard as prose and lists with zero Markdown tables.
 func RenderScoreboard(r *ScoreboardReport) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "## Pure-Projection Problem Scoreboard\n\n- **Distinct Problems:** %d (from %d sealed receipts)\n- **Own:** %d\n- **Third-Party:** %d\n- **Upstream:** %d\n",
+	fmt.Fprintf(&b, "## Pure-Projection Problem Scoreboard\n\n- **Distinct Problems:** %d (%d receipts)\n- **Own:** %d · **3P:** %d · **Upstream:** %d\n",
 		r.TotalDistinctProblems, r.TotalReceipts, r.OwnCount, r.ThirdPartyCount, r.UpstreamCount)
 	if len(r.Entries) > 0 {
 		b.WriteString("\n### Distinct Problem Ledger\n\n")
 		for _, e := range r.Entries {
-			fmt.Fprintf(&b, "- `%s` (`%s`, slices: %d): %s\n", e.ProblemID, e.Origin.Kind, e.SliceCount, strings.Join(e.Receipts, ", "))
+			fmt.Fprintf(&b, "- `%s` (`%s`, %dx)\n  %s\n", e.ProblemID, e.Origin.Kind, e.SliceCount, strings.Join(e.Receipts, ", "))
 		}
 	}
 	if len(r.Warnings) > 0 {
