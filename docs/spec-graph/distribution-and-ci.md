@@ -28,7 +28,7 @@ Galdra enforces identical mechanical checks locally (`Makefile`, `.githooks/pre-
 - **Tier 2 — Clean-Room Integrated Closure (Pre-Release & Minor/Patch Seal):**
   - Executes inside a clean container (`debian:trixie-slim` or equivalent minimal Linux image) with zero pre-installed repo state.
   - Verifies double-build SHA-256 identity (`sha256sum` match across two independent `-trimpath` builds) and kernel verification of `proofs/GaldraCore.lean` (`5/5` inductive theorems, `0 sorryAx`, plus broken-theorem negative control).
-  - Executes `37` clean-room adversarial red-team probes (`scripts/test-adversarial-docker.sh`: `29` attacks + `8` positive controls) proving fail-closed rejection of empty-header commit spoofing, fake `Merge ` prefix bypass without `.git/MERGE_HEAD`, malformed DCO trailers, 4-zone cross-format smuggling, sealed DAG tampering, P-18 Lean `sorry` / CI bypass / surviving-module silent test deletion, retired legacy Python hook removal, `security-surfaces.md` OPSEC force-staging, 1-byte `hooks.json` tampering (`galdra hook doctor`), native Go `galdra hook stop` Anti-PM-Blind/`[FORMAL]` violations, trunk `galdra dag prune` refusal, 2D `(c, d)` odometer `c=0` rejection, and missing-binary installer failure.
+  - Executes `39` clean-room adversarial red-team probes (`scripts/test-adversarial-docker.sh`: `31` attacks + `8` positive controls) proving fail-closed rejection of empty-header commit spoofing, fake `Merge ` prefix bypass without `.git/MERGE_HEAD`, malformed DCO trailers, 4-zone cross-format smuggling, sealed DAG tampering, P-18 Lean `sorry` / CI bypass / surviving-module silent test deletion, retired legacy Python hook removal, `security-surfaces.md` OPSEC force-staging, 1-byte `hooks.json` tampering, retired Python `galdra_harness_guard.py` / `ephemeralMessage`, and sibling `plugins/galdra/hooks.json` drift (`galdra hook doctor` 10-check contract per `docs/spec-graph/hooks-lifecycle-map.md`), native Go `galdra hook stop` Anti-PM-Blind/`[FORMAL]` violations, trunk `galdra dag prune` refusal, 2D `(c, d)` odometer `c=0` rejection, and missing-binary installer failure.
   - Executes `9` clean-room user-side external OSS DAG probes (`scripts/test-user-side-external-dag-docker.sh`) against an independent external Go repository (`tailscale/golink`), verifying non-destructive hook installation, `galdra pr short` latency (`< 100ms`), commit-msg enforcement, and lossless pre-main `galdra dag prune` + restore.
   - Verifies idempotent 2x installation via `scripts/install.sh` (`T(T(x)) == T(x)`), `SHA256SUMS` validation, binary + decoupled `skills/` materialization under `~/.local/`, and `--uninstall` leaving strictly zero residual files.
 - **Tier 3 — Field / Real-World Proof (Post-Closure Only):**
@@ -44,7 +44,7 @@ Because Go packages embed only minimal runtime assets and keep normative governa
   - `share/galdra/skills/` — Verified copy of `skills/` plus `manifest.sha256`.
   - `LICENSE`, `README.md`, `SECURITY.md`.
 - **Cryptographic Integrity & Provenance:** Every public release publishes `SHA256SUMS`, SPDX SBOM metadata, cryptographically signed annotated tags (`tag.gpgsign=true`), immutable GitHub Release artifacts, and targets **SLSA v1.2** build and source provenance attestations verifiable via `gh attestation verify`.
-- **Atomic POSIX Installer (`scripts/install.sh`):** Stages and atomically installs `bin/galdra`, decoupled `share/galdra/skills/`, canonical Antigravity `share/galdra/hooks.json` (plus optional `--install-harness <dir>`), deterministic `share/galdra/manifest.sha256` covering binary + hooks + skills, and `.githooks/{commit-msg,tree-no-abbrev.sh,post-commit}` (`--install-hooks`), then runs fail-closed `galdra hook doctor --hooks-file ... --manifest ...` (`exit 2` on any schema, executable-bit, dry-run, or SHA-256 tamper fault). Legacy Python hooks (`scripts/galdra-pr-review-hook.py`) are permanently retired in `v2.0.0`.
+- **Atomic POSIX Installer (`scripts/install.sh`):** Stages and atomically installs `bin/galdra`, decoupled `share/galdra/skills/`, canonical Antigravity `share/galdra/hooks.json` (plus optional `--install-harness <dir>`), deterministic `share/galdra/manifest.sha256` covering binary + hooks + skills, and `.githooks/{commit-msg,tree-no-abbrev.sh,post-commit}` (`--install-hooks`), then runs fail-closed `galdra hook doctor --hooks-file ... --manifest ...` (`10` checks per `docs/spec-graph/hooks-lifecycle-map.md`; `exit 2` on any schema, executable-bit, dry-run, SHA-256 tamper, retired Python hook, `ephemeralMessage`, duplicate Galdra block, unmapped command, or sibling `plugins/galdra/hooks.json` drift fault). Legacy Python hooks (`scripts/galdra-pr-review-hook.py`, `galdra_harness_guard.py`) are permanently retired and mechanically blocked.
 
 ## 4. CI/CD Supply-Chain Hardening
 
@@ -78,7 +78,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-25T18:50:00Z
+updated_at_utc: 2026-12-25T23:02:00Z
 governed_by:
   - "skills/engagement/sec/supply-chain-and-ci/SKILL.md"
   - "skills/engagement/prx/verification-tiers/SKILL.md"

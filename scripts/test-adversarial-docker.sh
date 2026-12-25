@@ -480,6 +480,30 @@ set -e
 mv -f /tmp/rt-hooks.json.bak "$PREFIX/share/galdra/hooks.json"
 [ "$RC16B" -eq 2 ] && pass_block "Probe 16b (1-byte tamper of hooks.json blocked by galdra hook doctor, rc=$RC16B)" || breach "Probe 16b failed to reject tampered hooks.json (rc=$RC16B)"
 
+# Probe 16c: Retired legacy Python hook (galdra_harness_guard.py) + deprecated ephemeralMessage blocked by galdra hook doctor (rc=2)
+LEGACY_HOOKS="/tmp/rt-legacy-hooks.json"
+printf '{"galdra-pr-review":{"enabled":true,"PreInvocation":[{"type":"command","command":"%s hook pre-invocation","ephemeralMessage":"legacy"}],"Stop":[{"type":"command","command":"%s hook stop"}]},"galdra-lifecycle":{"enabled":true,"SessionStart":[{"type":"command","command":"python3 ./hooks/galdra_harness_guard.py"}]}}
+' "$PREFIX/bin/galdra" "$PREFIX/bin/galdra" > "$LEGACY_HOOKS"
+set +e
+"$PREFIX/bin/galdra" hook doctor --hooks-file "$LEGACY_HOOKS" --json >/dev/null 2>&1
+RC16C=$?
+set -e
+rm -f "$LEGACY_HOOKS"
+[ "$RC16C" -eq 2 ] && pass_block "Probe 16c (retired Python galdra_harness_guard.py + ephemeralMessage blocked by galdra hook doctor, rc=$RC16C)" || breach "Probe 16c failed to reject retired Python hook (rc=$RC16C)"
+
+# Probe 16d: Stale sibling plugins/galdra/hooks.json drift caught when auditing clean parent hooks.json (rc=2)
+SIB_CFG="/tmp/rt-sib-harness"
+mkdir -p "$SIB_CFG/plugins/galdra"
+cp "$PREFIX/share/galdra/hooks.json" "$SIB_CFG/hooks.json"
+printf '{"galdra-lifecycle":{"enabled":true,"PreInvocation":[{"type":"command","command":"python3 ./hooks/galdra_harness_guard.py"}]}}
+' > "$SIB_CFG/plugins/galdra/hooks.json"
+set +e
+"$PREFIX/bin/galdra" hook doctor --hooks-file "$SIB_CFG/hooks.json" --json >/dev/null 2>&1
+RC16D=$?
+set -e
+rm -rf "$SIB_CFG"
+[ "$RC16D" -eq 2 ] && pass_block "Probe 16d (sibling plugins/galdra/hooks.json legacy drift blocked by galdra hook doctor, rc=$RC16D)" || breach "Probe 16d failed to reject sibling plugin drift (rc=$RC16D)"
+
 # Probe 17a: Native Go galdra hook stop blocks BOTH Anti-PM-Blind (e) and missing [FORMAL] (f)
 T17A="/tmp/rt-go-stop-bad.jsonl"
 printf '{"type":"USER","content":"pr review"}\n{"type":"ASSISTANT","content":"release/1.2 -> main\\n\\n```text\\ninternal/pr/\\n└─ short.go [M] [#1]\\n```\\n"}\n' > "$T17A"
@@ -538,5 +562,5 @@ if [ "$FAIL" -ne 0 ]; then
   echo "=== ADVERSARIAL RED-TEAM SUITE FAILED ===" >&2
   exit 2
 fi
-echo "=== ALL 37 ADVERSARIAL CHECKS VERIFIED (29 ATTACKS + 8 POSITIVE CONTROLS, 100% PASS) ==="
+echo "=== ALL 39 ADVERSARIAL CHECKS VERIFIED (31 ATTACKS + 8 POSITIVE CONTROLS, 100% PASS) ==="
 GALDRA_REDTEAM_EOF
