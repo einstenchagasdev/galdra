@@ -3,6 +3,8 @@ package pr
 
 import (
 	"fmt"
+	"go/scanner"
+	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -154,4 +156,48 @@ func colorize(enabled bool, code, s string) string {
 
 func stripANSI(s string) string {
 	return ansiEscapeRe.ReplaceAllString(s, "")
+}
+
+// HighlightGoDiffLine applies micro-style Go syntax highlighting to a literal diff line
+// while strictly preserving every byte so stripANSI(HighlightGoDiffLine(s, true)) == s.
+func HighlightGoDiffLine(line string, colorEnabled bool) string {
+	if !colorEnabled || line == "" {
+		return line
+	}
+	var b strings.Builder
+	body := line
+	if c := line[0]; c == '+' || c == '-' || c == ' ' {
+		b.WriteString(colorize(true, statusColor(line[:1]), line[:1]))
+		body = line[1:]
+	}
+	fset := token.NewFileSet()
+	file := fset.AddFile("", fset.Base(), len(body))
+	var sc scanner.Scanner
+	sc.Init(file, []byte(body), nil, scanner.ScanComments)
+	cursor := 0
+	for pos, tok, lit := sc.Scan(); tok != token.EOF; pos, tok, lit = sc.Scan() {
+		off, tlen := file.Offset(pos), len(lit)
+		if tlen == 0 {
+			tlen = len(tok.String())
+		}
+		if (tok == token.SEMICOLON && lit == "\n") || off < cursor || off+tlen > len(body) {
+			continue
+		}
+		col := ""
+		switch tok {
+		case token.COMMENT:
+			col = ansiDim
+		case token.STRING, token.CHAR:
+			col = ansiAmber
+		case token.INT, token.FLOAT, token.IMAG:
+			col = ansiBrightCyn
+		case token.FOR, token.RANGE, token.IF, token.ELSE, token.SWITCH, token.CASE, token.DEFAULT, token.SELECT, token.GO, token.DEFER, token.RETURN, token.BREAK, token.CONTINUE, token.FALLTHROUGH, token.GOTO:
+			col = ansiMagenta
+		case token.FUNC, token.TYPE, token.STRUCT, token.INTERFACE, token.MAP, token.CHAN, token.CONST, token.VAR, token.PACKAGE, token.IMPORT:
+			col = ansiCyan
+		}
+		b.WriteString(body[cursor:off] + colorize(true, col, body[off:off+tlen]))
+		cursor = off + tlen
+	}
+	return b.String() + body[cursor:]
 }
