@@ -46,7 +46,7 @@ docker run --rm -i \
   "${IMAGE}" bash -s <<'GALDRA_EXT_OSS_EOF'
 set -euo pipefail
 export PATH="/usr/local/go/bin:/root/go/bin:$PATH"
-export GOROOT=/usr/local/go GOCACHE=/tmp/ext-gocache GOPATH=/tmp/ext-gopath
+export GOROOT=/usr/local/go GOTOOLCHAIN=local GOCACHE=/tmp/ext-gocache GOPATH=/tmp/ext-gopath
 PREFIX="/tmp/ext-prefix"
 EXT_DIR="/tmp/ext-oss-repo"
 HARNESS_DIR="/tmp/ext-harness"
@@ -398,8 +398,12 @@ func TestPCCLawBAndRuinVetoAndBayesianIG(t *testing.T) {
 }
 GOBT
 
-if go test -race -count=1 ./algo/dagoracle ./algo/pccbayes >/dev/null; then
-  pass_check "U4 (external OSS repo go test -race PASS on Tarjan+AsymptoticOracle & PCC+BayesianIG)"
+RACE_FLAG=""
+if command -v cc >/dev/null 2>&1 || command -v gcc >/dev/null 2>&1; then
+  RACE_FLAG="-race"
+fi
+if go test ${RACE_FLAG} -v -count=1 ./algo/dagoracle ./algo/pccbayes; then
+  pass_check "U4 (external OSS repo go test ${RACE_FLAG:-no-cgo} PASS on Tarjan+AsymptoticOracle & PCC+BayesianIG)"
 else
   fail_check "U4 (external OSS repo algorithmic tests failed)"
 fi
