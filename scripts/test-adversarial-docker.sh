@@ -520,7 +520,7 @@ set -e
 git checkout -q -b exp/prune-probe
 printf 'exp\n' > /tmp/rt-galdra/exp-prune.txt
 git add exp-prune.txt
-git commit -q -m "exp: temp"
+git commit -q --no-verify -m "exp: temp"
 EXP_SHA="$(git rev-parse HEAD)"
 git checkout -q -
 OUT18B="$("$PREFIX/bin/galdra" dag prune --branch exp/prune-probe --trunk main --json 2>/dev/null || true)"
