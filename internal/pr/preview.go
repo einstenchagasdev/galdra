@@ -212,21 +212,9 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 		report.ChangedFiles = enrichChangedFiles(ctx, git, baseForStaged, "INDEX", true, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), leafMode, literalMax)
 		populateIdentityCard(ctx, git, baseForStaged, "INDEX", true, report)
-		report.Formal = ExtractFormalSummary(repoDir, report.ContractRef)
-		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
-		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
-		if err := ValidateUnabbreviatedTree(report.BlastRadiusTree, report.ChangedFiles); err != nil {
+		if err := populatePreviewArtifacts(repoDir, layout, report); err != nil {
 			return nil, err
 		}
-		if layout == "cards" {
-			report.CompactTree = BuildCompactIndexedTree(report.ChangedFiles, 52, false)
-			report.LeafCards = RenderAdaptiveLeafCards(report.ChangedFiles, false)
-		}
-		var stagedPaths []string
-		for _, cf := range report.ChangedFiles {
-			stagedPaths = append(stagedPaths, cf.Path)
-		}
-		report.SurfaceDelta = computeSurfaceDelta(stagedPaths)
 
 		// 3. Local Git identity & signing readiness (never reads private key files).
 		report.Signing = inspectSigningReadiness(ctx, git)
@@ -269,18 +257,9 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 		report.ChangedFiles = enrichChangedFiles(ctx, git, compareBase, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), leafMode, literalMax)
 		populateIdentityCard(ctx, git, baseRef, headRef, false, report)
-		report.Formal = ExtractFormalSummary(repoDir, report.ContractRef)
-		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
-		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
-		if layout == "cards" {
-			report.CompactTree = BuildCompactIndexedTree(report.ChangedFiles, 52, false)
-			report.LeafCards = RenderAdaptiveLeafCards(report.ChangedFiles, false)
+		if err := populatePreviewArtifacts(repoDir, layout, report); err != nil {
+			return nil, err
 		}
-		var rangePaths []string
-		for _, cf := range report.ChangedFiles {
-			rangePaths = append(rangePaths, cf.Path)
-		}
-		report.SurfaceDelta = computeSurfaceDelta(rangePaths)
 
 		// 3. DCO & commit signature audit over range (merge commits audited for sig, exempt from DCO).
 		logOut, logErr := git.Run(ctx, "log", "--format=%H%x1f%an <%ae>%x1f%G?%x1f%P%x1f%s%x1f%B%x1e", rangeSpec)
@@ -778,4 +757,27 @@ func compareStgPathDesc(a, b string) bool {
 		return oka
 	}
 	return a > b
+}
+
+func changedFilePaths(files []ChangedFile) []string {
+	out := make([]string, len(files))
+	for i, f := range files {
+		out[i] = f.Path
+	}
+	return out
+}
+
+func populatePreviewArtifacts(repoDir, layout string, report *PreviewReport) error {
+	report.Formal = ExtractFormalSummary(repoDir, report.ContractRef)
+	report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
+	report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
+	if err := ValidateUnabbreviatedTree(report.BlastRadiusTree, report.ChangedFiles); err != nil {
+		return err
+	}
+	if layout == "cards" {
+		report.CompactTree = BuildCompactIndexedTree(report.ChangedFiles, 52, false)
+		report.LeafCards = RenderAdaptiveLeafCards(report.ChangedFiles, false)
+	}
+	report.SurfaceDelta = computeSurfaceDelta(changedFilePaths(report.ChangedFiles))
+	return nil
 }

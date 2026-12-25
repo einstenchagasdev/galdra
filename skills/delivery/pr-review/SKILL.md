@@ -40,7 +40,7 @@ exit_gate: "Output passes native Go galdra hook stop invariants (zero tree abbre
    ```bash
    galdra pr review --layout=cards --leaf-literal-max=5
    ```
-   - Add `--json` for machine inspection (used automatically by `scripts/galdra-pr-review-hook.py` on `PreInvocation`).
+   - Add `--json` for machine inspection (used automatically by native Go `galdra hook pre-invocation` and `galdra hook stop`).
    - Add `--base <ref> --head <ref>` to inspect an explicit range, `--range-diff <prev-base>..<prev-head>` for Critic Attempt `#1 -> #2` revision deltas, or `--out <path>` to persist a review artifact.
 2. **Pre-Commit Preview Fallback:** When reviewing staged local changes before a branch/PR exists, run `galdra pr preview --staged`, followed by `galdra audit` and `galdra ci` as needed.
 3. **Objective Verification Gate:** Verify `galdra pr review` exited `0` (or record `UNCERTIFIED: <reason>` for any unreachable remote GitHub check without blocking local Git inspection).

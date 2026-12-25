@@ -1,7 +1,7 @@
 # Causal Algorithms, Asymptotic Validation Oracles, and Galdra Engine Algebra
 
-**Status:** Unified Mathematical & Systems Research Monograph  
-**Scope:** Formal Transition Dynamics, Empirical Asymptotic Verification, and Algebraic Compiler Invariants  
+**Status:** Unified Mathematical & Systems Research Monograph
+**Scope:** Formal Transition Dynamics, Empirical Asymptotic Verification, and Algebraic Compiler Invariants
 **Epistemic Legend:** Claims are tagged as `[EMPIRICAL]` (observed in implemented software or empirical measurement frameworks) or `[AUTHORIAL HYPOTHESIS]` (architectural synthesis, formal design proposals, or unexecuted pipeline projections).
 
 ---
