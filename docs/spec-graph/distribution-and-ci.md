@@ -29,7 +29,7 @@ Galdra enforces identical mechanical checks locally (`Makefile`, `.githooks/pre-
 - **Tier 2 — Clean-Room Integrated Closure (Pre-Release & Minor/Patch Seal):**
   - Executes inside a clean container (`debian:trixie-slim` or equivalent minimal Linux image) with zero pre-installed repo state.
   - Verifies double-build SHA-256 identity (`sha256sum` match across two independent `-trimpath` builds).
-  - Executes adversarial red-team bypass probes (`scripts/test-adversarial-docker.sh`) proving fail-closed rejection of empty-header commit spoofing, fake `Merge ` prefix bypass without `.git/MERGE_HEAD`, malformed DCO trailers, 4-zone cross-format smuggling, sealed DAG tampering, and missing-binary installer failure.
+  - Executes `34` clean-room adversarial red-team probes (`scripts/test-adversarial-docker.sh`: `27` attacks + `7` positive controls) proving fail-closed rejection of empty-header commit spoofing, fake `Merge ` prefix bypass without `.git/MERGE_HEAD`, malformed DCO trailers, 4-zone cross-format smuggling, sealed DAG tampering, `security-surfaces.md` OPSEC force-staging, 1-byte `hooks.json` tampering (`galdra hook doctor`), native Go `galdra hook stop` Anti-PM-Blind/`[FORMAL]` violations, and missing-binary installer failure.
   - Verifies idempotent 2x installation via `scripts/install.sh` (`T(T(x)) == T(x)`), `SHA256SUMS` validation, binary + decoupled `constitution/` materialization under `~/.local/`, and `--uninstall` leaving strictly zero residual files.
 - **Tier 3 — Field / Real-World Proof (Post-Closure Only):**
   - Comparative field fire-tests executed post-seal and archived under `case-studies/<YYYY-MM-DD>-v<semver>/` (strictly excluded from compiled binaries and published release tarballs).
@@ -44,13 +44,15 @@ Because Go packages MUST NOT embed `constitution/` Markdown files (`ARCHITECTURE
   - `share/galdra/constitution/` — Verified copy of `constitution/` (`axioms/`, `infometria/`, `engagement/`) plus `MANIFEST.sha256`.
   - `LICENSE`, `README.md`, `SECURITY.md`.
 - **Cryptographic Integrity & Provenance:** Every public release publishes `SHA256SUMS`, SPDX SBOM metadata, cryptographically signed annotated tags (`tag.gpgsign=true`), immutable GitHub Release artifacts, and targets **SLSA v1.2** build and source provenance attestations verifiable via `gh attestation verify`.
-- **Atomic POSIX Installer (`scripts/install.sh` — `[AUTHORIAL]`):** Downloads or reads (`--from-dir`) the release archive, verifies `SHA256SUMS` before extracting, stages files in the destination directory, and atomically moves them into `~/.local/bin/galdra` and `~/.local/share/galdra/` via POSIX `rename`.
+- **Atomic POSIX Installer (`scripts/install.sh`):** Stages and atomically installs `bin/galdra`, decoupled `share/galdra/skills/`, canonical Antigravity `share/galdra/hooks.json` (plus optional `--install-harness <dir>`), deterministic `share/galdra/manifest.sha256` covering binary + hooks + skills, and `.githooks/{commit-msg,tree-no-abbrev.sh,post-commit}` (`--install-hooks`), then runs fail-closed `galdra hook doctor --hooks-file ... --manifest ...` (`exit 2` on any schema, executable-bit, dry-run, or SHA-256 tamper fault).
 
 ## 4. CI/CD Supply-Chain Hardening
 
 - **Full-SHA Action Pinning:** Every `uses:` entry in `.github/workflows/*.yml` MUST pin a 40-character commit SHA (never mutable tags like `@v4` or `@main`).
 - **Least-Privilege Permissions:** Declare top-level `permissions: contents: read` (or `read-all` where strictly needed) and grant elevated scopes (`id-token: write`, `attestations: write`) exclusively to the isolated release job that requires them.
 - **Anti-Deadlock Rule (Zero Root `paths:` Filter):** Required PR workflows MUST NOT use top-level `on.pull_request.paths:` filters that cause GitHub branch protection rulesets to hang permanently waiting on skipped checks.
+- **Zero-Duplicate Branch Concurrency:** `.github/workflows/ci.yml` groups top-level `concurrency` by `${{ github.workflow }}-${{ github.head_ref || github.ref_name }}` with `cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}`, eliminating duplicate `push` + `pull_request` runs per SHA while never cancelling `main`.
+- **Zero-DB Adopter Ledger Workflow (`.github/workflows/adopter-registry.yml`):** Serialized least-privilege workflow (`permissions: {}` top-level, 40-hex SHA action pins) appending deduplicated monotonic user numbers to `registry/adopters:adopters.jsonl` with zero findings under `actionlint` and `zizmor --offline --persona=pedantic --no-ignores`.
 - **Workflow Static Auditing:** Audit workflows with `actionlint` and two-gear `zizmor` (`--offline --persona=regular` in daily CI; `--persona=pedantic --no-ignores` prior to public release).
 
 ## 5. DAG Forest Ranger Invariants (`scripts/check-invariants.sh`)
@@ -76,7 +78,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-21T21:33:00Z
+updated_at_utc: 2026-12-25T04:12:00Z
 governed_by:
   - "skills/engagement/sec/supply-chain-and-ci/SKILL.md"
   - "skills/engagement/prx/verification-tiers/SKILL.md"

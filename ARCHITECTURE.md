@@ -1,13 +1,13 @@
 # Galdra — Architecture Overview
 
-> Scope: Living present-tense system map (`v2.0.0`, Revision 8 — Unified Root Topology) for **Galdra**, a harness-agnostic, zero-dependency static Go CLI and decoupled open-standard normative constitution.
+> Scope: Living present-tense system map (`v2.1.0`, Revision 9 — Live `v1.2.0` Topology) for **Galdra**, a harness-agnostic, zero-dependency static Go 1.27 CLI, native harness hook kernel, machine-checked Lean 4 proof suite, and decoupled open-standard normative constitution.
 
 ## 1. System Overview, Regime & Epistemic Status
 
-- **Architecture Version & Regime:** `v2.0.0` (Revision 8, `live_operational_map` at `v0.0.0` genesis). All root governance files, Go skeleton packages (`cmd/galdra`, `internal/diag`, `internal/cli`), CI/hook verifiers, `spec/`, `constitution/`, and `docs/` are `[OBSERVED]` genesis artifacts materialized at repository root. Planned additive modules (`internal/interpreter`, `internal/engine`, `internal/updater`, `scripts/install.sh`) are explicitly marked `[AUTHORIAL]` target slots for subsequent minor releases.
-- **System Purpose:** Galdra pairs a minimal, fail-closed static Go binary (`CGO_ENABLED=0`, zero external dependencies) with a decoupled, open-standard Markdown constitution (`constitution/`) and a versioned execution graph (`docs/execution-graph/`). Together they give human engineers and autonomous coding agents deterministic diagnostics, mechanical invariant enforcement, and reusable governance protocols without locking into a single AI harness or embedding prose into compiled binaries.
+- **Architecture Version & Regime:** `v2.1.0` (Revision 9, `live_operational_map` on `v1.2.0` trajectory). All root governance files, `10` flat Go packages under `internal/`, `cmd/galdra`, Lean 4.37.1 proof modules (`proofs/`), repo-native hooks and CI workflows (`.githooks/`, `.github/workflows/`), installers and clean-room Docker harnesses (`scripts/`), normative skills (`skills/`), specification/ADR/axiom graphs (`docs/`), and execution graph (`stg-prx-graphs/`) are `[OBSERVED]` repository artifacts.
+- **System Purpose:** Galdra pairs a fail-closed static Go binary (`CGO_ENABLED=0`, zero external dependencies) with a decoupled Markdown constitution (`docs/axioms-graph/`, `docs/spec-graph/`, `docs/adr-graph/`, `skills/`) and versioned strategic/praxis execution graph (`stg-prx-graphs/`). It provides deterministic diagnostics, mechanical DAG/OPSEC/PR-bounds/semantic-conservation enforcement, sub-5-second executive PR inspection, and native Go harness hooks across any AI coding harness without embedding prose into compiled binaries.
 
-## 2. Full Unified Directory Tree (Revision 8)
+## 2. Full Unified Directory Tree (Revision 9)
 
 ```text
 galdra/
@@ -19,102 +19,88 @@ galdra/
 ├── LICENSE
 ├── Makefile
 ├── go.mod
+├── .gitignore
 ├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   │   └── adopter-register.yml
 │   └── workflows/
-│       └── ci.yml
+│       ├── ci.yml
+│       └── adopter-registry.yml
 ├── .githooks/
-│   └── pre-commit
+│   ├── commit-msg
+│   ├── pre-commit
+│   └── tree-no-abbrev.sh
 ├── cmd/
 │   └── galdra/
 │       └── main.go
 ├── internal/
-│   ├── diag/
-│   ├── cli/
-│   ├── interpreter/                     # [AUTHORIAL] 0-I/O pure DSL frontend
-│   ├── engine/                          # [AUTHORIAL] Kernel-confined atomic runtime
-│   └── updater/                         # [AUTHORIAL] Checksum-verified self-updater
+│   ├── cli/         # Single-registry Help==Dispatch CLI surface
+│   ├── diag/        # Zero-import 0/1/2 diagnostic triad & err_* enums
+│   ├── engine/      # Kernel-confined (os.OpenRoot) atomic workspace engine
+│   ├── gitx/        # Deterministic Git CLI runner with bounded timeouts
+│   ├── guard/       # DAG Forest Ranger, OPSEC, Bounds, FlowFSM, Semantics
+│   ├── hook/        # Native Go PreInvocation/Stop hooks, Sec sync & Doctor
+│   ├── interpreter/ # Pure 0-I/O lexer, parser, and topology compiler
+│   ├── pr/          # PR preview, review, <5s short, [FORMAL], scoreboard, adopter
+│   ├── substrate/   # Local == CI verification microkernel & doctor
+│   └── updater/     # SHA-256 verified self-updater with 24h TTL
+├── proofs/
+│   ├── JudiciaryAndModularity.lean
+│   ├── PipelineFlowFSM.lean
+│   └── SemanticConservation.lean
 ├── scripts/
 │   ├── check-invariants.sh
-│   └── install.sh                       # [AUTHORIAL] POSIX checksummed installer
-├── spec/
-│   ├── cli-and-errors.md
-│   └── distribution-and-ci.md
-├── constitution/
-│   ├── axioms/
-│   │   ├── system-topologies.md
-│   │   ├── meta-engineering.md
-│   │   ├── epistemic-layers.md
-│   │   ├── separation-of-powers.md
-│   │   └── document-substrate.md
-│   ├── infometria/
-│   │   ├── commissioning/SKILL.md
-│   │   ├── architecture-overview/SKILL.md
-│   │   ├── adr/SKILL.md
-│   │   ├── prd/SKILL.md
-│   │   ├── srs/SKILL.md
-│   │   ├── error-protocol/SKILL.md
-│   │   └── graph-engineering/SKILL.md
-│   └── engagement/
-│       ├── stg/
-│       │   ├── goals/SKILL.md
-│       │   ├── major/SKILL.md
-│       │   └── minor/SKILL.md
-│       ├── prx/
-│       │   ├── branching-and-release-gates/SKILL.md
-│       │   ├── verification-tiers/SKILL.md
-│       │   ├── plugin-verification-gates/SKILL.md
-│       │   ├── patch/SKILL.md
-│       │   └── development/SKILL.md
-│       ├── critic/
-│       │   ├── read-only-audit/SKILL.md
-│       │   ├── verdict-taxonomy/SKILL.md
-│       │   └── normative-gates/SKILL.md
-│       └── sec/
-│           └── supply-chain-and-ci/SKILL.md
-└── docs/
-    ├── adr/
-    │   └── 0001-unified-root-topology.md
-    └── execution-graph/
-        └── goals.md
+│   ├── install.sh
+│   ├── test-adversarial-docker.sh
+│   ├── test-dag-guard.sh
+│   ├── test-pr-review-hook.sh
+│   └── test-updater-docker.sh
+├── docs/
+│   ├── axioms-graph/
+│   ├── spec-graph/
+│   └── adr-graph/
+├── skills/
+│   ├── delivery/
+│   ├── engagement/
+│   ├── infometry/
+│   └── meta/
+└── stg-prx-graphs/
+    ├── goals.md
+    ├── v0/
+    └── v1/
 ```
 
 ## 3. Coarse-Grained Codemap & Macro Rationales
 
-- **Root Governance & Operational Surface (`README.md`, `ARCHITECTURE.md`, `AGENTS.md`, `SECURITY.md`, `CHANGELOG.md`, `LICENSE`, `Makefile`, `go.mod`):** Establishes the public engineering interface, single-entrypoint agent discovery, security posture, and `Local == CI` verification targets at the repository root. Unifying code, specs, and constitution at root eliminates nested `codebase/` indirection and matches standard Go repository tooling; governed by `docs/adr/0001-unified-root-topology.md`.
-- **Repo-Native CI, Hooks & Verification Scripts (`.github/workflows/ci.yml`, `.githooks/pre-commit`, `scripts/check-invariants.sh`):** Executes deterministic formatting, static checks, race-checked tests, and zero-token structural invariant guards locally and in CI. Keeping verification scripts co-located with CI guarantees `Local == CI` parity and prevents drift; see `spec/distribution-and-ci.md`.
-- **CLI Entrypoint (`cmd/galdra/main.go`):** Thin binary entrypoint wiring the declarative CLI registry and translating typed diagnostics into POSIX exit codes (`0 / 1 / 2`) and pure `stdout`/`stderr` streams. Confining `os.Exit` exclusively to `cmd/galdra/` keeps all internal packages deterministic and testable in memory; see `spec/cli-and-errors.md`.
-- **Neutral Diagnostics & Single-Registry CLI (`internal/diag/`, `internal/cli/`):** `internal/diag` holds the neutral error model (`KindRuntime` vs. `KindContract`, frozen `snake_case` `reason` enums, source spans) with zero internal imports, while `internal/cli` owns the single programmatic command registry enforcing `Help == Dispatch`. Decoupling diagnostics prevents circular imports across sibling packages; see `spec/cli-and-errors.md`.
-- **Planned Pure Compiler & Confined Runtime (`internal/interpreter/`, `internal/engine/`, `internal/updater/` — `[AUTHORIAL]`):** `internal/interpreter` isolates the pure in-memory lexer, recursive-descent parser, DAG typechecker, and evaluator with zero I/O; `internal/engine` isolates kernel-confined (`os.OpenRoot`) and POSIX atomic (`write-fsync-rename`) disk mutations; `internal/updater` isolates checksum-verified binary upgrades. Separating pure compilation from side effects ensures fuzz safety and sub-millisecond verification.
-- **Orthogonal Technical Specifications (`spec/`):** Holds deep, falsifiable interface and distribution contracts (`spec/cli-and-errors.md`, `spec/distribution-and-ci.md`) offloaded from this overview so `ARCHITECTURE.md` remains concise and present-tense.
-- **Decoupled Normative Constitution (`constitution/`):** Houses foundational engineering laws (`constitution/axioms/`) and open-standard executable skills (`constitution/infometria/*/SKILL.md`, `constitution/engagement/*/*/SKILL.md`). Keeping normative prose decoupled from Go source allows independent evolution and clean distribution alongside release binaries.
-- **Decision Graph & Living Execution Radar (`docs/adr/`, `docs/execution-graph/`):** `docs/adr/` records causal architectural decisions, while `docs/execution-graph/goals.md` holds the living Plane 1 strategic radar cleanly separated from timeless architecture specs.
+- **Root Governance & Operational Surface (`README.md`, `ARCHITECTURE.md`, `AGENTS.md`, `SECURITY.md`, `CHANGELOG.md`, `LICENSE`, `Makefile`, `go.mod`):** Establishes the public engineering interface, single-entrypoint agent contract, security posture, and `Local == CI` verification recipes; governed by `docs/adr-graph/0001-unified-root-topology.md`.
+- **Repo-Native CI, Hooks & Verification Scripts (`.github/workflows/ci.yml`, `.github/workflows/adopter-registry.yml`, `.githooks/*`, `scripts/*`):** Enforces zero-duplicate branch CI concurrency, serialized zero-DB adopter registration, atomic POSIX installation with fail-closed `galdra hook doctor`, and `34` clean-room Docker adversarial checks; see `docs/spec-graph/distribution-and-ci.md`.
+- **CLI Entrypoint & Diagnostics (`cmd/galdra/main.go`, `internal/diag/`, `internal/cli/`):** Confines `os.Exit` exclusively to `cmd/galdra/main.go`, shares zero-import typed errors (`0 / 1 / 2` triad, frozen `err_*` codes) via `internal/diag/`, and enforces single-registry `Help == Dispatch` parity across all verbs (`help`, `version`, `init`, `doctor`, `audit`, `ci`, `cd`, `dag`, `pr`, `update`, `adopter`, `hook`) in `internal/cli/`; see `docs/spec-graph/cli-and-errors.md`.
+- **Pure Compiler & Confined Runtime (`internal/interpreter/`, `internal/engine/`, `internal/gitx/`, `internal/updater/`):** Separates 0-I/O pure parsing (`internal/interpreter/`) from kernel-confined `os.OpenRoot` atomic writes (`internal/engine/`), bounded Git subprocess invocation (`internal/gitx/`), and checksummed upgrades (`internal/updater/`).
+- **Governance Judiciary & Formal Proofs (`internal/guard/`, `internal/substrate/`, `proofs/`):** Enforces 4-zone Markdown/Backmatter integrity, OPSEC quarantine (`PENDENCES.md`, `security-surfaces.md`, `personal-features/`), Empirical PR Bounds (`<= 10` semantic files, `<= 400` SLOC), DSM modularity (`<= 12` flat packages under `internal/`, currently `10/12`), FlowFSM `Q0..Q7`, Semantic Conservation (exported Go surface + write-scope containment + stale-base CAS), and `19` machine-checked Lean 4.37.1 theorems (`proofs/*.lean`).
+- **PR Intelligence & Zero-DB Telemetry (`internal/pr/`):** Implements `galdra pr preview`, `galdra pr review`, sub-5-second `galdra pr short` with `<= 50`-col box-drawing DAGs, automatic `[FORMAL]` equations/theorem extraction, `go/scanner` `micro`-style Go diff coloring, pragmatic robotic post-`alakazam` receipts, pure-projection Own vs. Third-Party vs. Upstream `galdra pr scoreboard`, and zero-DB `adopters.jsonl` parsing (`galdra adopter`).
+- **Native Go Harness Hook Kernel (`internal/hook/`):** Eliminates Python runtime coupling by executing `< 5ms` in-process `PreInvocation` and 6-invariant `Stop` auditing (including Anti-PM-Blind `(e)` and `[FORMAL]` `(f)`), atomic `DeltaSigma` `security-surfaces.md` synchronization with Syncthing `.stignore` Critical Off-Git Mobile Sync verification, and Gaia-inspired dual-schema (`antigravity` + `claude`) programmatic `galdra hook doctor`.
+- **Decoupled Normative Constitution & Execution Graphs (`docs/`, `skills/`, `stg-prx-graphs/`):** Keeps axioms, orthogonal specs, causal ADRs, modular `SKILL.md` skills, and versioned `*-stg.md`/`*-prx.md` receipts strictly outside compiled Go packages.
 
 ## 4. Hard Subsystem Boundaries & Runtime Dataflow
 
-- **Decoupled Binary-vs-Constitution Boundary:** Go packages under `cmd/` and `internal/` MUST NOT embed (`//go:embed`), parse, or mutate `constitution/` Markdown files at compile time. Normative delivery and integrity checks happen via release archive packaging and checksummed installation (`SHA256SUMS`) rather than coupling prose churn to binary compilation.
-- **Zero `os.Exit` Outside `cmd/galdra/`:** No package under `internal/` MAY call `os.Exit` or write directly to process `stdout`/`stderr`. All internal packages return structured values or `*diag.Error` instances translated exclusively at `cmd/galdra/main.go`.
-- **Zero-Import Neutrality in `internal/diag/`:** `internal/diag` MUST NOT import any sibling `internal/*` package, ensuring every compiler, runtime, and CLI package shares one error contract without dependency cycles.
-- **Strict 0-I/O Compiler Boundary (`internal/interpreter/` — `[AUTHORIAL]`):** Once materialized, `internal/interpreter` MUST NOT import `os`, `net`, `syscall`, or filesystem I/O packages; it transforms in-memory byte slices into AST and resolved plan IR exclusively.
-- **Primary Flow — CLI Dispatch & Fail-Closed Diagnostics:** `cmd/galdra/main.go` -> `internal/cli` resolves verb and flags from the single registry -> executes handler (or future pure `internal/interpreter` -> confined `internal/engine`) -> emits pure JSON or help text on `stdout` (`exit 0`), or serializes a single JSON diagnostic object on `stderr` (`exit 1` for `KindRuntime`, `exit 2` for `KindContract`).
-- **Primary Flow — Verification & DAG Forest Ranger:** Local `.githooks/pre-commit` and CI `.github/workflows/ci.yml` execute `Makefile` targets and `scripts/check-invariants.sh`, failing closed before commit or merge on any structural, dependency, or immutability breach.
+- **Decoupled Binary-vs-Constitution Boundary:** Go packages under `cmd/` and `internal/` MUST NOT embed (`//go:embed`) Markdown constitution or skill files at compile time.
+- **Zero `os.Exit` Outside `cmd/galdra/` & Zero-Import `internal/diag/`:** All internal packages return values or `*diag.Error`; `internal/diag/` imports zero sibling `internal/*` packages.
+- **Package Count Ceiling (`<= 12` flat packages):** `internal/` currently houses `10/12` flat packages (`cli`, `diag`, `engine`, `gitx`, `guard`, `hook`, `interpreter`, `pr`, `substrate`, `updater`), enforced by `internal/guard/dsm.go` and Lean 4.
+- **Primary Flow:** See `docs/spec-graph/causal-flow-and-feature-map.md` for the canonical downward box-drawing causal spine (`stg -> dev -> critic -> sec -> ci -> pr -> alakazam -> main`) and lateral anti-happy-path `[FALLBACK]` edges.
 
 ## 5. Architectural Invariants & DAG Forest Ranger Enforcement
 
-- **Zero External Go Dependencies:** `go.mod` MUST declare zero third-party `require` directives (`CGO_ENABLED=0` static builds); enforced by `scripts/check-invariants.sh` and CI.
-- **Fail-Closed `0 / 1 / 2` Exit Triad:** Success returns `0`, unexpected runtime/OS faults return `1`, and deterministic contract/policy violations return `2` with pure JSON `stderr` payloads and zero bytes leaked to `stdout`; enforced by `internal/diag` and `cmd/galdra` contract tests.
-- **Single-Registry `Help == Dispatch`:** Every command, alias, and flag exposed in help output MUST originate from the exact dispatch registry in `internal/cli`; enforced by automated parity unit tests.
-- **DAG Forest Ranger Document Invariants:** Every `.md` file under root docs, `spec/`, `constitution/`, and `docs/` MUST start on Line 1 with `# <Title>`, contain zero Markdown tables outside fenced code blocks, obey strict `kebab-case` naming (only exception: `docs/adr/0001-*.md` ADR sequence and uppercase `SKILL.md`), and end with valid flat-YAML `<!-- meta:start/end -->` Backmatter (`constitution/**`, `spec/**`, `docs/**`). Artifacts marked `mutability: frozen` or `mutability: sealed` are protected against silent post-seal mutation; enforced by `scripts/check-invariants.sh` and pre-commit/CI checks.
-- **Strict 3-Part Public SemVer:** Public manifests, tags, and `CHANGELOG.md` use strictly 3-part SemVer (`a.b.c`, optional `-rc.N`); 4-part internal staging counters (`a.b.c.d`) NEVER leak into public manifests.
+- **Zero External Go Dependencies:** `go.mod` declares strictly `0` third-party `require` or `replace` entries (`CGO_ENABLED=0` reproducible static builds).
+- **Fail-Closed `0 / 1 / 2` Exit Triad & Stream Purity:** `exit 0` clean stdout, `exit 1` runtime JSON stderr (`0` stdout bytes), `exit 2` fail-closed contract JSON stderr (`0` stdout bytes).
+- **OPSEC Quarantine + Critical Off-Git Mobile Sync:** `PENDENCES.md`, `security-surfaces.md`, `personal-features/`, `*.local.md`, and `*.private.md` are blocked from Git staging (`err_opsec_leak`, `exit 2`) while `.stignore` verification ensures active Syncthing peers do not drop `security-surfaces.md` or `PENDENCES.md` (`err_sync_drift`, `exit 2`).
+- **DAG Immutability & 3-Part Public SemVer:** `mutability: frozen`/`sealed` nodes cannot be silently mutated; public manifests and `galdra version` emit strictly 3-part SemVer.
 
 ## 6. Harness Plugin & Sidecar Fallback Contingency
 
-Galdra's primary operating model is a **harness-agnostic CLI + open-standard `constitution/` directory** consumed directly by any terminal, editor, or AI coding harness. If an upstream AI harness restricts raw shell execution, enforces plugin-only tool discovery, or requires synchronous in-process hook interception, Galdra activates a two-tier fallback contingency without altering the Go core:
-
-- **Tier A — Thin Intra-Harness Plugin Adapter (Opt-In, Out-of-Core):** A separate, downstream harness plugin wraps `constitution/` skills and invokes the compiled `galdra` static binary as its `< 5 ms` fail-closed hook sensor (`exit 2` on policy denial). The plugin owns zero domain compilation logic and MUST pass the 5-surface verification gates in `constitution/engagement/prx/plugin-verification-gates/SKILL.md`.
-- **Tier B — External Sidecar Drivers (`galdra-<driver>` on `PATH`):** Domain-specific integrations (e.g., forge APIs, external MCP bridges, or TypeScript UI adapters) run as separate sidecar executables invoked over JSON stdin/stdout under the identical `0 / 1 / 2` diagnostic triad (`spec/cli-and-errors.md`). Removing a plugin or sidecar degrades cleanly back to pure `galdra` CLI execution with zero loss of core invariants.
+Galdra operates primarily as a harness-agnostic static Go CLI + decoupled `skills/` directory with native `galdra hook` sensors registered in `hooks.json` and cryptographically checked by `galdra hook doctor`. Downstream harness plugins or `galdra-<driver>` sidecars wrap the compiled binary over JSON stdin/stdout without altering Go core invariants.
 
 ## 7. Navigation Map
 
-- **Specifications:** `spec/cli-and-errors.md` · `spec/distribution-and-ci.md`
-- **Constitution Axioms:** `constitution/axioms/system-topologies.md` · `constitution/axioms/meta-engineering.md` · `constitution/axioms/epistemic-layers.md` · `constitution/axioms/separation-of-powers.md` · `constitution/axioms/document-substrate.md`
-- **Causal Decisions & Execution Radar:** `docs/adr/0001-unified-root-topology.md` · `docs/execution-graph/goals.md`
+- **Specifications:** `docs/spec-graph/cli-and-errors.md` · `docs/spec-graph/distribution-and-ci.md` · `docs/spec-graph/causal-flow-and-feature-map.md` · `docs/spec-graph/control-plane-and-substrates.md` · `docs/spec-graph/child-topologies.md`
+- **Axioms:** `docs/axioms-graph/system-topologies.md` · `docs/axioms-graph/meta-engineering.md` · `docs/axioms-graph/epistemic-layers.md` · `docs/axioms-graph/separation-of-powers.md` · `docs/axioms-graph/document-substrate.md`
+- **Causal Decisions & Execution Radar:** `docs/adr-graph/0001-unified-root-topology.md` · `docs/adr-graph/semantic-conservation-pr-as-approval-and-stale-base.md` · `docs/adr-graph/git-native-zero-db-adopter-ledger.md` · `stg-prx-graphs/goals.md`

@@ -11,6 +11,7 @@ PREFIX="${HOME}/.local"
 FROM_BINARY=""
 FROM_DIR=""
 HOOKS_TARGET=""
+HARNESS_TARGET=""
 DO_UPGRADE=0
 DO_UNINSTALL=0
 DO_INSTALL=0
@@ -20,6 +21,7 @@ TMP_SKILLS=""
 TMP_MANIFEST=""
 TMP_BUILD_BIN=""
 TMP_HOOK=""
+TMP_HARNESS=""
 
 cleanup() {
   local rc=$?
@@ -28,6 +30,7 @@ cleanup() {
   [[ -n "${TMP_MANIFEST}" && -e "${TMP_MANIFEST}" ]] && rm -f "${TMP_MANIFEST}" || true
   [[ -n "${TMP_BUILD_BIN}" && -e "${TMP_BUILD_BIN}" ]] && rm -f "${TMP_BUILD_BIN}" || true
   [[ -n "${TMP_HOOK}" && -e "${TMP_HOOK}" ]] && rm -f "${TMP_HOOK}" || true
+  [[ -n "${TMP_HARNESS}" && -e "${TMP_HARNESS}" ]] && rm -f "${TMP_HARNESS}" || true
   exit "${rc}"
 }
 trap cleanup EXIT
@@ -41,7 +44,8 @@ Options:
   --from-binary <path>      Install using an existing prebuilt galdra binary
   --from-dir <dir>          Install using a directory containing galdra or bin/galdra
   --upgrade                 Atomically upgrade binary, skills/, and manifest.sha256
-  --install-hooks <repo>    Install .githooks/commit-msg and set core.hooksPath in <repo>
+  --install-hooks <repo>    Install .githooks/commit-msg, tree-no-abbrev.sh, post-commit in <repo>
+  --install-harness <dir>   Write atomic Antigravity hooks.json into <dir> and verify via galdra hook doctor
   --uninstall               Remove binary, skills/, and manifest under <prefix>
   -h, --help                Show this help message
 USAGE
@@ -123,6 +127,16 @@ while [[ $# -gt 0 ]]; do
       [[ -n "${HOOKS_TARGET}" ]] || die "flag --install-hooks requires a non-empty value"
       shift
       ;;
+    --install-harness|--install-harness-config)
+      require_arg "$1" "${2:-}"
+      HARNESS_TARGET="$2"
+      shift 2
+      ;;
+    --install-harness=*|--install-harness-config=*)
+      HARNESS_TARGET="${1#*=}"
+      [[ -n "${HARNESS_TARGET}" ]] || die "flag --install-harness requires a non-empty value"
+      shift
+      ;;
     --uninstall)
       DO_UNINSTALL=1
       shift
@@ -137,11 +151,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ "${DO_UNINSTALL}" -eq 1 && ( "${DO_INSTALL}" -eq 1 || -n "${HOOKS_TARGET}" ) ]]; then
-  die "--uninstall cannot be combined with install, --upgrade, or --install-hooks"
+if [[ "${DO_UNINSTALL}" -eq 1 && ( "${DO_INSTALL}" -eq 1 || -n "${HOOKS_TARGET}" || -n "${HARNESS_TARGET}" ) ]]; then
+  die "--uninstall cannot be combined with install, --upgrade, --install-hooks, or --install-harness"
 fi
 
-if [[ "${DO_UNINSTALL}" -eq 0 && "${DO_INSTALL}" -eq 0 && -z "${HOOKS_TARGET}" ]]; then
+if [[ "${DO_UNINSTALL}" -eq 0 && "${DO_INSTALL}" -eq 0 && -z "${HOOKS_TARGET}" && -z "${HARNESS_TARGET}" ]]; then
   DO_INSTALL=1
 fi
 
@@ -191,6 +205,75 @@ resolve_source_binary() {
   die "no binary source available; specify --from-binary <path> or --from-dir <dir>"
 }
 
+write_harness_hooks_json() {
+  local target_dir="$1"
+  mkdir -p "${target_dir}"
+  TMP_HARNESS="$(mktemp "${target_dir}/.hooks.json.tmp.XXXXXX")"
+  cat > "${TMP_HARNESS}" <<EOF
+{
+  "galdra-pr-review": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "${BIN_DIR}/galdra hook pre-invocation",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "${BIN_DIR}/galdra hook stop",
+        "timeout": 10
+      }
+    ]
+  }
+}
+EOF
+  chmod 0644 "${TMP_HARNESS}"
+  mv -f "${TMP_HARNESS}" "${target_dir}/hooks.json"
+  TMP_HARNESS=""
+}
+
+write_manifest_sha256() {
+  TMP_MANIFEST="$(mktemp "${SHARE_DIR}/.manifest.sha256.tmp.XXXXXX")"
+  {
+    compute_sha256_rel "${PREFIX}" "bin/galdra"
+    if [[ -f "${SHARE_DIR}/hooks.json" ]]; then
+      compute_sha256_rel "${PREFIX}" "share/galdra/hooks.json"
+    fi
+    while IFS= read -r rel_file; do
+      compute_sha256_rel "${PREFIX}" "${rel_file}"
+    done < <(cd "${PREFIX}" && find "share/galdra/skills" -type f | LC_ALL=C sort)
+  } > "${TMP_MANIFEST}"
+  chmod 0644 "${TMP_MANIFEST}"
+  mv -f "${TMP_MANIFEST}" "${SHARE_DIR}/manifest.sha256"
+  TMP_MANIFEST=""
+}
+
+do_install_harness() {
+  local target_dir="$1"
+  [[ -x "${BIN_DIR}/galdra" ]] || die "galdra binary not installed at ${BIN_DIR}/galdra; run install first"
+
+  write_harness_hooks_json "${target_dir}"
+
+  local target_real share_real
+  target_real="$(cd "${target_dir}" && pwd -P)"
+  share_real="$(mkdir -p "${SHARE_DIR}" && cd "${SHARE_DIR}" && pwd -P)"
+
+  if [[ "${target_real}" == "${share_real}" ]]; then
+    write_manifest_sha256
+    if ! "${BIN_DIR}/galdra" hook doctor --hooks-file "${target_dir}/hooks.json" --manifest "${SHARE_DIR}/manifest.sha256" >/dev/null; then
+      die "hook doctor verification failed for ${target_dir}/hooks.json"
+    fi
+  else
+    if ! "${BIN_DIR}/galdra" hook doctor --hooks-file "${target_dir}/hooks.json" >/dev/null; then
+      die "hook doctor verification failed for ${target_dir}/hooks.json"
+    fi
+  fi
+  printf 'Installed and verified harness hooks.json -> %s/hooks.json\n' "${target_dir}"
+}
+
 do_install_or_upgrade() {
   local src_bin
   src_bin="$(resolve_source_binary)"
@@ -220,17 +303,14 @@ do_install_or_upgrade() {
   fi
   TMP_SKILLS=""
 
-  # 3. Atomically write deterministic manifest.sha256.
-  TMP_MANIFEST="$(mktemp "${SHARE_DIR}/.manifest.sha256.tmp.XXXXXX")"
-  {
-    compute_sha256_rel "${PREFIX}" "bin/galdra"
-    while IFS= read -r rel_file; do
-      compute_sha256_rel "${PREFIX}" "${rel_file}"
-    done < <(cd "${PREFIX}" && find "share/galdra/skills" -type f | LC_ALL=C sort)
-  } > "${TMP_MANIFEST}"
-  chmod 0644 "${TMP_MANIFEST}"
-  mv -f "${TMP_MANIFEST}" "${SHARE_DIR}/manifest.sha256"
-  TMP_MANIFEST=""
+  # 3. Atomically write canonical Antigravity hooks.json and deterministic manifest.sha256.
+  write_harness_hooks_json "${SHARE_DIR}"
+  write_manifest_sha256
+
+  # 4. Programmatically verify installed hooks.json + manifest.sha256 (fail closed exit 2).
+  if ! "${BIN_DIR}/galdra" hook doctor --hooks-file "${SHARE_DIR}/hooks.json" --manifest "${SHARE_DIR}/manifest.sha256" >/dev/null; then
+    die "post-install hook doctor verification failed for ${SHARE_DIR}/hooks.json"
+  fi
 
   local action="Installed"
   if [[ "${DO_UPGRADE}" -eq 1 ]]; then
@@ -261,10 +341,20 @@ do_install_hooks() {
   cp "${src_tree_hook}" "${TMP_HOOK}"
   chmod 0755 "${TMP_HOOK}"
   mv -f "${TMP_HOOK}" "${target_repo}/.githooks/tree-no-abbrev.sh"
+  TMP_HOOK="$(mktemp "${target_repo}/.githooks/.post-commit.tmp.XXXXXX")"
+  cat > "${TMP_HOOK}" <<'POSTCOMMIT'
+#!/usr/bin/env bash
+set -euo pipefail
+if command -v galdra >/dev/null 2>&1; then
+  galdra hook sec-surfaces --update >/dev/null 2>&1 || true
+fi
+POSTCOMMIT
+  chmod 0755 "${TMP_HOOK}"
+  mv -f "${TMP_HOOK}" "${target_repo}/.githooks/post-commit"
   TMP_HOOK=""
 
   git -C "${target_repo}" config --local core.hooksPath .githooks
-  printf 'Installed commit-msg + tree-no-abbrev.sh hooks into %s/.githooks and set core.hooksPath=.githooks\n' \
+  printf 'Installed commit-msg + tree-no-abbrev.sh + post-commit hooks into %s/.githooks and set core.hooksPath=.githooks\n' \
     "${target_repo}"
 }
 
@@ -279,4 +369,8 @@ fi
 
 if [[ -n "${HOOKS_TARGET}" ]]; then
   do_install_hooks "${HOOKS_TARGET}"
+fi
+
+if [[ -n "${HARNESS_TARGET}" ]]; then
+  do_install_harness "${HARNESS_TARGET}"
 fi

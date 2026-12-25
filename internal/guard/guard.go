@@ -430,5 +430,5 @@ func isOPSECPrivatePath(relPath string) bool {
 		return true
 	}
 	base := filepath.Base(p)
-	return base == "pendences.md" || strings.HasSuffix(base, ".local.md") || strings.HasSuffix(base, ".private.md")
+	return base == "pendences.md" || base == "security-surfaces.md" || strings.HasSuffix(base, ".local.md") || strings.HasSuffix(base, ".private.md")
 }
