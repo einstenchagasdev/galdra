@@ -518,8 +518,8 @@ set -e
 
 # Probe 18b: Positive control — pre-main branch prune creates backup ref and restores cleanly (rc=0)
 git checkout -q -b exp/prune-probe
-printf 'exp\n' > /tmp/rt-galdra/exp-prune.tmp
-git add exp-prune.tmp
+printf 'exp\n' > /tmp/rt-galdra/exp-prune.txt
+git add exp-prune.txt
 git commit -q -m "exp: temp"
 EXP_SHA="$(git rev-parse HEAD)"
 git checkout -q -

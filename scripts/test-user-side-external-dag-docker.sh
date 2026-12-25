@@ -15,6 +15,7 @@ set -euo pipefail
 #      galdra pr short (<5s), and Staff Pre-Main DAG reversibility via galdra dag prune
 #      (immutable main refused exit 2; unmerged branch pruned with backup ref & restored losslessly).
 
+export PATH="/usr/local/go/bin:${HOME}/go/bin:${PATH}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${GALDRA_DOCKER_IMAGE:-agy-sandbox:trixie}"
 EXT_REPO_URL="${GALDRA_EXT_OSS_URL:-https://github.com/tailscale/golink.git}"
@@ -30,14 +31,21 @@ trap 'rm -f "${TMP_BIN}"' EXIT
 
 (cd "${REPO_ROOT}" && CGO_ENABLED=0 go build -trimpath -o "${TMP_BIN}" ./cmd/galdra)
 
+GO_MOUNT=()
+if [ -d /usr/local/go ]; then
+  GO_MOUNT=(-v "/usr/local/go:/usr/local/go:ro")
+fi
+
 docker run --rm \
   -v "${REPO_ROOT}:/src:ro" \
   -v "${TMP_BIN}:/tmp/galdra-bin:ro" \
+  "${GO_MOUNT[@]}" \
   -e "EXT_REPO_URL=${EXT_REPO_URL}" \
   -e "EXT_FALLBACK_URL=${EXT_FALLBACK_URL}" \
   "${IMAGE}" bash -s <<'GALDRA_EXT_OSS_EOF'
 set -euo pipefail
 export PATH="/usr/local/go/bin:/root/go/bin:$PATH"
+export GOCACHE=/tmp/ext-gocache GOPATH=/tmp/ext-gopath
 PREFIX="/tmp/ext-prefix"
 EXT_DIR="/tmp/ext-oss-repo"
 HARNESS_DIR="/tmp/ext-harness"
@@ -449,8 +457,8 @@ set -e
 [ "${RC_TRUNK}" -eq 2 ] && pass_check "U7a (galdra dag prune refused immutable external trunk ${DEFAULT_BRANCH}, rc=${RC_TRUNK})" || fail_check "U7a (failed to protect external trunk, rc=${RC_TRUNK})"
 
 git checkout -q -b exp/bad-external-branch
-printf 'bad\n' > bad.tmp
-git add bad.tmp
+printf 'bad\n' > bad-exp.txt
+git add bad-exp.txt
 git commit -q --no-verify -m "exp: bad branch"
 BAD_SHA="$(git rev-parse HEAD)"
 git checkout -q feat/galdra-exemplary-algorithms
