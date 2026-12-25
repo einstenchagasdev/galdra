@@ -4,18 +4,18 @@
 
 ## 1. Epoch Baseline & Concurrency State
 
-- **Sealed Main Baseline:** `1.1.0` (Published public release `v1.1.0` at `a0dae5e`; patches `1.1.1..1.1.4` and `v1.2` governance slices `1.2.0.1..1.2.9.32` converged on `main @ 06a2202`, `0` open PRs).
-- **Active Major Epoch In Flight:** `2.0.0` (`release/2.0`, Regime II Breaking Epoch — Mathematical & Architectural Sterilization preparing for *Transcendence*, governed by `stg-prx-graphs/v2/2-stg.md`).
+- **Sealed Main Baseline:** `2.0.0` (Signed public tag `v2.0.0` on `main @ 90525e0`, PR #19 merged with remote CI Run #51837315080 PASS, `0` open PRs).
+- **Active Minor Wave In Flight:** `2.1.0` (`release/2.1`, Wave 1 — Cold-Start Causal Wave Algorithmics Skill & Empirical Release-Boundary Gap Probe, governed by `stg-prx-graphs/v2/2-stg.md` and `stg-prx-graphs/v2/2.1/2.1-stg.md`).
 - **Lineage & Minimalism Law:** **"SOTA as the base, fundamentals and history as the root."** Enforce Jobs/Musk radical deletion, In-Flight Thesis-Kill sensors (Lakatos/Popper/Wald), Empirical SmartBear/Google PR bounds (`<= 10` semantic code files AND `<= 400` added SLOC plus monotonic total file-size ratchet), and Zero-Trust Stratified Verification (`< 50ms` Go-to-Lean differential & mutation oracles).
 - **Anti-Vulgarization & Package Cap (ADR 0003):** `0` third-party Go deps, `<= 12` flat packages in `internal/` (currently `10/12`, enforced mechanically in `topology.go`), and explicit `[EMPIRICAL]` / `[LEAN4-PROVED]` / `[AUTHORIAL HYPOTHESIS]` tagging.
-- **Active WIP Lock:** `WIP = 1` (Nephele child fabrication paused until `v2.0.0` sterilization seals).
+- **Active WIP Lock:** `WIP = 1` (Wave 1 cold-start epistemic skill + empirical gap probe on `release/2.1`; Wave 2 tooling strictly deferred until Wave 1 probe proves concrete gaps).
 
 ## 2. Strategic Diagnosis (Rumelt Kernel)
 
 - **Diagnosis:** Forensic audit of `main @ 06a2202` exposed mathematical theater (`18/21` tautological Lean theorems uncoupled from Go, `11` unwired guard/FSM/semantics functions), a `1,712`-LOC `cli.go` monolith, and a duplicate `33.5 KB` Python hook. Building *Transcendence* or the `v2.1+` Release-Boundary FSM atop unsterilized foundations would compound hidden entropy.
 - **Guiding Policy:** Execute a clean Regime II `v2.0.0` sterilization epoch first — enshrining ADRs, curating an English OPSEC-clean `research/` monograph archive, deleting dead surfaces, wiring load-bearing guards live with `< 50ms` Go-to-Lean differential oracles, splitting `cli.go`, and installing a monotonic file-size ratchet — before opening `v2.1` (`galdra state` Release-Boundary FSM, `galdra lease`, `machine-assisted-proof/`, and *Transcendence*).
 
-## 3. Active Objectives (`G-01` to `G-04`) — GQM KPIs, Guardrails & Appetite
+## 3. Active Objectives (`G-01` to `G-05`) — GQM KPIs, Guardrails & Appetite
 
 ```text
 - G-01: Graduate Galdra v1.0.0 Public Release (Private -> Public Major)
@@ -62,18 +62,31 @@
   baseline: 2026-12-25 — main @ 06a2202 (18/21 tautological Lean theorems, 11 unwired Go funcs, cli.go 1712 LOC, 33.5 KB Python hook)
   kpi: 0 unwired guard/semantics exports, 0 legacy Python hooks, cli/*.go all <= 400 LOC, non-tautological proofs/GaldraCore.lean with <50ms differential+mutation Go test, <=12 package cap enforced, curated research/ OPSEC-clean, galdra ci 8/8, Clean-Room Docker + External OSS Docker PASS, Macro-Critic PASS
   guardrail: 0 third-party Go deps, 0 OPSEC leaks, 0 tautological Lean bloat, net reduction in dead surface
-  appetite: Refracted v2.0.0.1..2.0.0.8 slices on release/2.0
-  state: in-progress
+  appetite: Completed and sealed across 10 slices (2.0.0.1..2.0.0.10) at 90525e0 (tag v2.0.0, PR #19)
+  state: sealed
   depends: 1.2.0
-  open: Slices 2.0.0.1..2.0.0.8 sterilization execution on release/2.0; post-v2.0.0 roadmap (galdra state Release-Boundary FSM, galdra lease, go/types apidiff, merge queue bisection, SLSA v1.2, Transcendence) queued for v2.1+
-  d_pulse: Epoch 2.0 opened on release/2.0 off 06a2202 with Uranus Gate C ADRs and Major constitution 2-stg.md
-  path: stg-prx-graphs/v2/
+  open: none
+  d_pulse: v2.0.0 sealed on main @ 90525e0 with signed tag v2.0.0, 8/8 galdra ci, 37/37 Adversarial Docker, 9/9 External OSS Docker, 11/11 -race, 5/5 Lean theorems, Macro-Critic PASS, and remote CI Run #51837315080 PASS
+  path: stg-prx-graphs/v2/2.0/
+
+- G-05: Wave 1 — Cold-Start Causal Wave Algorithmics Skill and Empirical Gap Probe (v2.1.0)
+  house: .b -> 2.1.0
+  gqm_question: Can a zero-history cold agent reproduce Galdra causal-wave planning, k* stopping / R- vs. R+ filtering, above-the-code formal modeling, and an actionable Empirical Gap Map on the .b/.c/.d release-boundary enigma using only SKILL.md and Git state?
+  baseline: 2026-12-25 — main @ 90525e0 (tag v2.0.0 sealed; planning rigor previously relied on long chat context)
+  kpi: Uranus Gate C PASS (11/11, <=180 lines), 0-context cold-start probe PASS on Gemini Hydrogen (Low), positive/negative activation evals PASS, persisted Zero-Amnesia probe artifact, galdra audit 0 violations, galdra ci 8/8 PASS, Read-Only Micro-Critic PASS
+  guardrail: 0 production Go code mutations in Wave 1, 0 meta-layers beyond k*, 0 Markdown tables, W(Delta) <= 16
+  appetite: Single atomic slice 2.1.0.1 on release/2.1; Wave 2 tools strictly derived from Wave 1 Empirical Gap Map
+  state: in-progress
+  depends: 2.0.0
+  open: Execute 2.1.0.1 cold-start probe, persist release-boundary-wave-probe.md, verify Micro-Critic PASS and galdra ci 8/8
+  d_pulse: Wave 1 opened on release/2.1 off main @ 90525e0
+  path: stg-prx-graphs/v2/2.1/
 ```
 
 ## 4. Promotion Blockers & House Handoff
 
-- **Blocker for `v2.0.0` Seal:** Complete slices `2.0.0.1..2.0.0.8` on `release/2.0` with full Tier 2 Clean-Room Docker, Lean 4 `0 sorryAx`, Go-to-Lean differential/mutation oracles, Read-Only Macro-Critic `PASS`, and Human Sovereign `alakazam` approval.
-- **House Handoff:** Epoch constitution governed by `skills/engagement/stg/major/SKILL.md`; execution slices governed by `skills/engagement/prx/development/SKILL.md`; post-`v2.0.0` roadmap opens `v2.1` (`galdra state` Release-Boundary FSM + `galdra lease` + `machine-assisted-proof/`).
+- **Blocker for `v2.1.0` Seal:** Complete slice `2.1.0.1` with Uranus Gate C `PASS`, 0-context cold-start empirical probe persisted in `stg-prx-graphs/v2/2.1/release-boundary-wave-probe.md`, `galdra ci` `8/8` PASS, Read-Only Micro-Critic `PASS`, and explicit Human Sovereign `alakazam` approval.
+- **House Handoff:** Wave 1 cold-start modeling governed by `skills/engagement/stg/causal-wave-algorithmics/SKILL.md`; Minor contract by `skills/engagement/stg/minor/SKILL.md`; execution slices by `skills/engagement/prx/development/SKILL.md`. Wave 2 targets are derived strictly from the Wave 1 Empirical Gap Map.
 
 ## 5. Explicit Non-Goals & Reconsideration Triggers
 
@@ -89,7 +102,7 @@ layer: estratografia
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-25T18:28:00Z
+updated_at_utc: 2026-12-25T21:55:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/adr-graph/0002-pr-minimal-dependency-closure-and-blast-radius.md"

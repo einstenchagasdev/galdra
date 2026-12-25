@@ -26,6 +26,7 @@ This skill separates **live state projection** from **generative planning, empir
 - **Space vs. Time Boundary (`Major` vs. `Goals`):** `v<a>/a-stg.md` (**Space**) is the stable constitution of epoch `a` (contracts, global laws, compatibility promises). `goals.md` (**Time**) dynamically sequences priorities across multiple Minors and across Major transitions.
 - **Plane 2 — Delegated Quartet Skills:**
   - `skills/engagement/stg/legislative/SKILL.md` (`legislative`) — Read-only full-system blueprints, activation triggers, and $\Phi(x)$ dynamic queue re-ordering prior to `HUMAN GO`.
+  - `skills/engagement/stg/causal-wave-algorithmics/SKILL.md` (`causal-wave-algorithmics`) — Cold-start causal wave decomposition, $k^*$ / $R^-$ vs. $R^+$ filtering, above-the-code formal modeling, and empirical gap discovery before committing to a Minor or code.
   - `skills/engagement/stg/major/SKILL.md` (`a.`) — Epoch constitutions, `0.x -> 1.0.0` graduation, breaking transitions, and EOL regimes.
   - `skills/engagement/stg/minor/SKILL.md` (`.b`) — Empirical pain anchor, $H_0$/ACH falsification, economic score/appetite, disposable Spikes, and frozen `a.b-stg.md`.
   - `skills/engagement/prx/patch/SKILL.md` (`.c`) — Pre-contract Diagnostic Probe, surgical defect contraction $D(v') \subsetneq D(v)$, and fail-before-fix proofs.
