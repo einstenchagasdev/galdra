@@ -87,6 +87,7 @@ type PreviewReport struct {
 	ProblemSource   string            `json:"problem_source,omitempty"`
 	ProblemSummary  string            `json:"problem_summary,omitempty"`
 	SolutionSummary string            `json:"solution_summary,omitempty"`
+	Formal          FormalSummary     `json:"formal,omitempty"`
 	DirStat         []string          `json:"dir_stat,omitempty"`
 	Format          string            `json:"format"`
 	DiffCheckOK     bool              `json:"diff_check_ok"`
@@ -211,6 +212,7 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 		report.ChangedFiles = enrichChangedFiles(ctx, git, baseForStaged, "INDEX", true, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), leafMode, literalMax)
 		populateIdentityCard(ctx, git, baseForStaged, "INDEX", true, report)
+		report.Formal = ExtractFormalSummary(repoDir, report.ContractRef)
 		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
 		if layout == "cards" {
@@ -264,6 +266,7 @@ func Preview(ctx context.Context, opts PreviewOptions) (*PreviewReport, error) {
 		}
 		report.ChangedFiles = enrichChangedFiles(ctx, git, compareBase, headRef, false, annotateChangedFiles(repoDir, parseNameStatusZ(statusOut)), leafMode, literalMax)
 		populateIdentityCard(ctx, git, baseRef, headRef, false, report)
+		report.Formal = ExtractFormalSummary(repoDir, report.ContractRef)
 		report.Additions, report.Modifications = CountOperations(report.ChangedFiles)
 		report.BlastRadiusTree = BuildBlastRadiusTree(report.ChangedFiles)
 		if layout == "cards" {
@@ -714,7 +717,6 @@ func writeIdentityCard(b *strings.Builder, r *PreviewReport, md bool) {
 			if r.SolutionSummary != "" {
 				fmt.Fprintf(b, "- **Applied Solution:** %s\n", r.SolutionSummary)
 			}
-			b.WriteString("\n#### Layer 3 — Validation Evidence & Scope (`[VERIFIED]`)\n\n")
 		} else {
 			if r.ProblemSummary != "" {
 				fmt.Fprintf(b, "  [resolves | %s] %s\n", r.ProblemSource, r.ProblemSummary)
@@ -723,6 +725,12 @@ func writeIdentityCard(b *strings.Builder, r *PreviewReport, md bool) {
 				fmt.Fprintf(b, "  [solution] %s\n", r.SolutionSummary)
 			}
 		}
+	}
+	if fb := FormatFormalBlock(r.Formal, md); fb != "" {
+		b.WriteString(fb)
+	}
+	if md && (r.ProblemSummary != "" || r.SolutionSummary != "" || len(r.Formal.Equations) > 0 || len(r.Formal.LeanTheorems) > 0) {
+		b.WriteString("\n#### Layer 3 — Validation Evidence & Scope (`[VERIFIED]`)\n\n")
 	}
 	if len(r.DirStat) > 0 {
 		if md {

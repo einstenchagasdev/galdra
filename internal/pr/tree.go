@@ -331,8 +331,11 @@ func RenderAdaptiveLeafCards(files []ChangedFile, colorEnabled bool) string {
 				continue
 			}
 			if colorEnabled {
+				isGo := strings.HasSuffix(strings.ToLower(cf.fullPath), ".go")
 				for _, dl := range lf.LiteralDiff {
-					if strings.HasPrefix(dl, "+") {
+					if isGo {
+						b.WriteString(HighlightGoDiffLine(dl, true) + "\n")
+					} else if strings.HasPrefix(dl, "+") {
 						b.WriteString(colorize(true, ansiGreen, dl) + "\n")
 					} else if strings.HasPrefix(dl, "-") {
 						b.WriteString(colorize(true, ansiRed, dl) + "\n")

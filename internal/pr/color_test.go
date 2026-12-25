@@ -87,3 +87,31 @@ func TestValidateColorModeAndClassifyArtifactKind(t *testing.T) {
 		t.Fatalf("disabled colorize leaked ANSI: %q", plain)
 	}
 }
+
+func TestHighlightGoDiffLineRoundTripAndTokens(t *testing.T) {
+	t.Parallel()
+	lines := []string{
+		`+ func Run(n int) string { // comment`,
+		`- 	for i := range items { return "ok" }`,
+		`  	const max = 42`,
+		`+ 	if x != 'a' { defer cleanup() }`,
+	}
+	for _, raw := range lines {
+		if plain := HighlightGoDiffLine(raw, false); plain != raw {
+			t.Fatalf("colorEnabled=false mutated line: got %q want %q", plain, raw)
+		}
+		hi := HighlightGoDiffLine(raw, true)
+		if stripANSI(hi) != raw {
+			t.Fatalf("round-trip mismatch:\n got: %q\nwant: %q", stripANSI(hi), raw)
+		}
+		if !strings.Contains(hi, "\x1b[") {
+			t.Fatalf("expected ANSI sequences in highlighted Go line: %q", hi)
+		}
+	}
+	hiLoop := HighlightGoDiffLine(`+ for i := 0; i < 10; i++ { return "hi" } // end`, true)
+	for _, code := range []string{ansiGreen, ansiMagenta, ansiBrightCyn, ansiAmber, ansiDim} {
+		if !strings.Contains(hiLoop, code) {
+			t.Fatalf("expected ANSI token color %q in %q", code, hiLoop)
+		}
+	}
+}
