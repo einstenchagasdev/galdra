@@ -4,18 +4,18 @@
 
 ## 1. Epoch Baseline & Concurrency State
 
-- **Sealed Main Baseline:** `2.1.0` (Signed public tag `v2.1.0` on `main @ 9e2fbdf`, PR #25 merged with remote CI Run #51856168425 PASS, `0` open PRs).
-- **Active Minor Wave In Flight:** `2.2.0` (`release/2.2`, Wave A — Issue #23 Dedicated Planning Separation, Authoritative Hooks Lifecycle Map, and Anti-Legacy Hook Doctor, governed by `stg-prx-graphs/v2/2-stg.md` and `stg-prx-graphs/v2/2.2/2.2-stg.md`).
+- **Sealed Main Baseline:** `2.2.0` (Signed public tag `v2.2.0` on `main @ 0754a5b`, PR #30 merged closing Issue #23 with remote CI Run #51867155245 PASS, `0` open PRs).
+- **Active Minor Wave In Flight:** `2.3.0` (`release/2.3`, Wave B — Issue #21 Interactive Two-Boundary Sovereign Keys and Fail-Closed PreToolUse Gate, governed by `stg-prx-graphs/v2/2-stg.md` and `stg-prx-graphs/v2/2.3/2.3-stg.md`).
 - **Lineage & Minimalism Law:** **"SOTA as the base, fundamentals and history as the root."** Enforce Jobs/Musk radical deletion, In-Flight Thesis-Kill sensors (Lakatos/Popper/Wald), Empirical SmartBear/Google PR bounds (`<= 10` semantic code files AND `<= 400` added SLOC plus monotonic total file-size ratchet), and Zero-Trust Stratified Verification (`< 50ms` Go-to-Lean differential & mutation oracles).
 - **Anti-Vulgarization & Package Cap (ADR 0003):** `0` third-party Go deps, `<= 12` flat packages in `internal/` (currently `10/12`, enforced mechanically in `topology.go`), and explicit `[EMPIRICAL]` / `[LEAN4-PROVED]` / `[AUTHORIAL HYPOTHESIS]` tagging.
-- **Active WIP Lock:** `WIP = 1` (Wave A Issue #23 hook-lifecycle foundation on `release/2.2`; Issues #21, #20, #22, #26, #24 sequenced strictly after Wave A seals).
+- **Active WIP Lock:** `WIP = 1` (Wave B Issue #21 two-boundary sovereign security kernel on `release/2.3`; Waves C and D sequenced strictly after Wave B seals).
 
 ## 2. Strategic Diagnosis (Rumelt Kernel)
 
 - **Diagnosis:** Forensic audit of `main @ 06a2202` exposed mathematical theater (`18/21` tautological Lean theorems uncoupled from Go, `11` unwired guard/FSM/semantics functions), a `1,712`-LOC `cli.go` monolith, and a duplicate `33.5 KB` Python hook. Building *Transcendence* or the `v2.1+` Release-Boundary FSM atop unsterilized foundations would compound hidden entropy.
 - **Guiding Policy:** Execute a clean Regime II `v2.0.0` sterilization epoch first — enshrining ADRs, curating an English OPSEC-clean `research/` monograph archive, deleting dead surfaces, wiring load-bearing guards live with `< 50ms` Go-to-Lean differential oracles, splitting `cli.go`, and installing a monotonic file-size ratchet — before opening `v2.1` (`galdra state` Release-Boundary FSM, `galdra lease`, `machine-assisted-proof/`, and *Transcendence*).
 
-## 3. Active Objectives (`G-01` to `G-06`) — GQM KPIs, Guardrails & Appetite
+## 3. Active Objectives (`G-01` to `G-07`) — GQM KPIs, Guardrails & Appetite
 
 ```text
 - G-01: Graduate Galdra v1.0.0 Public Release (Private -> Public Major)
@@ -88,17 +88,30 @@
   baseline: 2026-12-25 — main @ 9e2fbdf (tag v2.1.0 sealed; compulsory Dual-Track footers caused premature planning drift and live host plugins/galdra/hooks.json retained retired galdra_harness_guard.py)
   kpi: Zero compulsory footer planning rules, docs/spec-graph/hooks-lifecycle-map.md <=320 lines 0 violations, galdra hook doctor 10/10 checks catching legacy Python/ephemeralMessage/duplicate/unmapped/sibling drift with 0 false positives on third-party plugins, Clean-Room Docker 39/39 + External OSS 9/9 PASS, Macro-Critic PASS
   guardrail: 0 third-party Go deps, internal/hook/doctor.go <= 400 LOC, 0 silent host plugin mutations, 0 Markdown tables
-  appetite: Three write-disjoint slices 2.2.0.1..2.2.0.3 on release/2.2 closing Issue #23
-  state: in-progress
+  appetite: Completed and sealed across 3 slices (2.2.0.1..2.2.0.3) at 0754a5b (tag v2.2.0, PR #30, Issue #23 CLOSED)
+  state: sealed
   depends: 2.1.0
-  open: Execute slices 2.2.0.1..2.2.0.3 on release/2.2 with Tier 1/2 clean-room Docker and Read-Only Macro-Critic PASS
-  d_pulse: Wave A opened on release/2.2 off main @ 9e2fbdf
+  open: none
+  d_pulse: v2.2.0 sealed on main @ 0754a5b with signed tag v2.2.0, 10/10 hook doctor, 39/39 Adversarial Docker, 9/9 External OSS Docker, Macro-Critic PASS, and remote CI Run #51867155245 PASS
   path: stg-prx-graphs/v2/2.2/
+
+- G-07: Wave B — Interactive Two-Boundary Sovereign Keys and Fail-Closed PreToolUse Gate (v2.3.0, Issue #21)
+  house: .b -> 2.3.0
+  gqm_question: Does Galdra provision mode-0600 gitignored git_release_key and outbound_action_key with zero public defaults in galdra init, enforce strict cross-boundary and indirect-injection rejection in native Go PreToolUse, and block key leakage in pre-commit OPSEC?
+  baseline: 2026-12-26 — main @ 0754a5b (tag v2.2.0 sealed; no native Go PreToolUse gate or local two-boundary key provisioning yet)
+  kpi: Zero public default keys, mode-0600 .galdra/sovereign-keys.local, 5/5 Issue #21 adversarial vectors blocked in Go -race and Clean-Room Docker (44/44), 0 false positives on read-only actions, guard.go untouched at 466 LOC, Macro-Critic PASS
+  guardrail: 0 third-party Go deps, every touched Go file <= 400 LOC, <= 12 flat internal/ packages (10/12), 0 Markdown tables
+  appetite: Three write-disjoint slices 2.3.0.1..2.3.0.3 on release/2.3 closing Issue #21
+  state: in-progress
+  depends: 2.2.0
+  open: Execute slices 2.3.0.1..2.3.0.3 on release/2.3 with Tier 1/2 clean-room Docker and Read-Only Macro-Critic PASS
+  d_pulse: Wave B opened on release/2.3 off main @ 0754a5b
+  path: stg-prx-graphs/v2/2.3/
 ```
 
 ## 4. Promotion Blockers & House Handoff
 
-- **Blocker for `v2.2.0` Seal:** Complete slices `2.2.0.1..2.2.0.3` on `release/2.2` closing Issue #23 with `galdra ci` `8/8` PASS, Clean-Room Docker Adversarial + External OSS PASS, Read-Only Macro-Critic `PASS`, and explicit Human Sovereign `alakazam` approval.
+- **Blocker for `v2.3.0` Seal:** Complete slices `2.3.0.1..2.3.0.3` on `release/2.3` closing Issue #21 with `galdra ci` `8/8` PASS, Clean-Room Docker Adversarial + External OSS PASS, Read-Only Macro-Critic `PASS`, and explicit Human Sovereign `alakazam` approval.
 - **House Handoff:** Wave 1 cold-start modeling governed by `skills/engagement/stg/causal-wave-algorithmics/SKILL.md`; Minor contract by `skills/engagement/stg/minor/SKILL.md`; execution slices by `skills/engagement/prx/development/SKILL.md`. Wave 2 targets are derived strictly from the Wave 1 Empirical Gap Map.
 
 ## 5. Explicit Non-Goals & Reconsideration Triggers
@@ -115,7 +128,7 @@ layer: estratografia
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-25T22:50:00Z
+updated_at_utc: 2026-12-26T00:50:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/adr-graph/0002-pr-minimal-dependency-closure-and-blast-radius.md"
