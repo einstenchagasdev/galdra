@@ -40,6 +40,7 @@ $$\Phi(x) = \frac{V_{\text{direct}}(x) + N_{\text{rem}}(x)\cdot\left(\Delta C_{\
 - **$\Delta C_{\text{saved}}(x) + \Delta R_{\text{cut}}(x)$:** Expected marginal reduction in unit cost ($C_{\text{unit}}$) and defect-escape/rework risk per downstream PR.
 - **$W(x)$:** Empirical PR blast-radius cost bounded by `<= 10` semantic production code files and `<= 400` executable production SLOC (SmartBear/Cisco 2006; Google Sadowski et al. 2018), with typed exemptions for verified mechanical refactors (`google_lsc_mechanical_refactor`) and machine-checked proofs (`lean4_machine_checked_proof`).
 - **Anti-Thrashing Hysteresis Gate:** Preempt the currently scheduled front item $y$ if and only if all DAG prerequisites of $x$ are satisfied AND $\Phi(x) > \Phi(y) + H_{\text{switch}}$ (strictly exceeding context-switching cost).
+- **M/C/O Quarantine & Basal-Data Ordering:** Never schedule a `mathematical` wave mixed with operational/CLI tasks or ahead of the `computational`/`operational` wave that collects its required basal telemetry (`docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md`).
 - **First-Principles Rule Governance:** Static rules are compiled heuristics; verifiable $\Phi(x)$ logic governs above chronological arrival time and legitimately triggers rule updates through explicit ADRs.
 
 ## 3. Mandatory Four-Part Legislative Blueprint Contract
@@ -49,7 +50,7 @@ Every Legislative Mode response MUST deliver four concrete artifacts while keepi
 1. **Verified Baseline Inspection:** Inspect real disk state (`git status`, directory tree, `stg-prx-graphs/goals.md`) before projecting anything; zero invented file paths.
 2. **Phi(x)-Ranked Multi-Wave Plan & Honest Mechanism Audit:** Present waves ordered strictly by descending $\Phi(x)$, explicitly declaring both positive-EV and negative-EV boundaries for contentious mechanisms (for example, showing when Progressive Disclosure RAG saves rework $C_r$ during architecture vs. when it taxes routine coding).
 3. **Non-Blind Causal Verification Methods per Wave:** Bind every wave to executable falsification rather than happy-path assertions—combining formal proofs with negative controls ("Able to Fail"), clean-room Docker sabotage probes (`exit 2`), real-PTY behavioral oracles (`tmux -f /dev/null`), or paired 3-arm unit-economics measurements (Peter Sanders *Algorithm Engineering*; Lauren Tan `pstack` 5-level certainty ladder; Anthropic `rattle` threat model).
-4. **Complete Projected Target Tree (`[A]`/`[M]`/`[D]`):** Render the full projected repository delta as a minimal-context ASCII tree (`├──`/`└──`) annotating every planned `[A]` addition and `[M]` modification by wave (placed **strictly after prose** when operating in voice mode).
+4. **Unabbreviated Future Tree (`[NEW]`/`[MOD]`/`[DEL]`/`[KEEP]`) & Base-Equation Pairing:** Render the complete unabbreviated target tree (`├──`/`└──`, zero `...`/`{a,b}`/`*`) before any mutation and pair every demonstrated $\Phi(x)$ or budget calculation with its governing base equation inside a standalone narrow math block.
 
 ## 4. Handoff Gate (`HUMAN GO`) & Operational Coupling
 
@@ -71,11 +72,12 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-23T15:40:00Z
-updated_at_utc: 2026-12-23T15:40:00Z
+updated_at_utc: 2026-12-26T14:58:00Z
 governed_by:
   - "docs/adr-graph/legislative-mode-and-phi-scheduling.md"
   - "docs/axioms-graph/separation-of-powers.md"
   - "skills/engagement/stg/goals/SKILL.md"
+  - "docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md"
 status: active
 ```
 <!-- meta:end -->
