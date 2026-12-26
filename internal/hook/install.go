@@ -47,6 +47,14 @@ func UpsertAntigravityHooksJSON(targetDir, galdraBin string) (*HookInstallReport
 			"command": galdraBin + " hook pre-invocation",
 			"timeout": 10,
 		}},
+		"PreToolUse": []map[string]any{{
+			"matcher": "run_command|call_mcp_tool",
+			"hooks": []map[string]any{{
+				"type":    "command",
+				"command": galdraBin + " hook pre-tool-use",
+				"timeout": 10,
+			}},
+		}},
 		"Stop": []map[string]any{{
 			"type":    "command",
 			"command": galdraBin + " hook stop",

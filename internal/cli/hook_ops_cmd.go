@@ -191,7 +191,7 @@ func runHook(args []string, initialJSON bool, stdout io.Writer) error {
 		return diag.Contract("hook", diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", args[idx])).WithHint("Run 'galdra hook --help' to list valid hook subcommands.")
 	}
 	if idx >= len(args) {
-		return diag.Contract("hook", diag.ReasonMissingRequiredArg, "missing hook subcommand (expected 'pre-invocation', 'stop', 'sec-surfaces', 'doctor', or 'install')").WithHint("Run 'galdra hook --help' to list available hook subcommands.")
+		return diag.Contract("hook", diag.ReasonMissingRequiredArg, "missing hook subcommand (expected 'pre-invocation', 'pre-tool-use', 'stop', 'sec-surfaces', 'doctor', or 'install')").WithHint("Run 'galdra hook --help' to list available hook subcommands.")
 	}
 	hookCmd, _ := findCommand("hook")
 	sub, ok := findSubcommand(hookCmd, args[idx])
@@ -216,6 +216,22 @@ func runHookPreInvocation(args []string, _ bool, stdout io.Writer) error {
 		return err
 	}
 	return writeBytes("hook pre-invocation", stdout, out)
+}
+
+func runHookPreToolUse(args []string, _ bool, stdout io.Writer) error {
+	if len(args) > 0 {
+		return diag.Contract("hook pre-tool-use", diag.ReasonUnexpectedArg, fmt.Sprintf("unexpected argument: %s", args[0])).WithHint("Pipe PreToolUse JSON payload to stdin: 'galdra hook pre-tool-use'.")
+	}
+	in, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return diag.Runtime("hook pre-tool-use", diag.ReasonIO, err.Error())
+	}
+	cwd, _ := os.Getwd()
+	out, err := hook.HandlePreToolUse(in, cwd)
+	if err != nil {
+		return err
+	}
+	return writeBytes("hook pre-tool-use", stdout, out)
 }
 
 func runHookStop(args []string, _ bool, stdout io.Writer) error {

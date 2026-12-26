@@ -16,6 +16,8 @@
 /personal-features/
 PENDENCES.md
 security-surfaces.md
+.galdra/sovereign-keys.local
+.galdra/.sovereign-used.local
 *.local.md
 *.private.md
 .env

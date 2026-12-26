@@ -96,9 +96,11 @@ func Commands() []Command {
 		{
 			Name:         "init",
 			Summary:      "Scaffold deterministic recognition, hierarchy, and engagement workspace phases.",
-			Usage:        "galdra init <rec|hrc|eng|full> <enterprise>/<project> [--dry-run] [--json]",
+			Usage:        "galdra init (<rec|hrc|eng|full> <enterprise>/<project> | --sovereign-keys [--dir <repo>]) [--dry-run] [--json]",
 			RequiresArgs: true,
 			Flags: []FlagSpec{
+				{Name: "--sovereign-keys", Description: "Interactively provision mode-0600 gitignored .galdra/sovereign-keys.local with zero public defaults."},
+				{Name: "--dir", Description: "Target repository root for --sovereign-keys (defaults to current working directory)."},
 				{Name: "--dry-run", Description: "Compute read-only workspace delta without touching disk."},
 				{Name: "--json", Description: "Emit machine-readable single-object JSON output."},
 			},
@@ -294,7 +296,7 @@ func Commands() []Command {
 		{
 			Name:         "hook",
 			Summary:      "Execute native Go harness hooks, security-surface Syncthing sync, and fail-closed hook doctor verification.",
-			Usage:        "galdra hook <pre-invocation|stop|sec-surfaces|doctor|install> [flags]",
+			Usage:        "galdra hook <pre-invocation|pre-tool-use|stop|sec-surfaces|doctor|install> [flags]",
 			RequiresArgs: true,
 			Subcommands: []Command{
 				{
@@ -302,6 +304,12 @@ func Commands() []Command {
 					Summary: "Process harness PreInvocation JSON from stdin and emit camelCase protojson decision on stdout.",
 					Usage:   "galdra hook pre-invocation",
 					run:     runHookPreInvocation,
+				},
+				{
+					Name:    "pre-tool-use",
+					Summary: "Enforce fail-closed two-boundary sovereign authorization on PreToolUse JSON from stdin.",
+					Usage:   "galdra hook pre-tool-use",
+					run:     runHookPreToolUse,
 				},
 				{
 					Name:    "stop",
