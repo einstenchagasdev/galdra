@@ -70,6 +70,7 @@ const (
 	ReasonStaleBase            = "err_stale_base"
 	ReasonHookInstallInvalid   = "err_hook_install_invalid"
 	ReasonSyncDrift            = "err_sync_drift"
+	ReasonSovereignKeyRequired = "err_sovereign_key_required"
 )
 
 var reasonPattern = regexp.MustCompile(`^err_[a-z][a-z0-9_]*$`)
