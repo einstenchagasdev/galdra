@@ -36,17 +36,18 @@ exit_gate: "All 5 gates satisfied, >=2 adversarial counterexamples tested, empir
 
 Execute all five gates strictly in order with zero production code mutations during Gates 1 through 4:
 
-1. **Gate 1 — Causal Wave Diagnosis (Anti-Structural-Troubleshooting):**
+1. **Gate 1 — M/C/O Wave Trichotomy, Mathematical Quarantine & Basal-Data Gate (`S0`):**
    - Ground against live repository state (`git status`, `stg-prx-graphs/goals.md`, relevant files) rather than chat memory.
-   - Partition the enigma explicitly into **Proven Foundations** (tools/invariants already verified on disk) vs. **Unverified Unknowns** (missing methods, proofs, runtime semantics, or indexes).
-   - Block simultaneous multi-track construction whenever prerequisites are unverified. Structure work into sequential **Causal Waves** where Wave $N$ produces the empirical proof unlocking Wave $N+1$.
+   - Classify the wave exclusively as `wave_class: mathematical | computational | operational` (`docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md`). Strictly quarantine Mathematical Waves (`0` CLI/hook/UX mixing) and **refuse to open a Mathematical Wave when empirical basal data is absent (`basal_data_refs == 0`)**; route first to calm basal data acquisition.
+   - Partition the enigma into **Proven Foundations** vs. **Unverified Unknowns** and structure sequential **Causal Waves** where Wave $N$ unlocks Wave $N+1$.
 
 2. **Gate 2 — Causal Stopping ($k^*$) and Redundancy Filter ($R^-$ vs. $R^+$):**
    - **Type-Closure Stopping ($k^*$):** Justify lifting from level $k$ to $k+1$ strictly when $\Delta\text{Type} \neq 0$ (e.g., artifact $k=0 \to$ skill $k=1 \to$ `skill-builder` $k=2$). Stop permanently at $k^*$ where the builder belongs to its own codomain ($B \in \text{Codomain}(B)$ and $B \circ B = B$). Reject $k > k^*$ automatically.
    - **Negative Redundancy ($R^-$) Rejection:** Compute deterministic step duplication $R^- = (N - U) / N$ where $N$ is total steps and $U$ is unique `(state, input, op)` transitions. Prune any step, layer, or file with $\Delta\text{Type} = 0$ and $\Delta P(\text{fail}) = 0$.
    - **Positive Redundancy ($R^+$) Preservation:** Permit redundancy ONLY when it spans an isolated failure mode (fallback / Probabilistic Contingency Chain per `research/02-probabilistic-contingency-chains.md`) proving $P(\text{fail}_{\text{joint}}) < \min(p_A, p_B)$ under bounded cost.
 
-3. **Gate 3 — Above-the-Code Formal Modeling (Pólya/Tao + Lamport + Dijkstra):**
+3. **Gate 3 — Constructive Simplicity (`S1..S4`) & Above-the-Code Modeling (Pólya/Tao + Lamport + Dijkstra):**
+   - Start from the **simplest possible representation (`S1`)** before generalizing, run a small-instance numerical laboratory (`S2..S3`, `n = 1..5`) varying parameters to expose asymptotic `Theta` thresholds, and strictly separate `[CALCULATED]`, `[EXPERIMENTAL]`, and `[PROVEN]` claims (zero observed counterexamples NEVER upgrades `[EXPERIMENTAL]` to `[PROVEN]`, preventing Pólya/Skewes illusions).
    - Write `0` lines of production code until the five-part Formal Envelope closes:
      1. *Enigma & Formal Tuple (Pólya/Tao):* Define $B = \langle D, R, I, O \rangle$ (typed domain $D$, hard constraints $R$, inputs $I$, verifiable outputs $O$) separating hypothesis generation from formal verification friction.
      2. *State-Transition Specification (Lamport):* Define $\text{Spec} \triangleq \text{Init} \land \Box[\text{Next}]_{\text{vars}} \land \text{Liveness}$ with explicit states $S$, initial states $S_0$, legal transitions $T$, **Safety** predicates ("bad state never reached"), and **Liveness** guarantees ("progress/termination eventually holds").
@@ -59,8 +60,9 @@ Execute all five gates strictly in order with zero production code mutations dur
    - Emit an **Empirical Gap Map** classifying each friction point observed during the probe by exact root cause: formal proof tactic gap (Lean 4), language/runtime/OS semantics gap (Go/Linux/GitHub RAG target), or governance contract gap.
    - Wave $N+1$ is strictly restricted to building ONLY gaps empirically proved in this map.
 
-5. **Gate 5 — Zero-Amnesia Disk Handoff:**
-   - Never leave wave conclusions solely in ephemeral chat history. Persist Gates 1–4 into a compact, self-contained Markdown artifact (`stg-prx-graphs/v<a>/a.b/<kebab-probe>.md`) tagged honestly (`[EMPIRICAL]`, `[LEAN4-PROVED]`, `[AUTHORIAL HYPOTHESIS]`) so any cold session resumes deterministically from Git alone.
+5. **Gate 5 — Post-Proof Heuristic Compression & Zero-Amnesia Disk Handoff:**
+   - Apply the **Dual-Axis Mature Proof Criterion** (`docs/adr-graph/heuristic-compression-and-mature-proof-criterion.md`): a verified brute-force derivation (`V=1, K~1`) is only a *Certified Process Trace*, not a Mature Proof. Distill the verified core to its minimal algebraic/causal representation (`V=1` and `K>>1`) before handing off to a Computational Wave (`M0 -> M1`).
+   - Never leave wave conclusions solely in chat history. Persist Gates 1–5 into a self-contained Git-tracked Markdown artifact (`stg-prx-graphs/v<a>/a.b/<kebab-probe>.md` or ADR under `docs/adr-graph/`) tagged honestly (`[CALCULATED]`, `[EXPERIMENTAL]`, `[PROVEN]`) so any cold session resumes deterministically from Git alone.
 
 ## Verification and Evals
 
@@ -85,12 +87,14 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-25T21:55:00Z
-updated_at_utc: 2026-12-25T21:55:00Z
+updated_at_utc: 2026-12-26T14:58:00Z
 governed_by:
   - "skills/skill-builder/SKILL.md"
   - "docs/adr-graph/algorithmic-epistemology-uncertainty-to-verifiable-proof.md"
   - "docs/adr-graph/sota-base-fundamentals-history-root-and-thesis-kill.md"
   - "docs/axioms-graph/meta-engineering.md"
+  - "docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md"
+  - "docs/adr-graph/heuristic-compression-and-mature-proof-criterion.md"
 status: active
 ```
 <!-- meta:end -->

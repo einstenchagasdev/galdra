@@ -10,7 +10,21 @@
 
 ## 2. Downward Causal Flow Spine & Lateral Fallbacks
 
-The primary execution spine flows monotonically downward from frozen contract compilation (`stg`) through bounded implementation (`dev`), clean-context review (`critic`), independent security audit (`sec`), continuous intermediate CI, human PR review (`pr short/review`), sovereign `alakazam` authorization, and atomic CAS promotion to canonical `main`. Every anti-happy-path fault diverts deterministically onto a lateral `[FALLBACK]` edge without mutating protected `main`.
+Before opening a release wave, work follows the directional **M/C/O Refinement Spine** (`docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md` and `docs/adr-graph/heuristic-compression-and-mature-proof-criterion.md`): operational friction supplies basal data (`[O]`), isolated Mathematical Waves build and heuristically compress a Ground Model (`[M]`, `V=1` and `K>>1`), Computational Waves refine `M0 -> M1` in Go (`[C]`), and Operational Waves package hooks, CLI, and skills (`[O]`).
+
+```text
+○ [O] Field Friction / Basal Data (calm, 0 rush)
+▼
+◆ [M] Pure Math Wave (quarantined: 0 CLI/UX)
+│ ├─▸ [FALLBACK] basal_data == 0 -> halt Wave M
+│ └─▸ [FALLBACK] V=1, K~1 -> Heuristic Compress
+▼
+○ [C] Computational Wave (Go M0->M1, -race)
+▼
+○ [O] Operational Wave (hooks, CLI, skills, UX)
+```
+
+Inside any wave, the primary execution spine flows monotonically downward from frozen contract compilation (`stg`) through bounded implementation (`dev`), clean-context review (`critic`), independent security audit (`sec`), continuous intermediate CI, human PR review (`pr short/review`), two-boundary sovereign authorization (`galdra hook pre-tool-use`), and atomic CAS promotion to canonical `main`. Every anti-happy-path fault diverts deterministically onto a lateral `[FALLBACK]` edge without mutating protected `main`.
 
 ```text
 ○ [stg] Freeze -stg.md (SHA-256 + write_scope)
@@ -43,7 +57,9 @@ The primary execution spine flows monotonically downward from frozen contract co
 │ └─▸ [FALLBACK] err_stale_base (CAS drift)
 │     └─ Rebase on main; re-run [ci] green
 ▼
-◆ [sovereign] Explicit Human 'alakazam' Key
+◆ [sovereign] Two-Boundary PreToolUse Key Gate
+│ ├─▸ [FALLBACK] err_sovereign_key_required
+│ │   └─ Fail closed (0 defaults, single-use)
 │ └─▸ [FALLBACK] Denied / Pending
 │     └─ Capture in PENDENCES.md or hold PR
 ▼
@@ -79,6 +95,7 @@ The hierarchy below enumerates all five canonical Galdra capability domains—Co
 │
 ├─▸ Native Hook Kernel (internal/hook)
 │   ├── pre-invocation (odometer + skill gate)
+│   ├── pre-tool-use (2-boundary sovereign key)
 │   ├── stop (PM-blind + [FORMAL] proof gate)
 │   ├── sec-surfaces (DeltaSigma + OPSEC scan)
 │   └── doctor (hook install & parity check)
@@ -93,7 +110,7 @@ The hierarchy below enumerates all five canonical Galdra capability domains—Co
 ## 4. Verification & Parity Obligations
 
 - **Width Invariant Check:** Automated checks verifying this specification MUST assert that every line inside fenced `text` code blocks has a visual rune length `<= 50`.
-- **Causal Parity Check:** Every fallback reason token cited in Diagram 1 (`err_origin_unwitnessed`, `err_hook_install_invalid`, `err_semantic_drift`, `err_opsec_leak`, `err_stale_base`) and sync token in Diagram 2 (`err_sync_drift`) MUST remain registered in `internal/diag/diag.go` and validated by `TestFrozenReasonCatalog`.
+- **Causal Parity Check:** Every fallback reason token cited in Diagram 1 (`err_origin_unwitnessed`, `err_hook_install_invalid`, `err_semantic_drift`, `err_opsec_leak`, `err_stale_base`, `err_sovereign_key_required`) and sync token in Diagram 2 (`err_sync_drift`) MUST remain registered in `internal/diag/diag.go` and validated by `TestFrozenReasonCatalog`.
 
 <!-- meta:start -->
 ```yaml
@@ -104,12 +121,14 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-25T03:35:00Z
-updated_at_utc: 2026-12-25T03:35:00Z
+updated_at_utc: 2026-12-26T14:58:00Z
 governed_by:
   - "ARCHITECTURE.md"
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/spec-graph/cli-and-errors.md"
   - "docs/adr-graph/intermediate-branch-ci-flow-fsm-and-isolated-test-profiles.md"
+  - "docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md"
+  - "docs/adr-graph/heuristic-compression-and-mature-proof-criterion.md"
 status: active
 ```
 <!-- meta:end -->
