@@ -23,8 +23,12 @@ Galdra recognizes strictly six canonical harness event names (`SessionStart`, `P
   - *Entrypoint:* `scripts/galdra-session-hook.sh` invoking `<galdra> update --check --json`.
   - *Cadence & Debounce Contract:* Runs once at harness session startup; exits `0` silently when `CI=true` or `CI=1`, honors the 24h TTL cache in `internal/updater`, and prints one concise `[GALDRA UPDATE AVAILABLE]` notice solely when `state == "UPDATE_AVAILABLE"`.
   - *Failure Mode:* Strictly fail-open (`exit 0`) on offline networks, missing binary, or corrupt cache so harness startup never blocks (`docs/spec-graph/self-update-and-harness-sync.md`).
-- **`PostInvocation`, `PreToolUse`, `PostToolUse` (`reserved` for native Go gates):**
-  - Recognized as valid harness schema event names for sibling plugins and upcoming native Go security/hygiene gates.
+- **`PreToolUse` (`active`, native Go — Two-Boundary Sovereign Gate):**
+  - *Entrypoint:* `<prefix>/bin/galdra hook pre-tool-use` (registered under `"galdra-pr-review"` with matcher `"run_command|call_mcp_tool"` by `galdra hook install` and `scripts/install.sh`).
+  - *Cadence & Trust Boundaries:* Evaluates every shell or MCP tool call before execution. Separates Boundary 1 (`git_release_key`: `git push`, `gh pr create/merge`, release tags) from Boundary 2 (`outbound_action_key`: MCP `destructiveHint: true` or `readOnlyHint: false`, external outbound mutations) against mode-`0600` `.galdra/sovereign-keys.local` with zero public defaults.
+  - *Wire I/O & Failure Mode:* Strictly fail-closed (`{"decision":"deny","reason":"err_sovereign_key_required: ..."}`) when local keys are absent, permissions exceed `0600`, keys cross boundaries, keys appear only in untrusted tool/HTML payloads, Boundary 2 lacks a pre-flight preview, or a single-use human-turn token (`O_CREATE|O_EXCL` marker in `.galdra/.sovereign-used.local/`) was already consumed. Returns `{}\n` silently for read-only tools and valid single-use human authorizations.
+- **`PostInvocation`, `PostToolUse` (`reserved` for native Go gates):**
+  - Recognized as valid harness schema event names for sibling plugins and upcoming native Go hygiene gates.
   - `PostToolUse` with wildcard matcher `"*"` is **strictly forbidden** (`zero_dead_wildcard_hooks` in `galdra hook doctor`) because un-scoped post-tool hooks fire dead overhead on every tool call.
 
 ## 3. Git Repository Hook Surface (`.githooks/`)
@@ -63,7 +67,7 @@ Repository (.githooks/)
 ## 5. Authoritative Lifecycle Registry (`active` / `deprecated` / `retired`)
 
 - **Active Surfaces (`status: active`):**
-  - Native Go CLI hooks: `galdra hook pre-invocation`, `galdra hook stop`, `galdra hook sec-surfaces`, `galdra hook install`, `galdra hook doctor`.
+  - Native Go CLI hooks: `galdra hook pre-invocation`, `galdra hook pre-tool-use`, `galdra hook stop`, `galdra hook sec-surfaces`, `galdra hook install`, `galdra hook doctor`.
   - Portable update notifier: `scripts/galdra-session-hook.sh` (wraps `galdra update --check --json`).
   - Git hooks: `.githooks/pre-commit`, `.githooks/commit-msg`, `.githooks/post-commit`, `.githooks/tree-no-abbrev.sh`.
 - **Deprecated Surfaces (`status: deprecated`):**
@@ -75,7 +79,7 @@ Repository (.githooks/)
   - Deprecated Antigravity wire key `"ephemeralMessage"` anywhere in a `hooks.json` manifest (superseded by `injectSteps[].systemMessage`).
   - Dead wildcard `"matcher": "*"` on `PostToolUse`.
   - Duplicate Galdra event registrations across multiple blocks in one `hooks.json` or conflicting across `<dir>/hooks.json` and `<dir>/plugins/galdra/hooks.json`.
-  - Unmapped Galdra hook commands outside the allowlisted active subcommands (`hook pre-invocation`, `hook stop`, `hook sec-surfaces`, `update`, or `galdra-session-hook.sh`).
+  - Unmapped Galdra hook commands outside the allowlisted active subcommands (`hook pre-invocation`, `hook pre-tool-use`, `hook stop`, `hook sec-surfaces`, `update`, or `galdra-session-hook.sh`).
 
 ## 6. Deterministic Verification (`galdra hook doctor` — 10-Check Contract) & Conformance Vectors
 
@@ -112,7 +116,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-25T22:50:00Z
-updated_at_utc: 2026-12-25T22:50:00Z
+updated_at_utc: 2026-12-26T01:05:00Z
 governed_by:
   - "ARCHITECTURE.md"
   - "docs/axioms-graph/separation-of-powers.md"
