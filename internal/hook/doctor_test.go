@@ -67,6 +67,24 @@ func TestVerifyHooksJSONDualSchemaAndSabotageControls(t *testing.T) {
 		}
 	})
 
+	t.Run("valid_antigravity_with_pre_tool_use_pass", func(t *testing.T) {
+		_, _, binPath := setupAntigravityHookInstall(t, healthyScript, true)
+		hooksPath := filepath.Join(t.TempDir(), "hooks.json")
+		withPTU := fmt.Sprintf(`{
+  "galdra-pr-review": {
+    "enabled": true,
+    "PreInvocation": [{"type": "command", "command": "%s hook pre-invocation"}],
+    "PreToolUse": [{"matcher": "run_command|call_mcp_tool", "hooks": [{"type": "command", "command": "%s hook pre-tool-use"}]}],
+    "Stop": [{"type": "command", "command": "%s hook stop"}]
+  }
+}`, binPath, binPath, binPath)
+		_ = os.WriteFile(hooksPath, []byte(withPTU), 0o644)
+		rep, err := VerifyHooksJSON(hooksPath, "")
+		if err != nil || !rep.OK || len(rep.Checks) != 10 {
+			t.Fatalf("expected PreToolUse canonical hook to pass 10/10, got err=%v rep=%+v", err, rep)
+		}
+	})
+
 	t.Run("valid_claude_nested_hooks_pass", func(t *testing.T) {
 		_, _, binPath := setupAntigravityHookInstall(t, healthyScript, true)
 		hooksPath := filepath.Join(t.TempDir(), "hooks.json")

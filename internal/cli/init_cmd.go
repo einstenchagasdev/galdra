@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"io"
@@ -12,26 +13,43 @@ import (
 	"github.com/brontesiastudio/galdra/builtin"
 	"github.com/brontesiastudio/galdra/internal/diag"
 	"github.com/brontesiastudio/galdra/internal/engine"
+	"github.com/brontesiastudio/galdra/internal/hook"
 	"github.com/brontesiastudio/galdra/internal/interpreter"
 )
 
 func runInit(args []string, initialJSON bool, stdout io.Writer) error {
 	const cmdName = "init"
-	jsonOutput := initialJSON
-	dryRun := false
+	jsonOutput, dryRun, sovereignKeys := initialJSON, false, false
+	keyDir := ""
 	var pos []string
-	for _, arg := range args {
-		switch arg {
-		case "--json":
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		var err error
+		switch {
+		case arg == "--json":
 			jsonOutput = true
-		case "--dry-run":
+		case arg == "--dry-run":
 			dryRun = true
+		case arg == "--sovereign-keys":
+			sovereignKeys = true
+		case arg == "--dir":
+			keyDir, err = nextFlagVal(args, &i, cmdName, "--dir")
+		case strings.HasPrefix(arg, "--dir="):
+			keyDir = strings.TrimPrefix(arg, "--dir=")
+		case strings.HasPrefix(arg, "-"):
+			return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg))
 		default:
-			if strings.HasPrefix(arg, "-") {
-				return diag.Contract(cmdName, diag.ReasonInvalidFlag, fmt.Sprintf("unknown flag: %s", arg))
-			}
 			pos = append(pos, arg)
 		}
+		if err != nil {
+			return err
+		}
+	}
+	if sovereignKeys {
+		if len(pos) > 0 {
+			return diag.Contract(cmdName, diag.ReasonUnexpectedArg, "unexpected positional arguments with --sovereign-keys").WithHint("Run 'galdra init --sovereign-keys [--dir <repo>] [--json]'.")
+		}
+		return runInitSovereignKeys(keyDir, dryRun, jsonOutput, os.Stdin, os.Stderr, stdout)
 	}
 	if len(pos) != 2 {
 		return diag.Contract(cmdName, diag.ReasonMissingRequiredArg, "usage: galdra init <phase[,phase]|full> <enterprise>/<project> [--dry-run] [--json]")
@@ -150,4 +168,70 @@ func buildInitPhasePlan(phases []string, specLabel string) (*interpreter.Resolve
 		combined.Nodes = append(combined.Nodes, plan.Nodes...)
 	}
 	return combined, nil
+}
+
+func runInitSovereignKeys(dir string, dryRun, jsonOutput bool, in io.Reader, promptOut, stdout io.Writer) error {
+	const cmdName = "init"
+	if strings.TrimSpace(dir) == "" {
+		var err error
+		dir, err = os.Getwd()
+		if err != nil {
+			return diag.Runtime(cmdName, diag.ReasonIO, err.Error())
+		}
+	}
+	target := filepath.Join(dir, filepath.FromSlash(hook.SovereignKeysRelPath))
+	if dryRun {
+		rep := map[string]any{"ok": true, "command": "init", "dry_run": true, "sovereign_keys_path": target, "mode": "0600", "boundaries": []string{"git_release", "outbound_action"}}
+		if jsonOutput {
+			return writeJSONLine(cmdName, stdout, rep)
+		}
+		return writeBytes(cmdName, stdout, []byte(fmt.Sprintf("Galdra Init Sovereign Keys Dry-Run -> %s (mode 0600)\n", target)))
+	}
+	if strings.EqualFold(os.Getenv("CI"), "true") || os.Getenv("CI") == "1" {
+		return diag.Contract(cmdName, diag.ReasonSovereignKeyRequired, "interactive sovereign key provisioning is disabled in CI; provision locally on operator workstation").WithHint("Run 'galdra init --sovereign-keys' interactively outside CI.")
+	}
+	reader := bufio.NewReader(in)
+	readKey := func(label string) (string, error) {
+		if promptOut != nil {
+			_, _ = fmt.Fprintf(promptOut, "Enter %s (leave blank to auto-generate high-entropy key): ", label)
+		}
+		line, rErr := reader.ReadString('\n')
+		if rErr != nil && len(strings.TrimSpace(line)) == 0 && rErr != io.EOF {
+			return "", rErr
+		}
+		val := strings.TrimSpace(line)
+		if val == "" {
+			return hook.GenerateHighEntropyKey()
+		}
+		return val, nil
+	}
+	gitKey, err := readKey("Boundary 1 git_release_key (push/PR/release/main)")
+	if err != nil {
+		return diag.Runtime(cmdName, diag.ReasonIO, err.Error())
+	}
+	outKey, err := readKey("Boundary 2 outbound_action_key (MCP write/destructive/external)")
+	if err != nil {
+		return diag.Runtime(cmdName, diag.ReasonIO, err.Error())
+	}
+	savedPath, err := hook.SaveSovereignKeys(dir, hook.SovereignKeys{GitReleaseKey: gitKey, OutboundActionKey: outKey})
+	if err != nil {
+		return diag.Contract(cmdName, diag.ReasonSovereignKeyRequired, err.Error()).WithHint("Provide two distinct local keys of at least 6 characters (zero public defaults).")
+	}
+	gitIgnored := ensureSovereignGitIgnore(dir)
+	if jsonOutput {
+		return writeJSONLine(cmdName, stdout, map[string]any{
+			"ok": true, "command": "init", "sovereign_keys_path": savedPath,
+			"mode": "0600", "git_ignored": gitIgnored, "boundaries": []string{"git_release", "outbound_action"},
+		})
+	}
+	return writeBytes(cmdName, stdout, []byte(fmt.Sprintf("Provisioned two-boundary sovereign keys -> %s (mode 0600, git_ignored=%t)\n", savedPath, gitIgnored)))
+}
+
+func ensureSovereignGitIgnore(dir string) bool {
+	giPath := filepath.Join(dir, ".gitignore")
+	raw, err := os.ReadFile(giPath)
+	if err != nil {
+		return false
+	}
+	return strings.Contains(string(raw), hook.SovereignKeysRelPath)
 }

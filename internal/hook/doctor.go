@@ -149,7 +149,7 @@ func isCanonicalGaldraCmd(cmd string) bool {
 	if !strings.Contains(bin, "galdra") {
 		return false
 	}
-	if len(args) >= 3 && args[1] == "hook" && (args[2] == "pre-invocation" || args[2] == "stop" || args[2] == "sec-surfaces") {
+	if len(args) >= 3 && args[1] == "hook" && (args[2] == "pre-invocation" || args[2] == "pre-tool-use" || args[2] == "stop" || args[2] == "sec-surfaces") {
 		return true
 	}
 	return len(args) >= 2 && args[1] == "update"

@@ -3,6 +3,7 @@ package guard
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -63,6 +64,74 @@ func checkAntiDilution(ctx context.Context, git *gitx.GitRunner, label string, e
 			}
 			out = append(out, scanSilentTestDeletion(label, p, raw, globalAdded)...)
 		}
+	}
+	out = append(out, checkSovereignKeyOPSEC(ctx, git, label, entries, diffArgs)...)
+	return out
+}
+
+func checkSovereignKeyOPSEC(ctx context.Context, git *gitx.GitRunner, label string, entries []diffEntry, diffArgs []string) []Violation {
+	var out []Violation
+	for _, e := range entries {
+		if strings.HasPrefix(e.Status, "D") {
+			continue
+		}
+		p := strings.ToLower(filepath.ToSlash(strings.TrimPrefix(e.NewPath, "./")))
+		if p == ".galdra/sovereign-keys.local" || strings.HasSuffix(p, "/.galdra/sovereign-keys.local") ||
+			p == ".galdra/.sovereign-used.local" || strings.Contains(p, ".galdra/.sovereign-used.local/") {
+			out = append(out, Violation{
+				Rule:    "guard.opsec_quarantine",
+				Reason:  diag.ReasonOPSECLeak,
+				Path:    e.NewPath,
+				Message: fmt.Sprintf("%s: local sovereign key artifact %q is strictly gitignored and cannot be staged or committed", label, e.NewPath),
+			})
+		}
+	}
+	if git == nil || strings.TrimSpace(git.Dir) == "" {
+		return out
+	}
+	raw, err := os.ReadFile(filepath.Join(git.Dir, ".galdra", "sovereign-keys.local"))
+	if err != nil {
+		return out
+	}
+	var secrets []string
+	for _, line := range strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if k, v, ok := strings.Cut(line, "="); ok {
+			k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+			if (k == "git_release_key" || k == "outbound_action_key") && len(v) >= 6 {
+				secrets = append(secrets, v)
+			}
+		}
+	}
+	if len(secrets) == 0 {
+		return out
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Status, "D") || e.Status == "R100" || e.Status == "C100" {
+			continue
+		}
+		udiff := fileUnifiedDiff(ctx, git, diffArgs, e)
+		for _, line := range strings.Split(strings.ReplaceAll(udiff, "\r\n", "\n"), "\n") {
+			if !strings.HasPrefix(line, "+") || strings.HasPrefix(line, "+++") {
+				continue
+			}
+			body := line[1:]
+			for _, sec := range secrets {
+				if strings.Contains(body, sec) {
+					out = append(out, Violation{
+						Rule:    "guard.opsec_quarantine",
+						Reason:  diag.ReasonOPSECLeak,
+						Path:    e.NewPath,
+						Message: fmt.Sprintf("%s: tracked diff in %q echoes a configured local sovereign key (redacted)", label, e.NewPath),
+					})
+					goto nextEntry
+				}
+			}
+		}
+	nextEntry:
 	}
 	return out
 }

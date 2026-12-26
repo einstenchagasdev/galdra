@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/brontesiastudio/galdra/internal/diag"
@@ -145,5 +146,57 @@ func TestPairedDeletedModuleExemptsRetiredTestFile(t *testing.T) {
 	}
 	if vs := scanSilentTestDeletion("staged", "internal/guard/surviving_test.go", "-func TestSurviving(t *testing.T) {\n", map[string]int{}); len(vs) == 0 {
 		t.Fatal("expected surviving test deletion to be blocked")
+	}
+}
+
+func TestSovereignKeyOPSECQuarantineAndLeakDetection(t *testing.T) {
+	dir := t.TempDir()
+	runGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Tester", "GIT_AUTHOR_EMAIL=test@example.com",
+			"GIT_COMMITTER_NAME=Tester", "GIT_COMMITTER_EMAIL=test@example.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+		}
+	}
+	write := func(rel, content string, mode os.FileMode) {
+		t.Helper()
+		full := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGit("init", "-b", "main")
+	write("README.md", "# Repo\n", 0o644)
+	runGit("add", "README.md")
+	runGit("commit", "-m", "init")
+
+	const gitSec = "secret-git-rel-98a71b"
+	const outSec = "secret-out-mcp-44d29c"
+	write(".galdra/sovereign-keys.local", "git_release_key="+gitSec+"\noutbound_action_key="+outSec+"\n", 0o600)
+
+	runGit("add", "-f", ".galdra/sovereign-keys.local")
+	rep1, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil || rep1.OK || len(rep1.Violations) == 0 || rep1.Violations[0].Reason != diag.ReasonOPSECLeak {
+		t.Fatalf("expected OPSEC block on staged sovereign-keys.local, got err=%v rep=%+v", err, rep1)
+	}
+	runGit("reset", "--hard", "HEAD")
+	write(".galdra/sovereign-keys.local", "git_release_key="+gitSec+"\noutbound_action_key="+outSec+"\n", 0o600)
+
+	write("docs/leaked.md", "# Notes\n\nAccidentally pasted "+outSec+" here.\n", 0o644)
+	runGit("add", "docs/leaked.md")
+	rep2, err := Check(context.Background(), CheckOptions{RepoDir: dir, Staged: true})
+	if err != nil || rep2.OK || len(rep2.Violations) == 0 || rep2.Violations[0].Reason != diag.ReasonOPSECLeak {
+		t.Fatalf("expected OPSEC block on echoed local key, got err=%v rep=%+v", err, rep2)
+	}
+	if strings.Contains(rep2.Violations[0].Message, outSec) {
+		t.Fatalf("OPSEC violation must redact secret value, got %q", rep2.Violations[0].Message)
 	}
 }
