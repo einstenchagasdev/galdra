@@ -4,18 +4,18 @@
 
 ## 1. Epoch Baseline & Concurrency State
 
-- **Sealed Main Baseline:** `2.2.0` (Signed public tag `v2.2.0` on `main @ 0754a5b`, PR #30 merged closing Issue #23 with remote CI Run #51867155245 PASS, `0` open PRs).
-- **Active Minor Wave In Flight:** `2.3.0` (`release/2.3`, Wave B — Issue #21 Interactive Two-Boundary Sovereign Keys and Fail-Closed PreToolUse Gate, governed by `stg-prx-graphs/v2/2-stg.md` and `stg-prx-graphs/v2/2.3/2.3-stg.md`).
+- **Sealed Main Baseline:** `2.3.0` (Signed public tag `v2.3.0` on `main @ b6933d0`, PR #32 merged closing Issue #21 with remote CI Run #51877296148 PASS, `0` open PRs).
+- **Active Minor Wave In Flight:** `2.4.0` (`release/2.4`, Pure Infometric Upgrade Wave — landing three Uranus Gate-C ADRs, synchronizing `ARCHITECTURE.md`/`AGENTS.md`/`causal-flow-and-feature-map.md`, and upgrading Plane 1/2 planning skills; closes Issue #40 and lays infometric foundations for #39, #20, #27, and #29, governed by `stg-prx-graphs/v2/2-stg.md` and `stg-prx-graphs/v2/2.4/2.4-stg.md`).
 - **Lineage & Minimalism Law:** **"SOTA as the base, fundamentals and history as the root."** Enforce Jobs/Musk radical deletion, In-Flight Thesis-Kill sensors (Lakatos/Popper/Wald), Empirical SmartBear/Google PR bounds (`<= 10` semantic code files AND `<= 400` added SLOC plus monotonic total file-size ratchet), and Zero-Trust Stratified Verification (`< 50ms` Go-to-Lean differential & mutation oracles).
 - **Anti-Vulgarization & Package Cap (ADR 0003):** `0` third-party Go deps, `<= 12` flat packages in `internal/` (currently `10/12`, enforced mechanically in `topology.go`), and explicit `[EMPIRICAL]` / `[LEAN4-PROVED]` / `[AUTHORIAL HYPOTHESIS]` tagging.
-- **Active WIP Lock:** `WIP = 1` (Wave B Issue #21 two-boundary sovereign security kernel on `release/2.3`; Waves C and D sequenced strictly after Wave B seals).
+- **Active WIP Lock:** `WIP = 1` (Pure Infometric Upgrade Wave `v2.4.0` on `release/2.4`, `0` Go code mutations; subsequent M/C/O waves sequenced strictly after `v2.4.0` seals).
 
 ## 2. Strategic Diagnosis (Rumelt Kernel)
 
 - **Diagnosis:** Forensic audit of `main @ 06a2202` exposed mathematical theater (`18/21` tautological Lean theorems uncoupled from Go, `11` unwired guard/FSM/semantics functions), a `1,712`-LOC `cli.go` monolith, and a duplicate `33.5 KB` Python hook. Building *Transcendence* or the `v2.1+` Release-Boundary FSM atop unsterilized foundations would compound hidden entropy.
 - **Guiding Policy:** Execute a clean Regime II `v2.0.0` sterilization epoch first — enshrining ADRs, curating an English OPSEC-clean `research/` monograph archive, deleting dead surfaces, wiring load-bearing guards live with `< 50ms` Go-to-Lean differential oracles, splitting `cli.go`, and installing a monotonic file-size ratchet — before opening `v2.1` (`galdra state` Release-Boundary FSM, `galdra lease`, `machine-assisted-proof/`, and *Transcendence*).
 
-## 3. Active Objectives (`G-01` to `G-07`) — GQM KPIs, Guardrails & Appetite
+## 3. Active Objectives (`G-01` to `G-08`) — GQM KPIs, Guardrails & Appetite
 
 ```text
 - G-01: Graduate Galdra v1.0.0 Public Release (Private -> Public Major)
@@ -101,17 +101,30 @@
   baseline: 2026-12-26 — main @ 0754a5b (tag v2.2.0 sealed; no native Go PreToolUse gate or local two-boundary key provisioning yet)
   kpi: Zero public default keys, mode-0600 .galdra/sovereign-keys.local, 5/5 Issue #21 adversarial vectors blocked in Go -race and Clean-Room Docker (44/44), 0 false positives on read-only actions, guard.go untouched at 466 LOC, Macro-Critic PASS
   guardrail: 0 third-party Go deps, every touched Go file <= 400 LOC, <= 12 flat internal/ packages (10/12), 0 Markdown tables
-  appetite: Three write-disjoint slices 2.3.0.1..2.3.0.3 on release/2.3 closing Issue #21
-  state: in-progress
+  appetite: Completed and sealed across 3 slices (2.3.0.1..2.3.0.3) at b6933d0 (tag v2.3.0, PR #32, Issue #21 CLOSED)
+  state: sealed
   depends: 2.2.0
-  open: Execute slices 2.3.0.1..2.3.0.3 on release/2.3 with Tier 1/2 clean-room Docker and Read-Only Macro-Critic PASS
-  d_pulse: Wave B opened on release/2.3 off main @ 0754a5b
+  open: none
+  d_pulse: v2.3.0 sealed on main @ b6933d0 with signed tag v2.3.0, 44/44 Adversarial Docker, 9/9 External OSS Docker, Macro-Critic Attempt #2 PASS, and remote CI Run #51877296148 PASS
   path: stg-prx-graphs/v2/2.3/
+
+- G-08: Pure Infometric Knowledge Graph and Planning Discipline Upgrades (v2.4.0, closes Issue #40, foundations for #39/#20/#27/#29)
+  house: .b -> 2.4.0
+  gqm_question: Are the M/C/O Wave Trichotomy Quarantine, Dual-Axis Mature Proof Heuristic Compression, and Cookie-Less Transcription Cascade crystallized as Uranus Gate-C ADRs and synchronized across ARCHITECTURE.md, AGENTS.md, causal-flow-and-feature-map.md, and stg skills with zero Go code mutations?
+  baseline: 2026-12-26 — main @ b6933d0 (tag v2.3.0 sealed; 3 session-born ADRs unpersisted in Git and ARCHITECTURE/AGENTS/causal-flow lagged v2.3.0)
+  kpi: 3/3 new ADRs Uranus Gate C 14/14 PASS, 3 updated stg skills <=180 lines, ARCHITECTURE/AGENTS/causal-flow synced (<=50 cols diagrams), galdra audit 0 violations, galdra ci 8/8 PASS, Micro/Macro-Critic PASS
+  guardrail: 0 Go source mutations, 0 script mutations, 0 Markdown tables, strict English, W(Delta) <= 16 per slice
+  appetite: Two pure-infometric slices 2.4.0.1..2.4.0.2 on release/2.4
+  state: in-progress
+  depends: 2.3.0
+  open: Execute slices 2.4.0.1..2.4.0.2 on release/2.4 with Uranus Gate C, galdra ci 8/8, and Read-Only Macro-Critic PASS
+  d_pulse: Pure Infometric Wave v2.4.0 opened on release/2.4 off main @ b6933d0
+  path: stg-prx-graphs/v2/2.4/
 ```
 
 ## 4. Promotion Blockers & House Handoff
 
-- **Blocker for `v2.3.0` Seal:** Complete slices `2.3.0.1..2.3.0.3` on `release/2.3` closing Issue #21 with `galdra ci` `8/8` PASS, Clean-Room Docker Adversarial + External OSS PASS, Read-Only Macro-Critic `PASS`, and explicit Human Sovereign `alakazam` approval.
+- **Blocker for `v2.4.0` Seal:** Complete pure-infometric slices `2.4.0.1..2.4.0.2` on `release/2.4` closing Issue #40 with 3/3 Uranus Gate C `14/14` ADRs, `galdra ci` `8/8` PASS, Read-Only Macro-Critic `PASS`, and explicit Human Sovereign `alakazam` approval.
 - **House Handoff:** Wave 1 cold-start modeling governed by `skills/engagement/stg/causal-wave-algorithmics/SKILL.md`; Minor contract by `skills/engagement/stg/minor/SKILL.md`; execution slices by `skills/engagement/prx/development/SKILL.md`. Wave 2 targets are derived strictly from the Wave 1 Empirical Gap Map.
 
 ## 5. Explicit Non-Goals & Reconsideration Triggers
@@ -128,7 +141,7 @@ layer: estratografia
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-26T00:50:00Z
+updated_at_utc: 2026-12-26T14:56:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/adr-graph/0002-pr-minimal-dependency-closure-and-blast-radius.md"
