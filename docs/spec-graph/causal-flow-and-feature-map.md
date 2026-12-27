@@ -24,6 +24,23 @@ Before opening a release wave, work follows the directional **M/C/O Refinement S
 ○ [O] Operational Wave (hooks, CLI, skills, UX)
 ```
 
+For brownfield FDE and sterilization engagements (`docs/adr-graph/singularity-fde-order.md`), macro refraction enters through `/meta-plan` (`skills/engagement/stg/meta-plan/SKILL.md`), freezes untouched counterfactual control $A(x)$ on $(x_{\text{dev}}, x_{\text{holdout}})$ over four orthogonal efficiency axes ($C_{\text{struct}}, C_{\text{exec}}, Q_{\text{deliv}}, V_{\text{flow}}$ under boolean $V_{\text{core}}$), and sequences three intentions with distinct quantitative rulers:
+
+```text
+○ [/meta-plan] Type Rooms (9-tuple DAG, 0 diffs)
+▼
+○ [Anchor] W/R V_core + Freeze Pure A(x) (dev+ho)
+▼
+○ [Delta-] Subtract + Suture (dC_struct < 0)
+│ └─▸ [FALLBACK] UNRESOLVED -> DSM coupled slice
+▼
+○ [Delta<->] Semantic Refine (C_exec- or Q+)
+│ └─▸ [FALLBACK] SATURATED_OP -> seal & advance
+▼
+◆ [Delta+] Event Horizon (/singularity, r>=rmin)
+│ └─▸ [FALLBACK] r < r_min (N <= 3) -> dev loop
+```
+
 Inside any wave, the primary execution spine flows monotonically downward from frozen contract compilation (`stg`) through bounded implementation (`dev`), clean-context review (`critic`), independent security audit (`sec`), continuous intermediate CI, human PR review (`pr short/review`), two-boundary sovereign authorization (`galdra hook pre-tool-use`), and atomic CAS promotion to canonical `main`. Every anti-happy-path fault diverts deterministically onto a lateral `[FALLBACK]` edge without mutating protected `main`.
 
 ```text
@@ -121,7 +138,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-25T03:35:00Z
-updated_at_utc: 2026-12-26T14:58:00Z
+updated_at_utc: 2026-12-27T19:30:00Z
 governed_by:
   - "ARCHITECTURE.md"
   - "docs/axioms-graph/separation-of-powers.md"
@@ -129,6 +146,7 @@ governed_by:
   - "docs/adr-graph/intermediate-branch-ci-flow-fsm-and-isolated-test-profiles.md"
   - "docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md"
   - "docs/adr-graph/heuristic-compression-and-mature-proof-criterion.md"
+  - "docs/adr-graph/singularity-fde-order.md"
 status: active
 ```
 <!-- meta:end -->
