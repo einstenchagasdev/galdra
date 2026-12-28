@@ -1,12 +1,12 @@
 # Galdra — Agent Entrypoint
 
-> Scope: Mandatory operational entrypoint directing AI coding agents to Galdra's living architecture, decoupled normative constitution, execution radar, and mechanical invariants.
+> Scope: Mandatory operational entrypoint grounding AI coding agents in Galdra's closed deterministic FDE model—containing stochastic variance via Chameleon host adaptation, Singularity causal ablation, Separation of Powers, and zero-self-certification mechanical invariants.
 
 ## 1. Mandatory Reading Order
 
 Before planning, editing, or auditing any artifact in this repository, read the canonical anchors in order:
 
-1. **System Map & Boundaries:** `ARCHITECTURE.md` — authoritative Revision 11 directory layout, binary-vs-constitution decoupling, and hard dependency boundaries.
+1. **System Map & Boundaries:** `ARCHITECTURE.md` — authoritative Revision 15 system topology, FDE phase boundaries, binary-vs-constitution decoupling, and hard dependency caps.
 2. **Foundational Axioms:** `docs/axioms-graph/` — system topologies (`system-topologies.md`), meta-engineering principles (`meta-engineering.md`), epistemic layers and immutability (`epistemic-layers.md`), separation of powers (`separation-of-powers.md`), and document substrate laws (`document-substrate.md`).
 3. **Active Priorities:** `stg-prx-graphs/goals.md` — living Plane 1 strategic radar, current epoch baseline, and active work boundaries.
 4. **Domain Skills & Technical Specs:** Load ONLY the specific `SKILL.md` under `skills/infometry/`, `skills/engagement/`, `skills/delivery/`, or `skills/skill-builder/` and the relevant `docs/spec-graph/*.md` contract matching your assigned task.
