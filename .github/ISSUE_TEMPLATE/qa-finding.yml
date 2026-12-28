@@ -1,0 +1,46 @@
+name: QA Finding & Defect Escape Report
+description: Capture exploratory UX, behavioral agent QA, or dirty-upgrade compatibility findings with escape-layer taxonomy.
+title: "qa(<layer>): <concise observed escape or UX friction>"
+labels: ["bug", "documentation"]
+body:
+  - type: dropdown
+    id: qa_layer
+    attributes:
+      label: QA Layer Where Defect Surfaced / Escaped
+      options:
+        - "Layer A - Issue-to-Test Traceability & Acceptance Gap"
+        - "Layer B - Exploratory & Human-Experience (UX / Narrow CLI / Live Session)"
+        - "Layer C - Behavioral & Statistical Agent QA (Drift / FPR / FNR / Idempotency)"
+        - "Layer D - Upgrade, Migration & Dirty-Environment Compatibility (N-1 -> N)"
+        - "Layer E - Root-Cause Escape Taxonomy & Guard Gap"
+      default: 1
+    validations:
+      required: true
+  - type: textarea
+    id: problem_world
+    attributes:
+      label: "W & R — Observed Behavior vs. Expected Contract"
+      description: Describe the live session or dirty-upgrade failure (W) and expected invariant (R).
+    validations:
+      required: true
+  - type: textarea
+    id: baseline_repro
+    attributes:
+      label: "A(x) — Exact Reproducer, Trial Count & Environment"
+      description: Include harness, terminal width/profile, legacy hook state, or N>=3 trial observations.
+    validations:
+      required: true
+  - type: textarea
+    id: veto_h0
+    attributes:
+      label: "Veto(H0) & Escape Cause"
+      description: Why must this gap close, and which earlier QA layer failed to catch it?
+    validations:
+      required: true
+  - type: textarea
+    id: exit_oracle
+    attributes:
+      label: "O(x) — Regression / Behavioral Acceptance Check"
+      description: Deterministic test, clean-room or dirty-upgrade check proving permanent closure.
+    validations:
+      required: true

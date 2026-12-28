@@ -1,0 +1,62 @@
+name: Feature Proposal / RFC (Tier M / L)
+description: Propose a capability or architectural RFC anchored in Problem World (W, R), baseline A(x), exclusive M/C/O class, and exit oracle O(x).
+title: "feat(<component>): <concise problem-world capability>"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "Tier M issues freeze (W, R, A(x), O(x)) + Veto(H0) and defer competing solution options to -stg.md. Complete the optional Tier L RFC section only for major architectural proposals."
+  - type: dropdown
+    id: wave_class
+    attributes:
+      label: Exclusive Wave Domain Class (M / C / O)
+      description: Per docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md, never mix classes inside one wave.
+      options:
+        - "O - Operational (hooks UX, CLI surface, skills, docs, templates)"
+        - "C - Computational (Go runtime refinement, guards, differential oracles)"
+        - "M - Mathematical (quarantined pure math/Lean modeling; requires Gate S0 basal data)"
+      default: 0
+    validations:
+      required: true
+  - type: input
+    id: subject
+    attributes:
+      label: Subject Component & Tier (M or L)
+      placeholder: "Tier M | internal/hook"
+    validations:
+      required: true
+  - type: textarea
+    id: problem_world
+    attributes:
+      label: "W & R — Problem World Motivation and Desired Effect"
+      description: What real operational friction exists today (W), and what verifiable outcome must hold (R)?
+    validations:
+      required: true
+  - type: textarea
+    id: baseline
+    attributes:
+      label: "A(x) — Current Measured Baseline & Basal Data"
+      description: Document current behavior, latency/cost/error baseline, or basal_data_refs (mandatory for Class M).
+    validations:
+      required: true
+  - type: textarea
+    id: veto_and_nongoals
+    attributes:
+      label: "Veto(H0), Non-Goals & Security Surface Delta (DeltaSigma)"
+      description: Why does doing nothing fail? What is explicitly out of scope? What trust boundaries change (or N/A)?
+    validations:
+      required: true
+  - type: textarea
+    id: exit_oracle
+    attributes:
+      label: "O(x) — Deterministic Exit Oracle & Traceability"
+      description: Concrete verification checks closing this issue (Issue #N -> -stg.md -> PR -> -prx.md -> Test ID).
+    validations:
+      required: true
+  - type: textarea
+    id: tier_l_rfc
+    attributes:
+      label: "[Tier L RFC Only] Competing Hypotheses (H) & Compatibility"
+      description: Leave blank for Tier M. For major Tier L architectural proposals, list competing designs and migration bounds.
+    validations:
+      required: false

@@ -4,18 +4,18 @@
 
 ## 1. Epoch Baseline & Concurrency State
 
-- **Sealed Main Baseline:** `2.6.0` (Signed public tag `v2.6.0` on `main @ 1e0f513`, PR #45 merged with remote CI Run `52166136453` PASS, `0` open PRs).
-- **Active Minor Wave In Flight:** `2.7.0` (`release/2.7`, Chameleon Pre-Contract Trust Engineering & Two-Phase FDE Lifecycle Wave — authoring `docs/adr-graph/chameleon-fde-lifecycle.md`, `skills/engagement/prx/chameleon/SKILL.md`, `research/06-fde-trust-and-operating-models.md`, and synchronizing `research/README.md`, `docs/spec-graph/causal-flow-and-feature-map.md`, and `ARCHITECTURE.md` Revision 14, governed by `stg-prx-graphs/v2/2-stg.md` and `stg-prx-graphs/v2/2.7/2.7-stg.md`).
+- **Sealed Main Baseline:** `2.7.0` (Signed public tag `v2.7.0` on `main @ 3507f9f`, PR #46 merged with remote CI Run `52192631859` PASS, `0` open PRs).
+- **Active Minor Wave In Flight:** `2.8.0` (`release/2.8`, Scale-Invariant Issue 4-Tuple, Two-Speed `/issue` Skill & GitHub Issue Forms Wave — authoring `docs/adr-graph/issue-arena-and-routing.md`, `skills/delivery/issue/SKILL.md`, `.github/ISSUE_TEMPLATE/bug-report.yml`, `.github/ISSUE_TEMPLATE/feature-proposal.yml`, `.github/ISSUE_TEMPLATE/qa-finding.yml`, and `.github/ISSUE_TEMPLATE/config.yml`, and synchronizing `docs/spec-graph/causal-flow-and-feature-map.md` and `ARCHITECTURE.md` Revision 15, advancing `#42` and `#28` with `0` Go mutations, governed by `stg-prx-graphs/v2/2-stg.md` and `stg-prx-graphs/v2/2.8/2.8-stg.md`).
 - **Lineage & Minimalism Law:** **"SOTA as the base, fundamentals and history as the root."** Enforce Jobs/Musk radical deletion, In-Flight Thesis-Kill sensors (Lakatos/Popper/Wald), Empirical SmartBear/Google PR bounds (`<= 10` semantic code files AND `<= 400` added SLOC plus monotonic total file-size ratchet), and Zero-Trust Stratified Verification (`< 50ms` Go-to-Lean differential & mutation oracles).
 - **Anti-Vulgarization & Package Cap (ADR 0003):** `0` third-party Go deps, `<= 12` flat packages in `internal/` (currently `10/12`, enforced mechanically in `topology.go`), and explicit `[EMPIRICAL]` / `[LEAN4-PROVED]` / `[AUTHORIAL HYPOTHESIS]` tagging.
-- **Active WIP Lock:** `WIP = 1` (Chameleon Two-Phase FDE Infometry Wave `v2.7.0` on `release/2.7`, `0` Go code mutations).
+- **Active WIP Lock:** `WIP = 1` (Scale-Invariant Issue Protocol Infometry Wave `v2.8.0` on `release/2.8`, `0` Go code mutations).
 
 ## 2. Strategic Diagnosis (Rumelt Kernel)
 
 - **Diagnosis:** Forensic audit of `main @ 06a2202` exposed mathematical theater (`18/21` tautological Lean theorems uncoupled from Go, `11` unwired guard/FSM/semantics functions), a `1,712`-LOC `cli.go` monolith, and a duplicate `33.5 KB` Python hook. Building *Transcendence* or the `v2.1+` Release-Boundary FSM atop unsterilized foundations would compound hidden entropy.
 - **Guiding Policy:** Execute a clean Regime II `v2.0.0` sterilization epoch first — enshrining ADRs, curating an English OPSEC-clean `research/` monograph archive, deleting dead surfaces, wiring load-bearing guards live with `< 50ms` Go-to-Lean differential oracles, splitting `cli.go`, and installing a monotonic file-size ratchet — before opening `v2.1` (`galdra state` Release-Boundary FSM, `galdra lease`, `machine-assisted-proof/`, and *Transcendence*).
 
-## 3. Active Objectives (`G-01` to `G-11`) — GQM KPIs, Guardrails & Appetite
+## 3. Active Objectives (`G-01` to `G-12`) — GQM KPIs, Guardrails & Appetite
 
 ```text
 - G-01: Graduate Galdra v1.0.0 Public Release (Private -> Public Major)
@@ -153,17 +153,30 @@
   baseline: 2026-12-27 — main @ 1e0f513 (tag v2.6.0 sealed; no pre-contract /chameleon skill, no Regime I/II exit boundary ADR, and no research/06 industry/10-K audit)
   kpi: ADR chameleon-fde-lifecycle.md, skills/engagement/prx/chameleon/SKILL.md (with evals), research/06-fde-trust-and-operating-models.md, causal-flow <=50 cols + ARCHITECTURE.md Rev 14 synced, galdra audit 0 violations, galdra ci 8/8 PASS, Read-Only Macro-Critic PASS
   guardrail: 0 Go source mutations, 0 script mutations, 0 Markdown tables, strict English, OPSEC-clean public terminology, W(Delta) <= 16 per slice
-  appetite: Two slices 2.7.0.1..2.7.0.2 on release/2.7
-  state: in-progress
+  appetite: Completed and sealed across 2 slices (2.7.0.1..2.7.0.2) at 3507f9f (tag v2.7.0, PR #46)
+  state: sealed
   depends: 2.6.0
-  open: Execute slices 2.7.0.1..2.7.0.2 on release/2.7 with galdra ci 8/8 and Read-Only Macro-Critic PASS
-  d_pulse: Chameleon Two-Phase FDE Infometry Wave v2.7.0 opened on release/2.7 off main @ 1e0f513
+  open: none
+  d_pulse: v2.7.0 sealed on main @ 3507f9f with signed tag v2.7.0, Macro-Critic Attempt #2 PASS, and remote CI Run #52192631859 PASS
   path: stg-prx-graphs/v2/2.7/
+
+- G-12: Scale-Invariant Issue 4-Tuple, Two-Speed /issue Skill & GitHub Issue Forms (v2.8.0, advances #42 and #28)
+  house: .b -> 2.8.0
+  gqm_question: Are Galdra's scale-invariant issue 4-tuple (W, R, A(x), O(x)) + Veto(H0), two-speed /issue skill (--draft, 5-step Pre-Flight tracker routing, triage), and structured .github/ISSUE_TEMPLATE/ forms persisted cleanly with zero Go mutations?
+  baseline: 2026-12-28 — main @ 3507f9f (tag v2.7.0 sealed; no /issue delivery skill and .github/ISSUE_TEMPLATE/ only contained adopter-register.yml)
+  kpi: ADR issue-arena-and-routing.md, skills/delivery/issue/SKILL.md (with evals), 4 valid .github/ISSUE_TEMPLATE/*.yml forms, causal-flow <=50 cols + ARCHITECTURE.md Rev 15 synced, galdra audit 0 violations, galdra ci 8/8 PASS, Read-Only Macro-Critic PASS
+  guardrail: 0 Go source mutations, 0 script/workflow mutations, 0 Markdown tables, strict English, OPSEC-clean prose, W(Delta) <= 16 per slice
+  appetite: Two slices 2.8.0.1..2.8.0.2 on release/2.8
+  state: in-progress
+  depends: 2.7.0
+  open: Execute slices 2.8.0.1..2.8.0.2 on release/2.8 with galdra ci 8/8 and Read-Only Macro-Critic PASS
+  d_pulse: Scale-Invariant Issue Protocol Infometry Wave v2.8.0 opened on release/2.8 off main @ 3507f9f
+  path: stg-prx-graphs/v2/2.8/
 ```
 
 ## 4. Promotion Blockers & House Handoff
 
-- **Blocker for `v2.7.0` Seal:** Complete slices `2.7.0.1..2.7.0.2` on `release/2.7` formalizing the Chameleon FDE Lifecycle ADR, `/chameleon` skill, `research/06` empirical monograph, and living hub sync with `galdra ci` `8/8` PASS, Read-Only Macro-Critic `PASS`, and explicit Human Sovereign `alakazam` approval.
+- **Blocker for `v2.8.0` Seal:** Complete slices `2.8.0.1..2.8.0.2` on `release/2.8` formalizing the Issue Arena & Routing ADR, two-speed `/issue` delivery skill, four `.github/ISSUE_TEMPLATE/` forms, and living hub sync with `galdra ci` `8/8` PASS, Read-Only Macro-Critic `PASS`, and explicit Human Sovereign `alakazam` approval.
 - **House Handoff:** Wave 1 cold-start modeling governed by `skills/engagement/stg/causal-wave-algorithmics/SKILL.md`; Minor contract by `skills/engagement/stg/minor/SKILL.md`; execution slices by `skills/engagement/prx/development/SKILL.md`. Wave 2 targets are derived strictly from the Wave 1 Empirical Gap Map.
 
 ## 5. Explicit Non-Goals & Reconsideration Triggers
@@ -180,7 +193,7 @@ layer: estratografia
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-19T03:05:00Z
-updated_at_utc: 2026-12-27T23:55:00Z
+updated_at_utc: 2026-12-28T00:55:00Z
 governed_by:
   - "docs/axioms-graph/separation-of-powers.md"
   - "docs/adr-graph/0002-pr-minimal-dependency-closure-and-blast-radius.md"
