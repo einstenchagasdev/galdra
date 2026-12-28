@@ -1,0 +1,65 @@
+name: Bug Report (Tier S)
+description: Report a reproducible defect using the scale-invariant 4-tuple (W, R, A(x), O(x)) and Cost-of-Inaction Veto.
+title: "fix(<component>): <concise problem summary>"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Issues freeze the Problem and the Judge (W, R, A(x), O(x)) plus Veto(H0). Keep competing implementation designs in -stg.md contracts. Verify Target Repo != Subject Component before submitting."
+  - type: input
+    id: subject
+    attributes:
+      label: Subject Component & Affected Layer
+      description: Separate affected subject from target tracker repo (e.g., internal/hook, CLI binary, SKILL.md, installer/CI).
+      placeholder: "internal/hook (CLI binary)"
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity & Regression Status
+      options:
+        - "P0 - Critical / Production or Security Blocker (Regression)"
+        - "P1 - High / Core Operator Flow Broken"
+        - "P2 - Medium / Functional Defect with Workaround"
+        - "P3 - Low / Minor Edge Case"
+      default: 1
+    validations:
+      required: true
+  - type: textarea
+    id: problem_world
+    attributes:
+      label: "W & R — Observed Problem World and Expected Behavior"
+      description: State concrete observed facts (W) and the required observable behavior (R) without prescribing code architecture.
+      placeholder: |
+        Observed (W): <concrete failure facts>
+        Expected (R): <required observable behavior>
+    validations:
+      required: true
+  - type: textarea
+    id: baseline_repro
+    attributes:
+      label: "A(x) — Untouched Baseline, Environment & Reproducer"
+      description: Exact OS/Go/Galdra version, commit/tag SHA, and deterministic command or steps reproducing the defect before any fix.
+      placeholder: |
+        galdra version: <output>
+        Steps / command reproducing failure (exit code + output):
+    validations:
+      required: true
+  - type: textarea
+    id: veto_h0
+    attributes:
+      label: "Veto(H0) & Non-Goals"
+      description: Why does the cost of inaction justify fixing this? List explicit out-of-scope boundaries.
+    validations:
+      required: true
+  - type: textarea
+    id: exit_oracle
+    attributes:
+      label: "O(x) — Deterministic Exit Oracle (Fail-Before-Fix -> Pass-After-Fix)"
+      description: Exact test, command, or acceptance invariant proving the defect is resolved with zero regressions.
+      placeholder: |
+        - [ ] Regression test fails before fix and passes under go test -race ./...
+        - [ ] galdra ci passes 8/8
+    validations:
+      required: true

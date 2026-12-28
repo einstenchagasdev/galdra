@@ -24,6 +24,18 @@ Before opening a release wave, work follows the directional **M/C/O Refinement S
 ○ [O] Operational Wave (hooks, CLI, skills, UX)
 ```
 
+Atomic problem intake and backlog pruning precede `/meta-plan` (`docs/adr-graph/issue-arena-and-routing.md`, `skills/delivery/issue/SKILL.md`): raw sparks enter frictionlessly via `--draft`, GitHub promotion enforces the scale-invariant 4-tuple $(W, R, A(x), \mathcal{O}(x)) + \text{Veto}(H_0)$ with explicit `Target Repo != Subject` routing (`-R owner/repo`), and `/issue triage` prunes backlog $Q$ before macro room refraction:
+
+```text
+○ [/issue --draft] Fast Local Capture (<3s, 0 IO)
+▼
+◆ [/issue] 5-Step Pre-Flight + (W,R,A(x),O(x))
+│ ├─▸ [FALLBACK] Target != Pinned -> Halt/Confirm
+│ └─▸ [FALLBACK] H0 Wins -> Veto / Close
+▼
+○ [/issue triage] Partition Q -> Feed /meta-plan
+```
+
 Prior to an explicit legal FDE mandate (`docs/adr-graph/chameleon-fde-lifecycle.md`), external open-source and cold brownfield entry runs strictly under `/chameleon` (`skills/engagement/prx/chameleon/SKILL.md`), enforcing host-native CI/abstraction conformance over air-gapped Output B workspaces and ruin-bounded PCC trust progression until an explicit `ATO` gate unlocks `/singularity` (Regime I `2x`–`10x` clean exit vs. Regime II independent headless runtime):
 
 ```text
@@ -153,7 +165,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-25T03:35:00Z
-updated_at_utc: 2026-12-27T23:55:00Z
+updated_at_utc: 2026-12-28T00:55:00Z
 governed_by:
   - "ARCHITECTURE.md"
   - "docs/axioms-graph/separation-of-powers.md"
@@ -163,6 +175,7 @@ governed_by:
   - "docs/adr-graph/heuristic-compression-and-mature-proof-criterion.md"
   - "docs/adr-graph/singularity-fde-order.md"
   - "docs/adr-graph/chameleon-fde-lifecycle.md"
+  - "docs/adr-graph/issue-arena-and-routing.md"
 status: active
 ```
 <!-- meta:end -->
