@@ -1,6 +1,6 @@
 # Galdra Research Archive (`research/`)
 
-> Foundational mathematical, algorithmic, and engineering monographs underlying Galdra Epoch `v2.0.0` and the upcoming formal-semantic verification engine (*Transcendence*). Governed by the lineage principle: **"SOTA as the base, fundamentals and history as the root."**
+> Mathematical, algorithmic, and empirical foundations showing how stochastic AI variance is contained into bounded exponential engineering efficiency—spanning Chameleon trust engineering, Singularity causal ablation ($\Delta^- \prec \Delta^{\leftrightarrow} \prec \Delta^+$), Probabilistic Contingency Chains (`PCC`), formal Lean 4 oracles, and resolution economics. Governed by: **"SOTA as the base, fundamentals and history as the root."**
 
 ## 1. Epistemic Contract & Anti-Fantasy Policy
 
