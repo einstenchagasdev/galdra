@@ -1,13 +1,13 @@
 # Galdra — Architecture Overview
 
-> Scope: Living present-tense system map (`v2.6.0`, Revision 13 — Live `v2.0.0` Sterilized Topology, Two-Boundary Sovereign Gate, Infometric Trichotomy, Foundational Manifesto & Singularity FDE Protocol) for **Galdra**, a harness-agnostic, zero-dependency static Go 1.27 CLI, native harness hook kernel, differentially coupled Lean 4 proof kernel, curated English `research/` archive, and decoupled open-standard normative constitution.
+> Scope: Living present-tense system map (`v2.7.0`, Revision 14 — Live `v2.0.0` Sterilized Topology, Two-Boundary Sovereign Gate, Infometric Trichotomy, Foundational Manifesto, Singularity FDE & Chameleon Two-Phase Lifecycle) for **Galdra**, a harness-agnostic, zero-dependency static Go 1.27 CLI, native harness hook kernel, differentially coupled Lean 4 proof kernel, curated English `research/` archive, and decoupled open-standard normative constitution.
 
 ## 1. System Overview, Regime & Epistemic Status
 
-- **Architecture Version & Regime:** `v2.6.0` (Revision 13, `live_operational_map` on Epoch `v2.0.0` sterilized trajectory). All root governance files, `10` flat Go packages under `internal/`, `cmd/galdra`, non-tautological Lean 4.37.1 kernel (`proofs/GaldraCore.lean`), curated English monographs (`research/`), repo-native hooks and CI workflows (`.githooks/`, `.github/workflows/`), installers and clean-room Docker harnesses (`scripts/`), normative skills (`skills/`), specification/ADR/axiom graphs (`docs/`), and execution graph (`stg-prx-graphs/`) are `[OBSERVED]` repository artifacts.
+- **Architecture Version & Regime:** `v2.7.0` (Revision 14, `live_operational_map` on Epoch `v2.0.0` sterilized trajectory). All root governance files, `10` flat Go packages under `internal/`, `cmd/galdra`, non-tautological Lean 4.37.1 kernel (`proofs/GaldraCore.lean`), curated English monographs (`research/`), repo-native hooks and CI workflows (`.githooks/`, `.github/workflows/`), installers and clean-room Docker harnesses (`scripts/`), normative skills (`skills/`), specification/ADR/axiom graphs (`docs/`), and execution graph (`stg-prx-graphs/`) are `[OBSERVED]` repository artifacts.
 - **System Purpose:** Galdra pairs a fail-closed static Go binary (`CGO_ENABLED=0`, zero external dependencies) with a decoupled Markdown constitution (`docs/axioms-graph/`, `docs/spec-graph/`, `docs/adr-graph/`, `skills/`) and versioned strategic/praxis execution graph (`stg-prx-graphs/`). It provides deterministic diagnostics, mechanical DAG/OPSEC/PR-bounds/semantic-conservation enforcement, sub-5-second executive PR inspection, and native Go harness hooks across any AI coding harness without embedding prose into compiled binaries.
 
-## 2. Full Unified Directory Tree (Revision 13)
+## 2. Full Unified Directory Tree (Revision 14)
 
 ```text
 galdra/
@@ -59,7 +59,8 @@ galdra/
 │   ├── 02-probabilistic-contingency-chains.md
 │   ├── 03-causal-algorithms-asymptotic-oracles-and-galdra-algebra.md
 │   ├── 04-bayesian-sre-prism-graphs-and-resolution-economics.md
-│   └── 05-singularity-fde-operators.md
+│   ├── 05-singularity-fde-operators.md
+│   └── 06-fde-trust-and-operating-models.md
 ├── scripts/
 │   ├── check-invariants.sh
 │   ├── galdra-session-hook.sh
@@ -117,4 +118,4 @@ Galdra operates primarily as a harness-agnostic static Go CLI + decoupled `skill
 
 - **Specifications:** `docs/spec-graph/cli-and-errors.md` · `docs/spec-graph/distribution-and-ci.md` · `docs/spec-graph/hooks-lifecycle-map.md` · `docs/spec-graph/causal-flow-and-feature-map.md` · `docs/spec-graph/control-plane-and-substrates.md` · `docs/spec-graph/child-topologies.md`
 - **Axioms:** `docs/axioms-graph/system-topologies.md` · `docs/axioms-graph/meta-engineering.md` · `docs/axioms-graph/epistemic-layers.md` · `docs/axioms-graph/separation-of-powers.md` · `docs/axioms-graph/document-substrate.md`
-- **Causal Decisions, Research & Execution Radar:** `docs/adr-graph/sota-base-fundamentals-history-root-and-thesis-kill.md` · `docs/adr-graph/mathematical-sterilization-and-zero-trust-kernel.md` · `docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md` · `docs/adr-graph/heuristic-compression-and-mature-proof-criterion.md` · `docs/adr-graph/cookieless-media-transcription-cascade.md` · `docs/adr-graph/singularity-fde-order.md` · `manifest/I.md` (`I`–`V`) · `research/README.md` · `stg-prx-graphs/v2/2-stg.md` · `stg-prx-graphs/goals.md`
+- **Causal Decisions, Research & Execution Radar:** `docs/adr-graph/sota-base-fundamentals-history-root-and-thesis-kill.md` · `docs/adr-graph/mathematical-sterilization-and-zero-trust-kernel.md` · `docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md` · `docs/adr-graph/heuristic-compression-and-mature-proof-criterion.md` · `docs/adr-graph/cookieless-media-transcription-cascade.md` · `docs/adr-graph/singularity-fde-order.md` · `docs/adr-graph/chameleon-fde-lifecycle.md` · `manifest/I.md` (`I`–`V`) · `research/README.md` · `stg-prx-graphs/v2/2-stg.md` · `stg-prx-graphs/goals.md`

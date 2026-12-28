@@ -24,6 +24,21 @@ Before opening a release wave, work follows the directional **M/C/O Refinement S
 ○ [O] Operational Wave (hooks, CLI, skills, UX)
 ```
 
+Prior to an explicit legal FDE mandate (`docs/adr-graph/chameleon-fde-lifecycle.md`), external open-source and cold brownfield entry runs strictly under `/chameleon` (`skills/engagement/prx/chameleon/SKILL.md`), enforcing host-native CI/abstraction conformance over air-gapped Output B workspaces and ruin-bounded PCC trust progression until an explicit `ATO` gate unlocks `/singularity` (Regime I `2x`–`10x` clean exit vs. Regime II independent headless runtime):
+
+```text
+○ [/chameleon] Host CI + Abstraction Lock (B)
+│ ├─▸ [FALLBACK] Foreign Drift -> Strip/Conform
+│ └─▸ [FALLBACK] Spam/Desperation -> V_ruin = 0
+▼
+○ [Output B] Air-Gap rec/hrc + Surgical PRs
+▼
+◆ [Legal Gate] Explicit Contract / ATO Signed
+│ └─▸ [FALLBACK] No Mandate -> Hold Phase 0
+▼
+○ [/singularity] Regime I (2x-10x) | Regime II
+```
+
 For brownfield FDE and sterilization engagements (`docs/adr-graph/singularity-fde-order.md`), macro refraction enters through `/meta-plan` (`skills/engagement/stg/meta-plan/SKILL.md`), freezes untouched counterfactual control $A(x)$ on $(x_{\text{dev}}, x_{\text{holdout}})$ over four orthogonal efficiency axes ($C_{\text{struct}}, C_{\text{exec}}, Q_{\text{deliv}}, V_{\text{flow}}$ under boolean $V_{\text{core}}$), and sequences three intentions with distinct quantitative rulers:
 
 ```text
@@ -127,7 +142,7 @@ The hierarchy below enumerates all five canonical Galdra capability domains—Co
 ## 4. Verification & Parity Obligations
 
 - **Width Invariant Check:** Automated checks verifying this specification MUST assert that every line inside fenced `text` code blocks has a visual rune length `<= 50`.
-- **Causal Parity Check:** Every fallback reason token cited in Diagram 1 (`err_origin_unwitnessed`, `err_hook_install_invalid`, `err_semantic_drift`, `err_opsec_leak`, `err_stale_base`, `err_sovereign_key_required`) and sync token in Diagram 2 (`err_sync_drift`) MUST remain registered in `internal/diag/diag.go` and validated by `TestFrozenReasonCatalog`.
+- **Causal Parity Check:** Every fallback reason token cited in the primary execution spine diagram (`err_origin_unwitnessed`, `err_hook_install_invalid`, `err_semantic_drift`, `err_opsec_leak`, `err_stale_base`, `err_sovereign_key_required`) and sync token in the feature map diagram (`err_sync_drift`) MUST remain registered in `internal/diag/diag.go` and validated by `TestFrozenReasonCatalog`.
 
 <!-- meta:start -->
 ```yaml
@@ -138,7 +153,7 @@ layer: infometria
 mutability: living
 domain: galdra
 created_at_utc: 2026-12-25T03:35:00Z
-updated_at_utc: 2026-12-27T19:30:00Z
+updated_at_utc: 2026-12-27T23:55:00Z
 governed_by:
   - "ARCHITECTURE.md"
   - "docs/axioms-graph/separation-of-powers.md"
@@ -147,6 +162,7 @@ governed_by:
   - "docs/adr-graph/trichotomy-wave-quarantine-and-course-fsm.md"
   - "docs/adr-graph/heuristic-compression-and-mature-proof-criterion.md"
   - "docs/adr-graph/singularity-fde-order.md"
+  - "docs/adr-graph/chameleon-fde-lifecycle.md"
 status: active
 ```
 <!-- meta:end -->
