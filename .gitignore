@@ -34,3 +34,6 @@ security-surfaces.md
 *.part
 .stfolder/
 .stignore
+
+# Local external primary corpora caches under computational-math
+/computational-math/**/rag/
