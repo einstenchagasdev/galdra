@@ -1,38 +1,56 @@
 # Galdra
 
-**Code generation has already collapsed toward zero marginal cost. The real frontier is no longer generating code faster—it is bending stochastic AI chaos into deterministic, mathematically verified engineering.**
+This project is not a product. To be honest, I am not building it to help anyone. I am building it because I realized that development knowledge means almost nothing without a tool capable of making high-level implementations **idempotent**.
 
-**Galdra** is one of the first closed deterministic harnesses engineered for **agentic Forward Deployed Engineering (FDE)**. Rather than treating frontier LLMs as unconstrained autocomplete that multiplies entropy and self-certifies broken work, Galdra locks autonomous coding agents inside applied mathematics, linear optimization, causal ablation, trust-first codebase rooting, and adversarial verification so efficiency compounds safely instead of rotting.
+Code, in its essence, is a pure fruit of mathematics. Many important thinkers who walked the earth spoke of math as something sacred, capable of revealing a divine reality. The religious aspect does not matter here. What I see is that mathematics is a symbolic path that, with the right methods, lets us see truth even beyond our own perceptions.
 
-> *"Not death, but transcendence. Not demolition, but rooting. Bit by bit, against chaos, with logic as the ground."* — [Manifesto V](manifest/V.md)
+Today, high-level AI algorithms run most of the time like a cold, chaotic monster, repeating risks we are already tired of seeing out there. Basic code has become trivial. The real frontier is turning stochastic AI chaos into deterministic, mathematically verified engineering through a point of **Singularity**: attacking the roots to reach the optimal point ($x^*$) of a solution, aiming not for linear growth, but for an **exponential** one.
 
-## The Contrarian Premise
+**Galdra** is a closed, deterministic harness for **agentic Forward Deployed Engineering (FDE)**. Instead of letting coding agents self-certify broken work, it anchors execution in applied mathematics, linear optimization, causal ablation, codebase rooting, and adversarial verification.
 
-Most AI developer tools compete on mimetic speed: longer prompts, looser loops, and higher code volume that shift hidden review and maintenance debt onto humans. Galdra starts from the opposite premise—**software evolution is a thermodynamic battle against entropy**, and technological transcendence emerges only when stochastic variance is contained by closed mathematical and adversarial invariants.
+> *"Not death, but transcendence. Not demolition, but rooting. Bit by bit, against chaos, with logic as the ground."* - [Manifesto V](manifest/V.md)
 
-## The Closed Four-Pillar System
+## Core Mechanics
 
-- **Chameleon (`/chameleon`) — Pre-Contract Trust Engineering and Rooting:** You never walk into a living enterprise or open-source codebase preaching a rewrite. Chameleon extracts the target's exact computational and interpersonal genome inside an air-gapped workspace (`Output B`), adapts verbatim to host CI, idioms, and abstraction ceilings, ships surgical fixes on pain maintainers already recognize, and earns explicit legal Authority to Operate before proposing structural change.
-- **Singularity (`/singularity` and `/meta-plan`) — Causal Ablation and Mathematical Convergence:** Once authorized, Singularity freezes the untouched pure baseline $A(x)$ as an incorruptible control on `(x_dev, x_holdout)` and enforces strict causal mutation order—**Subtract ($\Delta^-$) precedes Substitute ($\Delta^{\leftrightarrow}$) precedes Add ($\Delta^+$)**—across nested anti-regression Pareto cones. Winning hypotheses ($x^*$) are selected by falsifiable holdout oracles, linear programming / Simplex trade-offs, and Rolling-Horizon `/meta-plan` rather than additive intuition.
-- **Formal and Adversarial Containment (Zero Self-Certification):** Every critical behavioral constraint is paired with an independent mechanical sensor. Galdra couples a non-tautological **Lean 4.37.1** proof kernel (`proofs/GaldraCore.lean`, zero `sorryAx`) to sub-50ms Go differential and mutation oracles, blocks `44/44` clean-room adversarial Docker red-team probes (anti-dilution `sorry` injection, fake merges, OPSEC leaks, cross-boundary escapes), enforces two-boundary human sovereign approval keys, and separates **Builder != Read-Only Critic != Sec**.
-- **Transcendence as Anti-Entropy (`manifest/` and `research/`):** Five foundational cantos ([I](manifest/I.md) · [II](manifest/II.md) · [III](manifest/III.md) · [IV](manifest/IV.md) · [V](manifest/V.md)) anchor the philosophy of rooting over demolition, paired with six empirical and mathematical monographs in [research/](research/README.md) covering bounded Cartesian-Genealogical exponentiality, Probabilistic Contingency Chains (`PCC`), asymptotic complexity oracles, resolution economics, Singularity FDE operators, and FDE trust models.
+### Act 1: Chameleon (`/chameleon`)
+
+In a common FDE operation, this is almost always the first step. For us, it is the materialization of why you run rich recon on a target: to adapt bit by bit to them.
+
+The problem it solves is obvious. There is no point solving a problem the target does not care about, or even worse, solving it outside the target's language and rules. Running `/chameleon` in a CLI chat triggers the essential skills through a professional chain of intelligence and CI/CD adaptation inside an air-gapped workspace.
+
+That is not cosmetic at all. You need to master the engineering of trust to get closer and speak with a target with zero friction.
+
+Here the system establishes its main nature: solving problems in the best way possible, separated clearly between problems that benefit myself and problems that benefit a third party. Chameleon is the exact intelligence step where, by delivering real value, speaking the same language, and solving the problem that matters most to the target, you open the door to Act 2.
+
+### Act 2: The Singularity (`/singularity`)
+
+*(CLI chat command, currently guaranteed only for Antigravity CLI / `agy`)*
+
+Once trust is earned and you have real authority to operate, you stop adapting to the target's friction and start transforming the system from its roots.
+
+Most engineering efforts fail here because they jump straight into adding new layers on top of old chaos. Singularity takes the opposite path. First, it freezes the untouched baseline $A(x)$ so every change is judged against reality, never against optimism. Then it forces change through a strict causal order: **Subtract ($\Delta^-$)** excess and noise first, **Substitute ($\Delta^{\leftrightarrow}$)** weak mechanisms for stronger ones second, and only then **Add ($\Delta^+$)** what genuinely multiplies value.
+
+Every hypothesis has to survive holdout verification, linear optimization trade-offs, and anti-regression boundaries until the system converges on the optimal point ($x^*$). Paired with `/meta-plan`, it keeps execution locked on the real bottleneck instead of drifting into endless planning.
+
+## The Stack Behind the Method
+
+A philosophy written only in text breaks the moment a model gets lazy or a deadline gets tight. An AI should never be the judge of its own work, so Galdra grounds its rules in deterministic code and formal proofs:
+
+- **Static Go Microkernel:** Built with `CGO_ENABLED=0` and zero external dependencies in `go.mod`. It enforces contracts, native hooks, deterministic POSIX exit codes, and reproducible builds so your local environment and CI run under the exact same rules (`Local == CI`).
+- **Lean 4 Formal Proofs:** Core invariants live in a non-tautological Lean 4 kernel (`proofs/GaldraCore.lean`, zero `sorryAx`) wired to fast Go differential checks, keeping critical guarantees mathematically proven rather than taken on faith.
+- **Adversarial Verification & Separation of Powers:** Clean-room Docker red-team checks test the harness against proof tampering, fake merges, OPSEC leaks, and boundary escapes. Execution stays strictly divided (**Builder != Read-Only Critic != Sec**), with explicit human approval gates wherever actions become irreversible.
+- **Decoupled Skills & Supply-Chain Discipline:** Markdown skills (`skills/`) live outside the compiled binary so the workflow stays portable across AI coding harnesses, backed by SHA-40 pinned GitHub Actions, `actionlint`, and strict `zizmor` security gates.
 
 ## Reading Map
 
-- **Philosophy of Safe Transcendence:** [manifest/I.md](manifest/I.md) through [manifest/V.md](manifest/V.md)
-- **Empirical and Mathematical Monographs:** [research/README.md](research/README.md)
-- **Living System Map (Revision 15):** [ARCHITECTURE.md](ARCHITECTURE.md)
-- **Agent Operational Entrypoint:** [AGENTS.md](AGENTS.md)
-- **Causal Architecture Decisions and Specs:** [docs/adr-graph/](docs/adr-graph/) and [docs/spec-graph/](docs/spec-graph/)
-- **Live Strategic Radar:** [stg-prx-graphs/goals.md](stg-prx-graphs/goals.md)
+- **Manifesto:** [manifest/I.md](manifest/I.md) through [manifest/V.md](manifest/V.md)
+- **Research Monographs:** [research/README.md](research/README.md)
+- **System Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
+- **Agent Entrypoint:** [AGENTS.md](AGENTS.md)
+- **ADRs and Specifications:** [docs/adr-graph/](docs/adr-graph/) and [docs/spec-graph/](docs/spec-graph/)
+- **Strategic Goals:** [stg-prx-graphs/goals.md](stg-prx-graphs/goals.md)
 
-## Implementation Substrate
-
-The philosophy above runs as audited steel rather than prose:
-
-- **Zero-Dependency Static Go Microkernel:** `CGO_ENABLED=0`, zero external modules in `go.mod`, 10 flat packages under `internal/`, deterministic POSIX exit triad (`0` JSON `stdout`, `1` runtime fault, `2` contract denial), and reproducible double-build SHA-256 verification.
-- **Decoupled Open-Standard Skill Constitution:** `29` progressive-disclosure Markdown skills under `skills/` and causal graphs under `docs/` shipped alongside—never embedded into—the compiled binary, remaining agnostic across AI coding harnesses.
-- **Local == CI Supply-Chain Parity:** SHA-40 pinned GitHub Actions, native Go hooks, `actionlint` and pedantic `zizmor` security gates, and clean-room adversarial Docker verification (`scripts/`).
+## Verification
 
 ```sh
 git config core.hooksPath .githooks
