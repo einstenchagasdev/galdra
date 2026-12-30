@@ -4,7 +4,7 @@ This project is not a product. To be honest, I am not building it to help anyone
 
 Code, in its essence, is a pure fruit of mathematics. Many important thinkers who walked the earth spoke of math as something sacred, capable of revealing a divine reality. The religious aspect does not matter here. What I see is that mathematics is a symbolic path that, with the right methods, lets us see truth even beyond our own perceptions.
 
-Today, high-level AI algorithms run most of the time like a cold, chaotic monster, repeating risks we are already tired of seeing out there. Basic code has become trivial. The real frontier is turning stochastic AI chaos into deterministic, mathematically verified engineering through a point of **Singularity**: attacking the roots to reach the optimal point ($x^*$) of a solution, aiming not for linear growth, but for an **exponential** one.
+Today, high-level AI algorithms run most of the time like a cold, chaotic monster, repeating risks that we are already tired of seeing out there. Basic code has become trivial. The real frontier is turning stochastic AI chaos into deterministic, mathematically verified engineering through a point of **Singularity**: attacking the roots to reach the optimal point ($x^*$) of a solution, aiming not for linear growth, but for an **exponential** one.
 
 **Galdra** is a closed, deterministic harness for **agentic Forward Deployed Engineering (FDE)**. Instead of letting coding agents self-certify broken work, it anchors execution in applied mathematics, linear optimization, causal ablation, codebase rooting, and adversarial verification.
 
